@@ -36,6 +36,8 @@ let save = readSave(),
   map = 0,
   arc = -1,
   diff = 0,
+  limitBreak = true,
+  inverse = false,
   salt = new URLSearchParams(location.search).get("seed") || "",
   r: Run | null = null,
   paused = false,
@@ -192,7 +194,7 @@ function home() {
 
   panel.innerHTML = `<section class="lobby">
     <div class="top-meta">
-      <span class="badge-ver">◆ CINDERFALL · V1.0 无尽远征</span>
+      <span class="badge-ver">◆ CINDERFALL · V1.1 无尽远征</span>
       <span class="wallet-pill">🪙 ${save.coins} 金 · 🏆 ${save.wins.length}/5 征服 · ⚔ ${unlockedHeroCount}/${roles.length} 职业</span>
     </div>
     <h1>烬夜<span>地牢</span></h1>
@@ -218,6 +220,8 @@ function home() {
       ${button(
         "setup",
         (arc >= 0 && arcs[arc] ? `奥术 ${arcs[arc][0]}` : "出征设置") +
+          (inverse ? " · 逆转" : "") +
+          (limitBreak ? " · 突破" : "") +
           (diff ? " · 难度+" : "") +
           (salt ? " · 固定盐" : ""),
       )}
@@ -409,6 +413,7 @@ function book() {
   const dropLegend = [
     [itemIconUrl(0), "蓝魂晶石", "基础经验宝石"],
     [itemIconUrl(1), "金魂晶石", "高额经验宝石"],
+    [itemIconUrl(5), "猩红巨晶", "满 400 颗自动聚合，零损失爆发升级"],
     [itemIconUrl(2), "猩红血石", "恢复 25 生命"],
     [itemIconUrl(3), "贪婪之戒", "吸附全图经验与金币"],
     [itemIconUrl(4), "秘宝宝箱", "触发超武进化与二阶合成"],
@@ -452,6 +457,23 @@ function book() {
             `<div class="drop-chip"><img src="${src}" alt="${n}" /><div><b>${n}</b><small>${d}</small></div></div>`,
         )
         .join("") +
+      `</div><h3>🗺 关卡固定地面被动（可突破 6 被动槽）</h3><div class="recipe-grid">` +
+      maps
+        .map((m) => {
+          const items = m.stageItems || [];
+          return `<div class="recipe-card">
+            <div class="eq-names"><strong>${m.name}</strong>（首领：${m.boss}）</div>
+            <div class="eq-row" style="margin-top:6px;flex-wrap:wrap">
+              ${items
+                .map((entry) => {
+                  const pid = String(entry[0]);
+                  return `<span class="build-pill pas-p">${iconImg(skillIconIndex(pid), "tiny-ico")} ${skillName(pid)}</span>`;
+                })
+                .join("")}
+            </div>
+          </div>`;
+        })
+        .join("") +
       `</div><h3>🛡 圣物装备 · 本局限定（8 件）</h3>` +
       gear
         .map(([n, d]) => `<div class="entry"><span>${n}</span>　${d}</div>`)
@@ -464,6 +486,21 @@ function setup() {
     "出征设置 · 奥术与难度",
     `<label class="salt-row">种子盐　<input id="salt" maxlength="48" placeholder="留空自动生成随机序列"></label>
     <p>同角色、地图、难度、幸运和盐生成同一随机序列。每局可在开局、5:00、10:00 各获 1 张奥术（最多 3 张）。</p>
+    <h3>遗物模式开关（Vampire Survivors）</h3>
+    <div class="catalog" style="margin-bottom:8px">
+      ${button(
+        "modeLB",
+        `<b>✦ 超武突破 · Limit Break</b><p>全部槽位满级后，超武与二阶合成武器继续吃经验无限成长（伤害/范围/冷却/弹道）</p>`,
+        false,
+        limitBreak ? "selected" : "",
+      )}
+      ${button(
+        "modeInv",
+        `<b>☾ 镜像逆转 · Inverse</b><p>敌血 ×2 且逐分钟强化，但金币 +200%、幸运 +10%、额外 12:00 奥术守卫</p>`,
+        false,
+        inverse ? "selected" : "",
+      )}
+    </div>
     <h3>难度修饰 · 可叠加</h3>
     <div class="diff-list">` +
       [
@@ -499,6 +536,14 @@ function setup() {
   const input = el("salt") as HTMLInputElement;
   input.value = salt;
   input.oninput = () => (salt = input.value.trim());
+  bind("modeLB", () => {
+    limitBreak = !limitBreak;
+    el("modeLB").classList.toggle("selected", limitBreak);
+  });
+  bind("modeInv", () => {
+    inverse = !inverse;
+    el("modeInv").classList.toggle("selected", inverse);
+  });
   for (let i = 0; i < 3; i++)
     bind("d" + i, () => {
       diff ^= 1 << i;
@@ -513,7 +558,18 @@ function setup() {
 }
 
 function start() {
-  r = new Run({ role, map, arc, diff, salt: salt || String(Date.now()) }, save);
+  r = new Run(
+    {
+      role,
+      map,
+      arc,
+      diff,
+      limitBreak,
+      inverse,
+      salt: salt || String(Date.now()),
+    },
+    save,
+  );
   hud.hidden = false;
   document.body.classList.add("field");
   el("boss").hidden = true;
@@ -571,36 +627,55 @@ function modal() {
       '<div class="vs-choices">' +
       g.choices
         .map((id, j) => {
-          const w = W[id],
-            p = P[id],
-            n = g.n(id);
-          const name =
-            id === "heal"
+          const isLB = id.startsWith("lb:");
+          const baseId = isLB ? id.slice(3) : id;
+          const w = W[baseId],
+            u = U[baseId],
+            p = P[baseId],
+            n = g.n(baseId);
+          const lbLv = g.lbBonus[baseId]?.lv || 0;
+          const nextLbEff =
+            ["弹道 +1", "伤害 +15%", "范围 +10%", "冷却 −6%"][(lbLv + 1) % 4];
+          const name = isLB
+            ? `${u ? u.name : w?.evolveInto || skillName(baseId)} · 极限突破`
+            : id === "heal"
               ? "圣泉回血 +60"
               : id === "gold"
                 ? "金币袋 +25"
                 : skillName(id);
-          const tag = w
-            ? n
-              ? `武器 Lv.${n} → Lv.${n + 1}`
-              : "NEW! 武器"
-            : p
+          const tag = isLB
+            ? `✦ LIMIT BREAK +${lbLv + 1}`
+            : w
               ? n
-                ? `被动 Lv.${n} → Lv.${n + 1}`
-                : "NEW! 被动"
-              : "补给";
-          const elem = w ? `<span class="elem-pill">${ELEM_LABEL[w.element] || ""}</span>` : "";
-          const recipe = w
-            ? `<div class="evo-hint">进化配对：${skillName(w.evolveWith)} ${g.n(w.evolveWith) > 0 ? "✓ 已持有" : "○ 未持有"} → ${w.evolveInto}</div>`
-            : "";
-          const desc = w ? w.formula : p ? p.perLevel : "即时恢复生命或获取金币。";
+                ? `武器 Lv.${n} → Lv.${n + 1}`
+                : "NEW! 武器"
+              : p
+                ? n
+                  ? `被动 Lv.${n} → Lv.${n + 1}`
+                  : "NEW! 被动"
+                : "补给";
+          const elem =
+            w || u
+              ? `<span class="elem-pill">${ELEM_LABEL[(u || w).element] || ""}</span>`
+              : "";
+          const recipe =
+            !isLB && w
+              ? `<div class="evo-hint">进化配对：${skillName(w.evolveWith)} ${g.n(w.evolveWith) > 0 ? "✓ 已持有" : "○ 未持有"} → ${w.evolveInto}</div>`
+              : "";
+          const desc = isLB
+            ? `突破武器等级上限：本次获得【${nextLbEff}】并立即重置冷却！`
+            : w
+              ? w.formula
+              : p
+                ? p.perLevel
+                : "即时恢复生命或获取金币。";
           return button(
             "pick" + j,
             `<div class="vs-card-inner">
-              ${iconImg(skillIconIndex(id), "up-ico")}
+              ${iconImg(skillIconIndex(baseId, isLB || g.evo.has(baseId) || g.unions.has(baseId)), "up-ico")}
               <div class="vs-card-body">
                 <div class="vs-card-top">
-                  <span class="up-tag ${n === 0 && (w || p) ? "new-tag" : ""}">[${j + 1}] ${tag}</span>
+                  <span class="up-tag ${isLB || (n === 0 && (w || p)) ? "new-tag" : ""}">[${j + 1}] ${tag}</span>
                   ${elem}
                 </div>
                 <h3>${name}</h3>
@@ -609,7 +684,11 @@ function modal() {
               </div>
             </div>`,
             false,
-            banishMode ? "vs-card banish-target" : "vs-card",
+            banishMode
+              ? "vs-card banish-target"
+              : isLB
+                ? "vs-card lb-card"
+                : "vs-card",
           );
         })
         .join("") +
@@ -681,30 +760,92 @@ function modal() {
       ...Array.from(g.unions),
     ];
     const activeP = Object.keys(g.level).filter((k) => !!P[k]);
+
+    // Milky Way Mini-Map (SVG radar showing stage passives, chests, relics, red gems & bosses)
+    const mapPt = (px: number, pz: number) => ({
+      mx: (70 + (px / g.radius) * 58).toFixed(1),
+      my: (70 + (pz / g.radius) * 58).toFixed(1),
+    });
+    const pDot = mapPt(g.x, g.z);
+    const svgMarkers = [
+      ...g.stageItems
+        .filter((si) => !si.taken)
+        .map((si) => {
+          const pt = mapPt(si.x, si.z);
+          return `<circle cx="${pt.mx}" cy="${pt.my}" r="4" fill="#5cf29c" stroke="#0c0910" stroke-width="1"><title>${skillName(si.id)}</title></circle>`;
+        }),
+      ...g.chests.map((c) => {
+        const pt = mapPt(c.x, c.z);
+        return `<rect x="${Number(pt.mx) - 3.5}" y="${Number(pt.my) - 3.5}" width="7" height="7" fill="#ffd95e" stroke="#0c0910" stroke-width="1"/>`;
+      }),
+      ...g.drops
+        .filter((d) => d.n === -11 || d.n === -12 || d.red)
+        .map((d) => {
+          const pt = mapPt(d.x, d.z);
+          const col = d.n === -12 ? "#c87dff" : d.red ? "#ff4066" : "#ffd95e";
+          return `<circle cx="${pt.mx}" cy="${pt.my}" r="3.5" fill="${col}" stroke="#0c0910" stroke-width="1"/>`;
+        }),
+      ...g.en
+        .filter((e) => e.tag === "relic" || e.kind === 3 || e.tag === "arcanaBoss")
+        .map((e) => {
+          const pt = mapPt(e.x, e.z);
+          const col =
+            e.tag === "relic"
+              ? "#5de8f5"
+              : e.tag === "arcanaBoss"
+                ? "#d68cff"
+                : "#ff3c30";
+          return `<circle cx="${pt.mx}" cy="${pt.my}" r="${e.tag === "relic" ? 3 : 4.5}" fill="${col}" stroke="#0c0910" stroke-width="1"/>`;
+        }),
+    ].join("");
+
+    const untakenPassives = g.stageItems
+      .filter((si) => !si.taken)
+      .map((si) => skillName(si.id))
+      .join("、");
+
     txt = `<div class="pause-summary">
         <span>⏱ ${timer()}</span>
         <span>LV ${g.lv}</span>
         <span>☠ ${g.score}</span>
         <span>🪙 ${Math.floor(g.coins)}</span>
         <span>❤ ${Math.ceil(g.hp)}/${Math.ceil(g.max)}</span>
+        ${g.cfg.inverse ? '<span class="inv-badge">☾ 逆转</span>' : ""}
+        ${g.cfg.limitBreak ? '<span class="lb-badge">✦ 突破</span>' : ""}
       </div>
-      <div class="vs-stats-grid">
-        <div>伤害 <b>${st.might}%</b></div>
-        <div>范围 <b>${st.area}%</b></div>
-        <div>弹速 <b>${st.projSpeed}%</b></div>
-        <div>弹道 <b>+${st.amount}</b></div>
-        <div>持续 <b>${st.duration}%</b></div>
-        <div>冷却 <b>-${st.cooldown}%</b></div>
-        <div>拾取 <b>${st.magnet}</b></div>
-        <div>幸运 <b>+${st.luck}%</b></div>
-        <div>护甲 <b>${st.armor}</b></div>
-        <div>回血 <b>${st.recovery}/s</b></div>
-        <div>移速 <b>${st.moveSpeed}</b></div>
-        <div>成长 <b>${st.growth}%</b></div>
-        <div>贪婪 <b>${st.greed}%</b></div>
-        <div>诅咒 <b>${st.curse}%</b></div>
-        <div>反伤 <b>${st.retaliatory}%</b></div>
-        <div>复活 <b>${st.revival}</b></div>
+      <div class="pause-layout">
+        <div class="vs-stats-grid">
+          <div>伤害 <b>${st.might}%</b></div>
+          <div>范围 <b>${st.area}%</b></div>
+          <div>弹速 <b>${st.projSpeed}%</b></div>
+          <div>弹道 <b>+${st.amount}</b></div>
+          <div>持续 <b>${st.duration}%</b></div>
+          <div>冷却 <b>-${st.cooldown}%</b></div>
+          <div>拾取 <b>${st.magnet}</b></div>
+          <div>幸运 <b>+${st.luck}%</b></div>
+          <div>护甲 <b>${st.armor}</b></div>
+          <div>回血 <b>${st.recovery}/s</b></div>
+          <div>移速 <b>${st.moveSpeed}</b></div>
+          <div>成长 <b>${st.growth}%</b></div>
+          <div>贪婪 <b>${st.greed}%</b></div>
+          <div>诅咒 <b>${st.curse}%</b></div>
+          <div>反伤 <b>${st.retaliatory}%</b></div>
+          <div>复活 <b>${st.revival}</b></div>
+        </div>
+        <div class="minimap-box">
+          <div class="minimap-title">🗺 银河小地图</div>
+          <svg viewBox="0 0 140 140" class="minimap-svg">
+            <circle cx="70" cy="70" r="62" fill="#110e17" stroke="${g.cfg.inverse ? "#b96aff" : "#a8804c"}" stroke-width="1.5"/>
+            <line x1="70" y1="8" x2="70" y2="132" stroke="#ffffff14" stroke-width="1"/>
+            <line x1="8" y1="70" x2="132" y2="70" stroke="#ffffff14" stroke-width="1"/>
+            ${svgMarkers}
+            <circle cx="${pDot.mx}" cy="${pDot.my}" r="4" fill="#ffffff" stroke="#ff9c3b" stroke-width="1.5"/>
+          </svg>
+          <div class="minimap-legend">
+            <span><i style="background:#5cf29c"></i>地面被动：${untakenPassives || "已全部拾取"}</span>
+            <span><i style="background:#ffd95e"></i>宝箱 <i style="background:#c87dff"></i>奥术 <i style="background:#ff4066"></i>红晶</span>
+          </div>
+        </div>
       </div>
       <div class="build-row">
         ${activeW

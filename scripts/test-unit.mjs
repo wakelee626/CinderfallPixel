@@ -44,12 +44,12 @@ const {
 const run = (role = 0, map = 0, diff = 0, arc = -1) =>
   new Run({ role, map, arc, diff, salt: "17" });
 
-// 1. Data scale aligned to ENRICHMENT.md (VS Base-Game Baseline)
+// 1. Data scale aligned to ENRICHMENT.md V2.0 (VS Base-Game Baseline + V1.1 14 PowerUps)
 assert.deepEqual(
   [roles, maps, names, foes, weapons, unions, passives, arcs, powerups, gear, mods].map(
     (a) => a.length,
   ),
-  [22, 5, 20, 38, 16, 4, 18, 22, 8, 8, 7],
+  [22, 5, 20, 38, 16, 4, 18, 22, 14, 8, 7],
 );
 
 // 2. Strict directional attack & NO auto-turn toward monsters
@@ -303,7 +303,78 @@ for (let map = 0; map < 5; map++) {
   assert(Object.keys(localStorage).some((k) => k.startsWith("pixelSave.backup")));
 }
 
-// 11. Deterministic Fixed-Salt Replay
+// 11. V1.1 Stage Ground Passives (>6 passives), Red Mega Gem (>400), Limit Break & Inverse Mode
+{
+  // Stage ground passive allows exceeding 6-passive slot cap
+  const r = run(0, 0);
+  r.level = {
+    sword: 1,
+    might: 1,
+    magnet: 1,
+    edge: 1,
+    haste: 1,
+    cooldown: 1,
+    duration: 1,
+  };
+  assert.equal(r.owned(true), 6);
+  const luckItem = r.stageItems.find((s) => s.id === "luck");
+  assert(luckItem, "Wasteland must spawn fixed ground passive 'luck'");
+  r.x = luckItem.x;
+  r.z = luckItem.z;
+  r.pickups(0.01);
+  assert.equal(luckItem.taken, true);
+  assert.equal(r.n("luck"), 1);
+  assert.equal(r.owned(true), 7, "Stage passive must bypass 6-passive cap");
+
+  // Red Experience Gem consolidation (>400 XP gems -> 1 Red Mega Gem, zero XP lost)
+  const rg = run(0, 0);
+  rg.drops = [];
+  for (let i = 0; i < 450; i++) {
+    rg.drops.push({ x: 8 + (i % 10), z: 8, n: 2, pull: false, item: 0 });
+  }
+  rg.pickups(0.01);
+  const redGem = rg.drops.find((d) => d.red);
+  assert(redGem && redGem.n >= 180, "Excess XP gems over 400 must merge into Red Mega Gem");
+  const totalXpAfter = rg.drops.reduce((acc, d) => acc + (d.n > 0 ? d.n : 0), 0);
+  assert.equal(totalXpAfter, 900, "Red Gem consolidation must lose ZERO experience");
+
+  // Limit Break (Great Gospel)
+  const lb = new Run({ role: 0, map: 0, arc: -1, diff: 0, salt: "17", limitBreak: true });
+  lb.level = {
+    sword: 1,
+    bow: 1,
+    aura: 1,
+    bolt: 1,
+    fireball: 1,
+    dagger: 1,
+    might: 5,
+    magnet: 5,
+    armor: 5,
+    edge: 5,
+    haste: 5,
+    cooldown: 5,
+  };
+  for (const w of ["sword", "bow", "aura", "bolt", "fireball", "dagger"]) lb.evo.add(w);
+  lb.state = "upgrade";
+  lb.choices = lb.candidates();
+  assert(lb.choices.length > 0 && lb.choices[0].startsWith("lb:"), "Limit Break must offer lb: weapon upgrades");
+  const targetWid = lb.choices[0].slice(3);
+  lb.cd[targetWid] = 3;
+  lb.choose(lb.choices[0]);
+  assert.equal(lb.lbBonus[targetWid].lv, 1);
+  assert.equal(lb.cd[targetWid], 0);
+
+  // Inverse Mode (Gracia's Mirror)
+  const norm = new Run({ role: 0, map: 0, arc: -1, diff: 0, salt: "17", inverse: false });
+  const inv = new Run({ role: 0, map: 0, arc: -1, diff: 0, salt: "17", inverse: true });
+  assert(inv.greedMult >= norm.greedMult + 1.9, "Inverse mode must grant +200% Greed");
+  assert(inv.luck >= norm.luck + 0.09, "Inverse mode must grant +10% Luck");
+  const mNorm = norm.spawn("servant", 0, 5);
+  const mInv = inv.spawn("servant", 0, 5);
+  assert(mInv.maxHp >= mNorm.maxHp * 1.99, "Inverse mode must double enemy base HP");
+}
+
+// 12. Deterministic Fixed-Salt Replay
 {
   const a = run(),
     b = run();
@@ -318,5 +389,5 @@ for (let map = 0; map < 5; map++) {
 }
 
 console.log(
-  "OK: 22 roles / 16 weapons+evos / 4 unions / 18 passives / 22 arcanas / directional no-auto-turn / progressive spawns / chest evos / elemental counters / powerup refund / save migration / replay",
+  "OK: 22 roles / 16 weapons+evos / 4 unions / 18 passives / 14 powerups / 22 arcanas / stage passives / red mega gem / limit break / inverse mode / directional no-auto-turn / progressive spawns / replay",
 );

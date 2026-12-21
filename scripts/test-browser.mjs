@@ -124,17 +124,18 @@ try {
     });
   });
   await p.reload();
-  // Buy PowerUp 0 (400g) + Early Unlock Tundra (buy11 = 2000g) -> 1100g left
+  // Buy PowerUp 0 (200g) + Early Unlock Tundra (buy17 = 2000g) -> 1300g left; toggle Inverse mode
   for (const id of [
     "shop",
     "buy0",
-    "buy11",
+    "buy17",
     "back",
     "heroes",
     "slot2",
     "maps",
     "slot4",
     "setup",
+    "modeInv",
     "arc1",
     "d2",
     "back",
@@ -147,7 +148,7 @@ try {
     await p.click("#" + id);
   assert.equal(
     await p.evaluate(() => JSON.parse(localStorage.pixelSave).coins),
-    1100,
+    1300,
   );
   await p.waitForTimeout(900);
   await p.screenshot({ path: "screenshots/tundra.png" });

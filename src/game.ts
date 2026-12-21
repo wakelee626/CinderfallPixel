@@ -76,7 +76,7 @@ export type Bullet = V & {
 
 export type Drop = V & {
   n: number;
-  // >0 xp gem
+  // >0 xp gem (red=true for consolidated Red Mega Experience Gem)
   // -1 bloodstone (+25 HP)
   // -2 gold coin
   // -3 coin bag (+25 gold)
@@ -91,6 +91,20 @@ export type Drop = V & {
   // -12 arcana chest (pick arcana)
   pull: boolean;
   item: number;
+  red?: boolean;
+};
+
+export type StagePassive = V & {
+  id: string;
+  taken: boolean;
+};
+
+export type LimitBreakStat = {
+  lv: number;
+  might: number;
+  area: number;
+  cd: number;
+  amount: number;
 };
 
 export type ChestRewardItem = {
@@ -127,6 +141,8 @@ export type Config = {
   arc: number;
   diff: number;
   salt: string;
+  limitBreak?: boolean;
+  inverse?: boolean;
 };
 
 export class Run {
@@ -169,10 +185,12 @@ export class Run {
   marks: (V & { r: number; life: number; ice: boolean })[] = [];
   zones: (V & { r: number; life: number; type: string })[] = [];
   chests: (V & { id: number; arcana?: boolean })[] = [];
+  stageItems: StagePassive[] = [];
   orbs: (V & { kind: string })[] = [];
 
   level: Record<string, number> = {};
   cd: Record<string, number> = {};
+  lbBonus: Record<string, LimitBreakStat> = {};
   evo = new Set<string>();
   merged = new Set<string>();
   unions = new Set<string>();
@@ -229,8 +247,8 @@ export class Run {
 
   seed: number;
   rng: () => number;
-  hero;
-  map;
+  hero: (typeof roles)[number];
+  map: (typeof maps)[number];
   role: number;
   arc: number;
   diff: number;
@@ -289,17 +307,30 @@ export class Run {
       this.arcanas.push(cfg.arc);
     }
 
-    // PowerUp reroll bonus + Arcana XX Silent Old Sanctuary bonus
+    // PowerUp reroll & revival bonuses + Arcana XX / IV bonuses
     const rerollRank = save.bought[7] || 0;
     this.rerolls = 2 + rerollRank;
     this.skips = 1 + rerollRank;
     this.banishes = 1 + rerollRank;
+    this.revive += save.bought[13] || 0;
     if (this.hasArc(20)) {
       this.rerolls += 3;
       this.skips += 3;
       this.banishes += 3;
     }
     if (this.hasArc(4)) this.revive += 3;
+
+    // Spawn fixed stage ground passives (can exceed normal 6-passive cap!)
+    for (const entry of this.map.stageItems || []) {
+      const pid = String(entry[0]);
+      const sx = Number(entry[1]) || 0;
+      const sz = Number(entry[2]) || 0;
+      if (P[pid]) {
+        const pt = { x: this.cfg.inverse ? -sx : sx, z: sz };
+        this.bound(pt);
+        this.stageItems.push({ ...pt, id: pid, taken: false });
+      }
+    }
 
     // Pick starting weapon & passive (supports All King random)
     const startW =
@@ -366,7 +397,8 @@ export class Run {
   get luck(): number {
     const base =
       this.n("luck") * 0.1 +
-      (this.save.bought[3] || 0) * 0.08 +
+      (this.save.bought[3] || 0) * 0.1 +
+      (this.cfg.inverse ? 0.1 : 0) +
       (this.all - 1);
     return base * this.seasonMult;
   }
@@ -395,7 +427,8 @@ export class Run {
     return (
       (1 +
         (this.n("greed") * 0.12 + (this.save.bought[5] || 0) * 0.1) *
-          this.seasonMult) *
+          this.seasonMult +
+        (this.cfg.inverse ? 2.0 : 0)) *
       (this.hero.id === "goldHunter" ? 1.2 : 1) *
       (this.diff & 1 ? 1.3 : 1) *
       (this.diff & 4 ? 1.5 : 1) *
@@ -414,7 +447,11 @@ export class Run {
 
   get areaMult(): number {
     const wave = this.hasArc(18) ? 1 + 0.35 * sin(this.time * 0.65) : 1;
-    return (1 + 0.1 * this.n("area")) * this.all * max(0.75, wave);
+    return (
+      (1 + 0.1 * this.n("area") + (this.save.bought[10] || 0) * 0.06) *
+      this.all *
+      max(0.75, wave)
+    );
   }
 
   get durationMult(): number {
@@ -424,18 +461,26 @@ export class Run {
 
   get projSpeedMult(): number {
     const wave = this.hasArc(5) ? 1.1 + 0.4 * sin(this.time * 0.9) : 1;
-    return (1 + 0.12 * this.n("haste")) * this.all * max(0.5, wave);
+    return (
+      (1 + 0.12 * this.n("haste") + (this.save.bought[11] || 0) * 0.1) *
+      this.all *
+      max(0.5, wave)
+    );
   }
 
   get cooldownMult(): number {
-    let cd = 1 - 0.07 * this.n("cooldown");
+    let cd = 1 - 0.07 * this.n("cooldown") - (this.save.bought[9] || 0) * 0.04;
     if (this.hasArc(3) && this.moving) cd *= 0.78;
     if (this.hasArc(20)) cd *= 1 - 0.08 * this.emptyWeaponSlots;
-    return max(0.28, cd / this.all);
+    return max(0.1, cd / this.all);
   }
 
   get amountBonus(): number {
-    return this.n("amount") + (this.hasArc(10) ? 1 : 0);
+    return (
+      this.n("amount") +
+      (this.save.bought[12] || 0) +
+      (this.hasArc(10) ? 1 : 0)
+    );
   }
 
   get mightMult(): number {
@@ -455,7 +500,7 @@ export class Run {
       this.hero.speed *
       (1 +
         0.08 * this.n("swift") +
-        (this.save.bought[2] || 0) * 0.04 +
+        (this.save.bought[2] || 0) * 0.05 +
         (this.save.legacy[2] || 0) * 0.05) *
       (this.hero.id === "windWalker" ? 1.1 : 1) *
       (this.has(1) ? 1.2 : 1) *
@@ -483,7 +528,13 @@ export class Run {
       magnet: Number(this.magnetRange.toFixed(1)),
       luck: Math.round(this.luck * 100),
       maxHp: Math.round(this.max),
-      recovery: Number((0.6 * this.n("regen") + (this.hero.id === "monk" ? 0.4 : 0)).toFixed(1)),
+      recovery: Number(
+        (
+          0.6 * this.n("regen") +
+          (this.save.bought[8] || 0) * 0.3 +
+          (this.hero.id === "monk" ? 0.4 : 0)
+        ).toFixed(1),
+      ),
       armor: this.armorStat,
       retaliatory: Math.round(
         (0.2 * this.n("reflect") + (this.hero.id === "paladin" ? 0.3 : 0)) * 100,
@@ -700,7 +751,28 @@ export class Run {
       }
     }
 
-    return out.length ? out : ["heal", "gold"];
+    if (out.length > 0) return out;
+
+    // Limit Break (Great Gospel): allow maxed/evolved/union weapons to scale infinitely!
+    if (this.cfg.limitBreak) {
+      const lbPool = [
+        ...Array.from(this.unions),
+        ...Object.keys(this.level).filter(
+          (id) => W[id] && !this.merged.has(id) && (this.evo.has(id) || this.n(id) >= 8),
+        ),
+      ];
+      if (lbPool.length > 0) {
+        const shuffled = [...lbPool];
+        const lbOut: string[] = [];
+        while (lbOut.length < 3 && shuffled.length > 0) {
+          const picked = shuffled.splice(floor(this.rng() * shuffled.length), 1)[0];
+          lbOut.push("lb:" + picked);
+        }
+        return lbOut;
+      }
+    }
+
+    return ["heal", "gold"];
   }
 
   rerollChoices(): boolean {
@@ -738,7 +810,24 @@ export class Run {
 
   choose(id: string) {
     if (this.state !== "upgrade" || !this.choices.includes(id)) return;
-    if (id === "heal") this.heal(60);
+    if (id.startsWith("lb:")) {
+      const wid = id.slice(3);
+      const st = (this.lbBonus[wid] ??= {
+        lv: 0,
+        might: 0,
+        area: 0,
+        cd: 0,
+        amount: 0,
+      });
+      st.lv++;
+      const roll = st.lv % 4;
+      if (roll === 1) st.might += 0.15;
+      else if (roll === 2) st.area += 0.1;
+      else if (roll === 3) st.cd += 0.06;
+      else st.amount += 1;
+      this.cd[wid] = 0;
+      this.msg(`极限突破 · ${skillName(wid)} +${st.lv}`);
+    } else if (id === "heal") this.heal(60);
     else if (id === "gold") this.gold(25);
     else this.raise(id);
     this.upgrades++;
@@ -926,12 +1015,13 @@ export class Run {
       def.hp *
       (1 + this.time / 145) *
       this.curseMult *
+      (this.cfg.inverse ? 2 * (1 + 0.05 * this.T) : 1) *
       (elite ? 3 : 1) *
       (m.includes("巨型") ? 2 : 1);
     if (tag === "named") hp *= skill === 0 ? 4.5 : 3;
-    if (tag === "boss") hp = this.map.hp;
-    if (tag === "mini") hp = db.mini[skill].hp;
-    if (tag === "arcanaBoss") hp = 1200 + this.T * 240;
+    if (tag === "boss") hp = this.map.hp * (this.cfg.inverse ? 2 : 1);
+    if (tag === "mini") hp = db.mini[skill].hp * (this.cfg.inverse ? 1.8 : 1);
+    if (tag === "arcanaBoss") hp = (1200 + this.T * 240) * (this.cfg.inverse ? 1.6 : 1);
     if (tag === "goblin") hp = 100;
     if (tag === "gold") hp = 480;
     if (tag === "relic") hp = 50;
@@ -1406,8 +1496,14 @@ export class Run {
       else if (id === "unionCrown") [base, inc, interval, short] = [24, 9, 0.45, 0];
       else if (id === "unionSamsara") [base, inc, interval, short] = [26, 8, 0.18, 0];
 
-      const dmg = base + inc * n;
-      const cooldown = max(0.14, (interval - short * n) * cdMult);
+      const lb = this.lbBonus[id];
+      const wArea = area * (1 + (lb?.area || 0));
+      const wExtra = extra + (lb?.amount || 0);
+      const dmg = (base + inc * n) * (1 + (lb?.might || 0));
+      const cooldown = max(
+        0.1,
+        (interval - short * n) * cdMult * max(0.35, 1 - (lb?.cd || 0)),
+      );
 
       // Orbit weapons update every frame
       if (id === "scythe" || id === "goldTome" || id === "unionSamsara") {
@@ -1417,10 +1513,10 @@ export class Run {
             : 1 +
               Number(n >= 4) +
               Number(this.hero.id === "summoner") +
-              (u ? 2 : 0)) + extra;
+              (u ? 2 : 0)) + wExtra;
         const speedMul = id === "goldTome" ? 0.72 : 0.92;
         const r =
-          (id === "goldTome" ? 3.2 : 2.6 + 0.18 * n) * area;
+          (id === "goldTome" ? 3.2 : 2.6 + 0.18 * n) * wArea;
         for (let j = 0; j < count; j++) {
           const ang =
             this.time * (speedMul + 0.05 * n) * TAU + (TAU * j) / count;
@@ -1474,7 +1570,7 @@ export class Run {
         case "unionForge": {
           const range =
             (id === "unionForge" ? 9.6 : 7.8 + 0.2 * n + 0.35 * this.n("edge")) *
-            area;
+            wArea;
           const span =
             id === "unionForge"
               ? PI
@@ -1649,7 +1745,7 @@ export class Run {
                     Number(this.hero.id === "smith") +
                     (u ? 2 : 0)
                   : 1) +
-            extra +
+            wExtra +
             mainExtra;
           for (const dir of dirs) {
             this.fire(
@@ -1815,12 +1911,15 @@ export class Run {
       this.msg("狂乱律动 · 牵引全场秘宝");
     }
 
-    // 5:00 & 10:00 Arcana Chest Bosses (ENRICHMENT.md §2.5)
-    const arcTimes = this.map.arcanaTimes || [300, 600];
+    // 5:00 & 10:00 Arcana Chest Bosses (Inverse mode adds a 12:00 bonus Arcana Boss!)
+    const arcTimes = this.cfg.inverse
+      ? [...(this.map.arcanaTimes || [300, 600]), 720]
+      : this.map.arcanaTimes || [300, 600];
+    const maxArcanas = this.cfg.inverse ? 4 : 3;
     if (
       this.arcanaBossIdx < arcTimes.length &&
       t >= arcTimes[this.arcanaBossIdx] &&
-      this.arcanas.length < 3
+      this.arcanas.length < maxArcanas
     ) {
       this.arcanaBossIdx++;
       this.spawn("armor", this.rng() * TAU, 15, "arcanaBoss", this.arcanaBossIdx);
@@ -2091,6 +2190,7 @@ export class Run {
           ? 7.8
           : 3.6
         : e.speed + (e.speed ? this.time * 0.007 : 0);
+    if (this.cfg.inverse) speed *= 1 + 0.005 * this.T;
     if (e.mods.includes("迅捷")) speed *= 1.35;
     if (e.boost > 0) speed *= 1.2;
     if (e.slowEnd > 0) speed *= 1 - e.slow;
@@ -2255,15 +2355,67 @@ export class Run {
       }
     }
 
+    // Fixed stage ground passives (VS rule: can exceed 6-passive limit!)
+    for (const si of this.stageItems) {
+      if (!si.taken && dist(this, si) < 1.25) {
+        si.taken = true;
+        this.raise(si.id);
+        this.events.pickup++;
+        this.msg(`关卡秘宝 · 获得 ${skillName(si.id)} Lv.${this.n(si.id)}`);
+      }
+    }
+
     this.drops = this.drops.filter(
       (f) =>
         f.n !== 0 &&
-        (f.n === -8 || f.n === -11 || f.n === -12 || f.pull || dist(this, f) < 60),
+        (f.n === -8 ||
+          f.n === -11 ||
+          f.n === -12 ||
+          f.red ||
+          f.pull ||
+          dist(this, f) < 65),
     );
+
+    // Vampire Survivors Red Experience Gem Consolidation (>400 XP gems -> 1 Red Mega Gem, zero XP lost!)
+    let xpCount = 0;
+    for (const f of this.drops) if (f.n > 0 && !f.red) xpCount++;
+    if (xpCount > 400) {
+      let existingRed = this.drops.find((f) => f.red && f.n > 0);
+      let excess = xpCount - 360;
+      let mergedXp = 0;
+      let anchor: V | null = null;
+      const kept: Drop[] = [];
+      for (const f of this.drops) {
+        if (excess > 0 && f.n > 0 && !f.red && !f.pull) {
+          mergedXp += f.n;
+          if (!anchor) anchor = { x: f.x, z: f.z };
+          excess--;
+        } else {
+          kept.push(f);
+        }
+      }
+      if (mergedXp > 0) {
+        if (existingRed) {
+          existingRed.n += mergedXp;
+        } else if (anchor) {
+          kept.push({
+            x: anchor.x,
+            z: anchor.z,
+            n: mergedXp,
+            pull: false,
+            item: 0,
+            red: true,
+          });
+        }
+      }
+      this.drops = kept;
+    }
+
     if (this.drops.length > 900) {
       let remove = this.drops.length - 900;
       this.drops = this.drops.filter(
-        (f) => f.n === -8 || f.n === -11 || f.n === -12 || remove-- <= 0,
+        (f) =>
+          f.n === -8 || f.n === -11 || f.n === -12 || f.red || remove-- <= 0,
       );
     }
 
@@ -2322,6 +2474,7 @@ export class Run {
     if (this.tick % 60 === 0 && this.hp > 0) {
       const rec =
         0.6 * this.n("regen") +
+        (this.save.bought[8] || 0) * 0.3 +
         (this.hero.id === "monk" && this.tick % 300 === 0 ? 2 : 0);
       if (rec > 0) this.heal(rec);
     }

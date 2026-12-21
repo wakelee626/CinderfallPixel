@@ -6,6 +6,7 @@ import enemyURL from "./assets/enemies.png";
 import enemyExtraURL from "./assets/enemies-extra.png";
 import groundURL from "./assets/stone.png";
 import skillIconsURL from "./assets/skill-icons.png";
+import skillIconsExtURL from "./assets/skill-icons-ext.png";
 import itemsURL from "./assets/items.png";
 import chestURL from "./assets/chest.png";
 
@@ -64,6 +65,7 @@ const [
   enemiesExtra,
   ground,
   skillIconsImg,
+  skillIconsExtImg,
   itemsImg,
   chestImg,
 ] = [
@@ -73,6 +75,7 @@ const [
   enemyExtraURL,
   groundURL,
   skillIconsURL,
+  skillIconsExtURL,
   itemsURL,
   chestURL,
 ].map((url) => {
@@ -89,25 +92,50 @@ export const readyAssets = Promise.all(
     enemiesExtra,
     ground,
     skillIconsImg,
+    skillIconsExtImg,
     itemsImg,
     chestImg,
   ].map((i) => i.decode()),
 );
 
+function drawSkillAtlasIcon(
+  targetCtx: CanvasRenderingContext2D,
+  index: number,
+  dx: number,
+  dy: number,
+  dw: number,
+  dh: number,
+) {
+  const idx = Math.max(0, Math.min(27, index));
+  const useExt = idx >= 12;
+  const local = useExt ? idx - 12 : idx;
+  const col = local % 4;
+  const row = Math.floor(local / 4);
+  targetCtx.drawImage(
+    useExt ? skillIconsExtImg : skillIconsImg,
+    col * 128,
+    row * 128,
+    128,
+    128,
+    dx,
+    dy,
+    dw,
+    dh,
+  );
+}
+
 const skillUrlCache = new Map<number, string>();
 export function skillIconUrl(index: number): string {
-  const idx = Math.max(0, Math.min(11, index));
+  const idx = Math.max(0, Math.min(27, index));
   const hit = skillUrlCache.get(idx);
   if (hit) return hit;
-  const col = idx % 4;
-  const row = Math.floor(idx / 4);
   const c = document.createElement("canvas");
   c.width = 96;
   c.height = 96;
   const cc = c.getContext("2d")!;
   cc.imageSmoothingEnabled = true;
   cc.imageSmoothingQuality = "high";
-  cc.drawImage(skillIconsImg, col * 128, row * 128, 128, 128, 0, 0, 96, 96);
+  drawSkillAtlasIcon(cc, idx, 0, 0, 96, 96);
   const url = c.toDataURL("image/png");
   skillUrlCache.set(idx, url);
   return url;
@@ -115,7 +143,7 @@ export function skillIconUrl(index: number): string {
 
 const itemUrlCache = new Map<number, string>();
 export function itemIconUrl(slot: number): string {
-  const idx = Math.max(0, Math.min(4, slot));
+  const idx = Math.max(0, Math.min(5, slot));
   const hit = itemUrlCache.get(idx);
   if (hit) return hit;
   const c = document.createElement("canvas");
@@ -633,7 +661,7 @@ function drawVsSlotBar(r: Run, x0: number, y0: number, slotSize: number) {
   ].slice(0, 6);
   const passiveIds = Object.keys(r.level)
     .filter((id) => !!P[id])
-    .slice(0, 6);
+    .slice(0, 10);
 
   const drawSlot = (
     x: number,
@@ -662,23 +690,21 @@ function drawVsSlotBar(r: Run, x0: number, y0: number, slotSize: number) {
     );
     if (!id) return;
     const iconIdx = skillIconIndex(id, isEvo || isUnion);
-    const col = iconIdx % 4;
-    const row = Math.floor(iconIdx / 4);
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(
-      skillIconsImg,
-      col * 128,
-      row * 128,
-      128,
-      128,
+    drawSkillAtlasIcon(
+      ctx,
+      iconIdx,
       x + 1,
       y + 1,
       slotSize - 2,
       slotSize - 2,
     );
     ctx.imageSmoothingEnabled = false;
+    const lbLv = r.lbBonus[id]?.lv || 0;
     const badge = isUnion ? "U" : isEvo ? "★" : String(r.n(id));
-    if (isUnion || isEvo) {
+    if (lbLv > 0) {
+      digits("+" + lbLv, x + 2, y + slotSize - 6, "#ff9e5c", 1);
+    } else if (isUnion || isEvo) {
       rect(x + slotSize - 7, y + slotSize - 7, 6, 6, "#100c0fdd");
       rect(
         x + slotSize - 6,
@@ -692,8 +718,11 @@ function drawVsSlotBar(r: Run, x0: number, y0: number, slotSize: number) {
     }
   };
 
+  const passiveCols = Math.max(6, passiveIds.length);
   for (let i = 0; i < 6; i++) {
     drawSlot(x0 + i * (slotSize + gap), y0, weaponIds[i], true);
+  }
+  for (let i = 0; i < passiveCols; i++) {
     drawSlot(
       x0 + i * (slotSize + gap),
       y0 + slotSize + gap,
@@ -839,12 +868,41 @@ function fieldScene(r: Run, moving: boolean) {
     for (let j = (oy % 400) - 400; j < H_PX; j += 400)
       ctx.drawImage(skins[r.cfg.map], i, j);
 
+  // Inverse Mode dramatic twilight atmospheric tint
+  if (r.cfg.inverse) {
+    rect(0, 0, W_PX, H_PX, "#3a0e282e");
+  }
+
   // Stage boundary ring
   ctx.beginPath();
   ctx.arc(ox, oy, r.radius * s, 0, 2 * PI);
-  ctx.strokeStyle = "#f6ca74";
+  ctx.strokeStyle = r.cfg.inverse ? "#d97cff" : "#f6ca74";
   ctx.lineWidth = 2;
   ctx.stroke();
+
+  // Fixed Stage Ground Passives (Milky Way green pointers + floating runic pedestal!)
+  for (const si of r.stageItems) {
+    if (si.taken) continue;
+    drawOffscreenPointer(r.x, r.z, si.x, si.z, s, "#5cf29c");
+    const sxP = Math.round(ox + si.x * s);
+    const syP = Math.round(oy + si.z * s);
+    if (sxP < -28 || syP < -28 || sxP > W_PX + 28 || syP > H_PX + 28) continue;
+    const bob = Math.round(sin(time * 3.2 + si.x) * 2.5);
+    glow(sxP, syP, 20, "#4ce89055");
+    rect(sxP - 9, syP + 7, 18, 4, "#2b3830");
+    rect(sxP - 10, syP - 10 + bob, 20, 20, "#68f0a4");
+    rect(sxP - 9, syP - 9 + bob, 18, 18, "#121017");
+    ctx.imageSmoothingEnabled = true;
+    drawSkillAtlasIcon(
+      ctx,
+      skillIconIndex(si.id),
+      sxP - 9,
+      syP - 9 + bob,
+      18,
+      18,
+    );
+    ctx.imageSmoothingEnabled = false;
+  }
 
   // Hazard / fire / ice zones
   for (const q of r.zones) {
@@ -1024,17 +1082,23 @@ function fieldScene(r: Run, moving: boolean) {
     }
   }
 
-  // Drops using crisp items.png + special VS pickups!
+  // Drops using crisp items.png + Red Mega Experience Gem + special VS pickups!
   for (const d of r.drops) {
     const dx = Math.round(ox + d.x * s),
       dy = Math.round(oy + d.z * s);
+    if (d.red) drawOffscreenPointer(r.x, r.z, d.x, d.z, s, "#ff4868");
     if (d.n === -11) drawOffscreenPointer(r.x, r.z, d.x, d.z, s, "#ffd95e");
     if (d.n === -12) drawOffscreenPointer(r.x, r.z, d.x, d.z, s, "#c87dff");
     if (dx < -24 || dy < -24 || dx > W_PX + 24 || dy > H_PX + 24) continue;
 
     if (d.n > 0) {
-      const slot = d.n > 2 ? 1 : 0;
-      ctx.drawImage(itemsImg, slot * 64, 0, 64, 64, dx - 7, dy - 7, 14, 14);
+      if (d.red) {
+        glow(dx, dy, 16, "#ff2a5077");
+        ctx.drawImage(itemsImg, 5 * 64, 0, 64, 64, dx - 9, dy - 9, 18, 18);
+      } else {
+        const slot = d.n > 2 ? 1 : 0;
+        ctx.drawImage(itemsImg, slot * 64, 0, 64, 64, dx - 7, dy - 7, 14, 14);
+      }
     } else if (d.n === -1) {
       ctx.drawImage(itemsImg, 2 * 64, 0, 64, 64, dx - 8, dy - 8, 16, 16);
     } else if (d.n === -4) {

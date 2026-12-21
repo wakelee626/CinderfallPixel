@@ -209,9 +209,9 @@ export function persist(s: Save) {
 export function powerupPrice(s: Save, i: number): number {
   const def = powerups[i];
   if (!def) return 2000;
-  // Vampire Survivors-style PowerUp escalation: scales with rank AND total purchased ranks
+  // Official Vampire Survivors PowerUp formula: InitialPrice * (1 + Bought) * (1 + TotalBought / 10)
   const totalRanks = s.bought.reduce((a, b) => a + b, 0);
-  return Math.round(def.basePrice * (s.bought[i] + 1) * (1 + totalRanks * 0.06));
+  return Math.round(def.basePrice * (s.bought[i] + 1) * (1 + totalRanks / 10));
 }
 
 export function buy(s: Save, i: number): boolean {
