@@ -1,0 +1,2563 @@
+import db, {
+  ach,
+  arcs,
+  roles,
+  weapons,
+  unions,
+  passives,
+  maps,
+  foes,
+  names,
+  gear,
+  mods,
+  makeSeed,
+  mulberry32,
+  allowed,
+  skillName,
+  skillIconIndex,
+  W,
+  U,
+  P,
+  F,
+  Save,
+  fresh,
+} from "./data";
+
+export type V = { x: number; z: number };
+
+export type Mob = V & {
+  id: string;
+  name: string;
+  ai: string;
+  phase: number;
+  hp: number;
+  maxHp: number;
+  speed: number;
+  r: number;
+  xp: number;
+  kind: number; // 0:skeleton/humanoid 1:bat 2:heavy armor 3:boss/mini 4:elite 5:wraith/spirit
+  mods: string[];
+  tag: string;
+  skill: number;
+  cd: number;
+  cast: number;
+  age: number;
+  hit: number;
+  frozen: number;
+  slow: number;
+  slowEnd: number;
+  shield: number;
+  burn: number;
+  vuln: number;
+  vulnEnd: number;
+  boost: number;
+  dash: number;
+  dx: number;
+  dz: number;
+  hidden: number;
+  child: boolean;
+  guard: number;
+  heal: number;
+};
+
+export type Bullet = V & {
+  a: number;
+  life: number;
+  total: number;
+  id: string;
+  damage: number;
+  left: number;
+  bounces: number;
+  hit: Map<Mob, number>;
+  bad: boolean;
+  back: boolean;
+  volley: Set<Mob>;
+};
+
+export type Drop = V & {
+  n: number;
+  // >0 xp gem
+  // -1 bloodstone (+25 HP)
+  // -2 gold coin
+  // -3 coin bag (+25 gold)
+  // -4 vacuum/magnet
+  // -5 freeze bell (Orologion)
+  // -6 holy water (full heal + 3s invuln)
+  // -7 revive cross (+1 revive)
+  // -8 relic gear
+  // -9 ash drumstick (+40 HP + 1s invuln)
+  // -10 purifying rosary (screen clear)
+  // -11 treasure chest (evolution / union / multi-item)
+  // -12 arcana chest (pick arcana)
+  pull: boolean;
+  item: number;
+};
+
+export type ChestRewardItem = {
+  kind: "union" | "evo" | "upgrade" | "gold";
+  id: string;
+  name: string;
+  desc: string;
+  icon: number;
+};
+
+export type ChoiceState =
+  | "play"
+  | "upgrade"
+  | "arcana"
+  | "lost"
+  | "evacuated"
+  | "conquered"
+  | "gear"
+  | "chest";
+
+export type SpawnSpec = {
+  interval: number;
+  batch: number;
+  cap: number;
+};
+
+const { sin, cos, PI, abs, min, max, floor, sqrt, atan2 } = Math,
+  TAU = 2 * PI;
+const dist = (a: V, b: V) => sqrt((a.x - b.x) ** 2 + (a.z - b.z) ** 2);
+
+export type Config = {
+  role: number;
+  map: number;
+  arc: number;
+  diff: number;
+  salt: string;
+};
+
+export class Run {
+  x = 0;
+  z = 0;
+  time = 0;
+  score = 0;
+  hp: number;
+  max: number;
+  lv = 1;
+  xp = 0;
+  need = 8;
+  inv = 0;
+  stride = 0;
+  wind = 0;
+  impact = 0;
+  a = 0;
+  facingAngle = 0;
+  facingLeft = false;
+  moving = false;
+  shake = 0;
+  hurtFlash = 0;
+  combo = 0;
+  maxCombo = 0;
+  comboTimer = 0;
+  fever = 0; // Arcana XV Disco of Gold fever timer
+  state: ChoiceState = "play";
+
+  en: Mob[] = [];
+  ammo: Bullet[] = [];
+  drops: Drop[] = [];
+  fx: (V & {
+    type: string;
+    r: number;
+    life: number;
+    a: number;
+    span: number;
+  })[] = [];
+  numbers: (V & { value: number; life: number; crit: boolean; weak?: boolean })[] = [];
+  marks: (V & { r: number; life: number; ice: boolean })[] = [];
+  zones: (V & { r: number; life: number; type: string })[] = [];
+  chests: (V & { id: number; arcana?: boolean })[] = [];
+  orbs: (V & { kind: string })[] = [];
+
+  level: Record<string, number> = {};
+  cd: Record<string, number> = {};
+  evo = new Set<string>();
+  merged = new Set<string>();
+  unions = new Set<string>();
+  banished = new Set<string>();
+  arcanas: number[] = [];
+  arcanaChoices: number[] = [];
+  items: number[] = [];
+  pending = -1;
+  choices: string[] = [];
+  chestRewards: ChestRewardItem[] = [];
+
+  rerolls = 2;
+  skips = 1;
+  banishes = 1;
+
+  title = "";
+  notice = 0;
+  coins = 0;
+  stones = 0;
+  revive = 0;
+  revivesUsed = 0;
+  oath = false;
+  dodge = 0;
+  chill = 0;
+  poison = 0;
+
+  stats = {
+    kill: 0,
+    move: 0,
+    blood: 0,
+    gems: 0,
+    burn: 0,
+    heal: 0,
+    gold: 0,
+    picked: 0,
+    freeze: 0,
+    deaths: 0,
+    crit: 0,
+    orbitKill: 0,
+  };
+
+  hits = 0;
+  crit = 0;
+  shots = 0;
+  pierce = 0;
+  reflected = 0;
+  peak = 0;
+  upgrades = 0;
+  fast = false;
+  clean = false;
+  won = false;
+  settled = false;
+  rewards: string[] = [];
+
+  seed: number;
+  rng: () => number;
+  hero;
+  map;
+  role: number;
+  arc: number;
+  diff: number;
+  mainWeapon: string;
+  pool: typeof foes = [];
+  boss?: Mob;
+
+  private grid = new Map<number, Mob[]>();
+  private tick = 0;
+  nextWave = 90;
+  nextNamed = 150;
+  nextRelic = 0;
+  nextSpawn = 0;
+  nextGob = 0;
+  nextGroove = 60;
+  nextTomePurge = 18;
+  arcanaBossIdx = 0;
+  warn = false;
+  bossWarn = false;
+  events = { hit: false, fire: false, pickup: 0, chest: false };
+
+  constructor(
+    public cfg: Config = {
+      role: 0,
+      map: 0,
+      arc: -1,
+      diff: 0,
+      salt: String(Date.now()),
+    },
+    public save: Save = fresh(),
+  ) {
+    const safeRole =
+      cfg.role >= 0 && cfg.role < roles.length ? cfg.role : 0;
+    const safeMap = cfg.map >= 0 && cfg.map < maps.length ? cfg.map : 0;
+    this.cfg = { ...cfg, role: safeRole, map: safeMap };
+    this.hero = roles[safeRole];
+    this.role = ["ranger", "mage", "crossbow", "summoner", "druid", "ashPriest", "frostMage", "sage", "windWalker", "soulCaller"].includes(
+      this.hero.id,
+    )
+      ? 1
+      : 0;
+    this.map = maps[safeMap];
+    this.arc = cfg.arc;
+    this.diff = cfg.diff;
+    this.stones = save.stones;
+    this.seed = makeSeed(
+      this.hero.id,
+      this.map.id,
+      String(this.diff),
+      save.bought[3] || 0,
+      cfg.salt,
+    );
+    this.rng = mulberry32(this.seed);
+
+    if (cfg.arc >= 0 && cfg.arc < arcs.length) {
+      this.arcanas.push(cfg.arc);
+    }
+
+    // PowerUp reroll bonus + Arcana XX Silent Old Sanctuary bonus
+    const rerollRank = save.bought[7] || 0;
+    this.rerolls = 2 + rerollRank;
+    this.skips = 1 + rerollRank;
+    this.banishes = 1 + rerollRank;
+    if (this.hasArc(20)) {
+      this.rerolls += 3;
+      this.skips += 3;
+      this.banishes += 3;
+    }
+    if (this.hasArc(4)) this.revive += 3;
+
+    // Pick starting weapon & passive (supports All King random)
+    const startW =
+      this.hero.startWeapon === "random"
+        ? this.pick(weapons).id
+        : this.hero.startWeapon;
+    const startP =
+      this.hero.startPassive === "random"
+        ? this.pick(passives).id
+        : this.hero.startPassive;
+    this.mainWeapon = startW;
+
+    this.hp = this.max = Math.round(
+      (this.hero.hp + (save.bought[0] || 0) * 10 + (save.legacy[0] || 0) * 15) *
+        this.all,
+    );
+    this.raise(startW);
+    this.raise(startP);
+    this.hp = this.max;
+
+    this.nextRelic = 30 + this.rng() * 25;
+    this.nextGob = 40 + this.rng() * 50;
+    this.refresh();
+
+    // Progressive start: light welcoming ring of 16-18 foes instead of instant 345-bat flood
+    const initialCount = safeMap === 0 ? 16 : 18;
+    for (let i = 0; i < initialCount; i++) {
+      const id =
+        safeMap === 0
+          ? i % 3 === 0
+            ? "servant"
+            : "wastelandbat"
+          : i % 3
+            ? "servant"
+            : this.pick(this.pool).id;
+      this.spawn(
+        id,
+        (TAU * i) / initialCount + (this.rng() - 0.5) * 0.25,
+        12.5 + this.rng() * 8.5,
+      );
+    }
+  }
+
+  hasArc(idx: number): boolean {
+    return this.arcanas.includes(idx);
+  }
+
+  get all(): number {
+    return (this.hero.id === "allKing" ? 1.05 : 1) * (1 + this.revivesUsed * 0.12);
+  }
+
+  get T(): number {
+    return floor(this.time / 60);
+  }
+
+  get seasonMult(): number {
+    return this.hasArc(13) ? 2 : 1;
+  }
+
+  get emptyWeaponSlots(): number {
+    return max(0, 6 - this.owned(false, true));
+  }
+
+  get luck(): number {
+    const base =
+      this.n("luck") * 0.1 +
+      (this.save.bought[3] || 0) * 0.08 +
+      (this.all - 1);
+    return base * this.seasonMult;
+  }
+
+  get armorStat(): number {
+    return (
+      this.n("bulwark") +
+      (this.save.bought[4] || 0) +
+      (this.hero.id === "ironGuard" ? 1 : 0) +
+      this.revivesUsed
+    );
+  }
+
+  get growthMult(): number {
+    return (
+      (1 +
+        (this.n("growth") * 0.1 + (this.save.bought[6] || 0) * 0.08) *
+          this.seasonMult) *
+      (this.hero.id === "sage" ? 1.15 : 1) *
+      (this.diff & 2 ? 1.2 : 1) *
+      (this.diff & 4 ? 1.3 : 1)
+    );
+  }
+
+  get greedMult(): number {
+    return (
+      (1 +
+        (this.n("greed") * 0.12 + (this.save.bought[5] || 0) * 0.1) *
+          this.seasonMult) *
+      (this.hero.id === "goldHunter" ? 1.2 : 1) *
+      (this.diff & 1 ? 1.3 : 1) *
+      (this.diff & 4 ? 1.5 : 1) *
+      (this.has(7) ? 1.4 : 1)
+    );
+  }
+
+  get curseMult(): number {
+    return (
+      (1 + this.n("curse") * 0.1 * this.seasonMult) *
+      (this.hero.id === "cursedChild" ? 1.1 : 1) *
+      (this.diff & 1 ? 1.2 : 1) *
+      (this.diff & 4 ? 1.3 : 1)
+    );
+  }
+
+  get areaMult(): number {
+    const wave = this.hasArc(18) ? 1 + 0.35 * sin(this.time * 0.65) : 1;
+    return (1 + 0.1 * this.n("area")) * this.all * max(0.75, wave);
+  }
+
+  get durationMult(): number {
+    const wave = this.hasArc(17) ? 1 + 0.5 * sin(this.time * 0.5) : 1;
+    return (1 + 0.12 * this.n("duration")) * this.all * max(0.5, wave);
+  }
+
+  get projSpeedMult(): number {
+    const wave = this.hasArc(5) ? 1.1 + 0.4 * sin(this.time * 0.9) : 1;
+    return (1 + 0.12 * this.n("haste")) * this.all * max(0.5, wave);
+  }
+
+  get cooldownMult(): number {
+    let cd = 1 - 0.07 * this.n("cooldown");
+    if (this.hasArc(3) && this.moving) cd *= 0.78;
+    if (this.hasArc(20)) cd *= 1 - 0.08 * this.emptyWeaponSlots;
+    return max(0.28, cd / this.all);
+  }
+
+  get amountBonus(): number {
+    return this.n("amount") + (this.hasArc(10) ? 1 : 0);
+  }
+
+  get mightMult(): number {
+    let m =
+      this.all *
+      (1 + 0.1 * this.n("might")) *
+      (1 + (this.save.bought[1] || 0) * 0.05 + (this.save.legacy[1] || 0) * 0.08);
+    if (this.hero.id === "flameKnight" && this.hp >= this.max * 0.99) m *= 1.2;
+    if (this.hasArc(9)) m *= 1 + this.armorStat * 0.06;
+    if (this.hasArc(20)) m *= 1 + 0.2 * this.emptyWeaponSlots;
+    if (this.fever > 0) m *= 1.25;
+    return m;
+  }
+
+  get moveSpeedStat(): number {
+    return (
+      this.hero.speed *
+      (1 +
+        0.08 * this.n("swift") +
+        (this.save.bought[2] || 0) * 0.04 +
+        (this.save.legacy[2] || 0) * 0.05) *
+      (this.hero.id === "windWalker" ? 1.1 : 1) *
+      (this.has(1) ? 1.2 : 1) *
+      this.all *
+      (this.chill > 0 ? 0.58 : 1)
+    );
+  }
+
+  get magnetRange(): number {
+    return (
+      (3.2 + this.n("magnet") * 1.3) *
+      (1 + (this.save.legacy[3] || 0) * 0.18) *
+      this.all
+    );
+  }
+
+  getStats() {
+    return {
+      might: Math.round(this.mightMult * 100),
+      area: Math.round(this.areaMult * 100),
+      projSpeed: Math.round(this.projSpeedMult * 100),
+      amount: this.amountBonus,
+      duration: Math.round(this.durationMult * 100),
+      cooldown: Math.round((1 - this.cooldownMult) * 100),
+      magnet: Number(this.magnetRange.toFixed(1)),
+      luck: Math.round(this.luck * 100),
+      maxHp: Math.round(this.max),
+      recovery: Number((0.6 * this.n("regen") + (this.hero.id === "monk" ? 0.4 : 0)).toFixed(1)),
+      armor: this.armorStat,
+      retaliatory: Math.round(
+        (0.2 * this.n("reflect") + (this.hero.id === "paladin" ? 0.3 : 0)) * 100,
+      ),
+      moveSpeed: Number(this.moveSpeedStat.toFixed(1)),
+      growth: Math.round(this.growthMult * 100),
+      greed: Math.round(this.greedMult * 100),
+      curse: Math.round(this.curseMult * 100),
+      revival: this.revive + Number(this.has(2) && !this.oath),
+    };
+  }
+
+  get radius() {
+    return this.map.mapRadius;
+  }
+
+  get main() {
+    return this.mainWeapon;
+  }
+
+  get cloak() {
+    return this.has(5) && this.time >= 10 && this.time % 10 < 2;
+  }
+
+  n(id: string) {
+    return this.level[id] || 0;
+  }
+
+  has(i: number) {
+    return this.items.includes(i);
+  }
+
+  pick<T>(list: readonly T[]): T {
+    return list[floor(this.rng() * list.length)];
+  }
+
+  msg(t: string) {
+    this.title = t;
+    this.notice = 2.8;
+  }
+
+  effect(p: V, type: string, r: number, a = 0, span = 0) {
+    this.fx.push({ x: p.x, z: p.z, type, r, a, span, life: 0.25 });
+  }
+
+  bound(p: V) {
+    const d = sqrt(p.x * p.x + p.z * p.z);
+    if (d > this.radius) {
+      p.x *= this.radius / d;
+      p.z *= this.radius / d;
+    }
+  }
+
+  point(d: number, a = this.rng() * TAU, p: V = this) {
+    const v = { x: p.x + d * cos(a), z: p.z + d * sin(a) };
+    if (dist(v, { x: 0, z: 0 }) > this.radius && d > 6) {
+      v.x = p.x - d * cos(a);
+      v.z = p.z - d * sin(a);
+    }
+    this.bound(v);
+    return v;
+  }
+
+  getSpawnSpec(t = this.time): SpawnSpec {
+    const early = min(1, max(0, t) / 180);
+    const late = min(1, max(0, t) / 600);
+    const mins = floor(max(0, t) / 60);
+    const density = this.curseMult;
+    const interval = max(
+      0.22,
+      (1.28 - 0.72 * early - 0.34 * late) / sqrt(density),
+    );
+    const batch = max(1, floor((2 + 4 * early + 4 * late) * density));
+    const cap = min(
+      this.map.entityCap - 10,
+      Math.ceil((28 + 135 * early + 195 * late + mins * 18) * density),
+    );
+    return { interval, batch, cap };
+  }
+
+  refresh() {
+    this.pool = foes.filter(
+      (f, i) => (i < 8 || this.map.enemies.includes(f.id)) && f.t <= this.T,
+    );
+  }
+
+  gold(n: number) {
+    const g = n * this.greedMult * (1 + this.luck * 0.2);
+    this.coins += g;
+    if (this.hasArc(15)) {
+      this.fever = 5;
+      this.heal(min(2, g * 0.25));
+    }
+  }
+
+  heal(n: number) {
+    const amount = n * (this.hasArc(6) ? 2 : 1);
+    const h = min(amount, this.max - this.hp);
+    this.hp += h;
+    this.stats.heal += h;
+    // Arcana VI Sarabande of Healing: healing damages nearby foes!
+    if (this.hasArc(6) && amount >= 1 && this.en.length) {
+      this.effect(this, "ring", 4.5);
+      this.near(this, 4.5, (e) => this.hit(e, amount, "aura"));
+    }
+  }
+
+  raise(id: string) {
+    const prev = this.n(id);
+    this.level[id] = prev + 1;
+    // VS rule: upgrading an existing weapon resets its cooldown for immediate satisfaction
+    if (W[id]) this.cd[id] = 0;
+    if (id === "armor") {
+      this.max += 20;
+      this.heal(35);
+    }
+    if (id === "revival") {
+      this.revive += 1;
+    }
+  }
+
+  // VS evolution rule: Base weapon Lv.8 + required passive held (>= 1)
+  can(id: string): boolean {
+    const w = W[id];
+    return (
+      !!w &&
+      !this.evo.has(id) &&
+      !this.merged.has(id) &&
+      this.n(id) >= 8 &&
+      this.n(w.evolveWith) >= 1
+    );
+  }
+
+  canUnion(uid: string): boolean {
+    const u = U[uid];
+    return (
+      !!u &&
+      !this.unions.has(uid) &&
+      this.evo.has(u.a) &&
+      this.evo.has(u.b) &&
+      !this.merged.has(u.a) &&
+      !this.merged.has(u.b)
+    );
+  }
+
+  owned(pass: boolean, total = false): number {
+    if (pass) {
+      return passives.filter((p) => this.n(p.id) > 0).length;
+    }
+    const activeW = weapons.filter(
+      (w) =>
+        this.n(w.id) > 0 &&
+        !this.merged.has(w.id) &&
+        (total || !this.evo.has(w.id)),
+    ).length;
+    return activeW + (total ? this.unions.size : 0);
+  }
+
+  private weightedPick<T extends { rarity: number }>(arr: T[]): T {
+    let total = 0;
+    for (const item of arr) total += item.rarity || 50;
+    let roll = this.rng() * total;
+    for (const item of arr) {
+      roll -= item.rarity || 50;
+      if (roll <= 0) return item;
+    }
+    return arr[arr.length - 1];
+  }
+
+  candidates(): string[] {
+    const canTakeNewW = this.owned(false, true) < 6;
+    const canTakeNewP = this.owned(true) < 6;
+
+    const pool: Array<{ id: string; rarity: number }> = [];
+    for (const w of weapons) {
+      if (this.banished.has(w.id) || this.merged.has(w.id) || this.evo.has(w.id))
+        continue;
+      const lv = this.n(w.id);
+      if (lv > 0 && lv < 8) pool.push({ id: w.id, rarity: w.rarity * 1.4 });
+      else if (lv === 0 && canTakeNewW && allowed(this.save, w.id))
+        pool.push({ id: w.id, rarity: w.rarity });
+    }
+    for (const p of passives) {
+      if (this.banished.has(p.id)) continue;
+      const lv = this.n(p.id);
+      if (lv > 0 && lv < p.maxLevel)
+        pool.push({ id: p.id, rarity: p.rarity * 1.35 });
+      else if (lv === 0 && canTakeNewP && allowed(this.save, p.id))
+        pool.push({ id: p.id, rarity: p.rarity });
+    }
+
+    const out: string[] = [];
+    const avail = [...pool];
+    while (out.length < 3 && avail.length > 0) {
+      const picked = this.weightedPick(avail);
+      out.push(picked.id);
+      avail.splice(avail.indexOf(picked), 1);
+    }
+
+    // Guarantee early build-defining weapon choices on Lv.2-3
+    if (
+      this.lv <= 3 &&
+      out.length > 0 &&
+      !out.some((k) => W[k] && (k === this.mainWeapon || k === "aura" || k === "bolt"))
+    ) {
+      const fallback = this.lv === 2 ? this.mainWeapon : "aura";
+      if (
+        !this.banished.has(fallback) &&
+        !this.evo.has(fallback) &&
+        this.n(fallback) < 8 &&
+        !out.includes(fallback)
+      ) {
+        out[0] = fallback;
+      }
+    }
+
+    return out.length ? out : ["heal", "gold"];
+  }
+
+  rerollChoices(): boolean {
+    if (this.state !== "upgrade" || this.rerolls <= 0) return false;
+    this.rerolls--;
+    this.choices = this.candidates();
+    return true;
+  }
+
+  skipChoices(): boolean {
+    if (this.state !== "upgrade" || this.skips <= 0) return false;
+    this.skips--;
+    this.xp += Math.round(this.need * 0.2);
+    this.state = "play";
+    this.choices = [];
+    return true;
+  }
+
+  banishChoice(id: string): boolean {
+    if (
+      this.state !== "upgrade" ||
+      this.banishes <= 0 ||
+      !this.choices.includes(id) ||
+      id === "heal" ||
+      id === "gold"
+    )
+      return false;
+    this.banishes--;
+    this.banished.add(id);
+    this.state = "play";
+    this.choices = [];
+    this.msg("已放逐 · " + skillName(id));
+    return true;
+  }
+
+  choose(id: string) {
+    if (this.state !== "upgrade" || !this.choices.includes(id)) return;
+    if (id === "heal") this.heal(60);
+    else if (id === "gold") this.gold(25);
+    else this.raise(id);
+    this.upgrades++;
+    this.state = "play";
+    this.choices = [];
+  }
+
+  openArcanaSelection() {
+    const unlocked = arcs
+      .map((_, i) => i)
+      .filter(
+        (i) =>
+          !this.arcanas.includes(i) &&
+          (i === 6 || this.save.done.includes("arc" + i) || this.arcanas.length < 3),
+      );
+    // Prioritize actually unlocked arcanas first, fallback to pool if < 4 unlocked
+    const strictlyUnlocked = unlocked.filter(
+      (i) => i === 6 || this.save.done.includes("arc" + i),
+    );
+    const src = strictlyUnlocked.length >= 2 ? strictlyUnlocked : unlocked;
+    const pool = [...src];
+    const picks: number[] = [];
+    while (picks.length < 4 && pool.length > 0) {
+      const idx = floor(this.rng() * pool.length);
+      picks.push(pool.splice(idx, 1)[0]);
+    }
+    if (!picks.length) return;
+    this.arcanaChoices = picks;
+    this.state = "arcana";
+  }
+
+  rerollArcanas(): boolean {
+    if (this.state !== "arcana" || this.rerolls <= 0) return false;
+    this.rerolls--;
+    const exclude = new Set([...this.arcanas, ...this.arcanaChoices]);
+    const pool = arcs.map((_, i) => i).filter((i) => !exclude.has(i));
+    if (!pool.length) {
+      this.openArcanaSelection();
+      return true;
+    }
+    const picks: number[] = [];
+    while (picks.length < 4 && pool.length > 0) {
+      picks.push(pool.splice(floor(this.rng() * pool.length), 1)[0]);
+    }
+    this.arcanaChoices = picks;
+    return true;
+  }
+
+  chooseArcana(idx: number) {
+    if (this.state !== "arcana" || !this.arcanaChoices.includes(idx)) return;
+    this.arcanas.push(idx);
+    if (idx === 4) this.revive += 3;
+    if (idx === 20) {
+      this.rerolls += 3;
+      this.skips += 3;
+      this.banishes += 3;
+    }
+    this.msg(`奥术觉醒 · ${arcs[idx][0]} ${arcs[idx][1]}`);
+    this.arcanaChoices = [];
+    this.state = "play";
+  }
+
+  equip(i: number) {
+    if (this.state !== "gear") return;
+    if (i >= 0 && i <= this.items.length && i < 4) this.items[i] = this.pending;
+    this.state = "play";
+  }
+
+  openChest() {
+    this.events.chest = true;
+    this.chestRewards = [];
+
+    // Roll VS chest reward count: 1 (standard), 3 (lucky/Game Killer), or 5 (jackpot!)
+    const roll = this.rng();
+    const luckBoost = min(0.45, this.luck * 0.35);
+    const slots = this.hasArc(0)
+      ? roll < 0.25 + luckBoost
+        ? 5
+        : 3
+      : roll < 0.08 + luckBoost * 0.4
+        ? 5
+        : roll < 0.26 + luckBoost
+          ? 3
+          : 1;
+
+    for (let s = 0; s < slots; s++) {
+      // 1. Check Union first (merges 2 evolved weapons -> 1 slot, frees a weapon slot!)
+      const readyUnion = unions.find((u) => this.canUnion(u.id));
+      if (readyUnion) {
+        this.unions.add(readyUnion.id);
+        this.merged.add(readyUnion.a);
+        this.merged.add(readyUnion.b);
+        this.level[readyUnion.id] = 1;
+        this.cd[readyUnion.id] = 0;
+        this.chestRewards.push({
+          kind: "union",
+          id: readyUnion.id,
+          name: `二阶合成 · ${readyUnion.name}`,
+          desc: readyUnion.effect,
+          icon: readyUnion.icon,
+        });
+        this.msg(`二阶合成 · ${readyUnion.name}（释放 1 个武器槽）`);
+        continue;
+      }
+
+      // 2. Check Evolution next (VS rule: base weapon Lv.8 + passive Lv.1+ + Chest!)
+      const readyEvo = weapons.find((w) => this.can(w.id));
+      if (readyEvo) {
+        this.evo.add(readyEvo.id);
+        this.level[readyEvo.id] = 1;
+        this.cd[readyEvo.id] = 0; // Cooldown reset immediately!
+        if (readyEvo.id === "martyrHeart") this.revive += 1;
+        this.chestRewards.push({
+          kind: "evo",
+          id: readyEvo.id,
+          name: `超武进化 · ${readyEvo.evolveInto}`,
+          desc: readyEvo.evolveEffect,
+          icon: readyEvo.evoIcon,
+        });
+        this.msg(`超武进化 · ${readyEvo.evolveInto}`);
+        continue;
+      }
+
+      // 3. Upgrade an owned non-maxed weapon or passive
+      const upgradable = [
+        ...weapons
+          .filter(
+            (w) =>
+              this.n(w.id) > 0 &&
+              this.n(w.id) < 8 &&
+              !this.evo.has(w.id) &&
+              !this.merged.has(w.id),
+          )
+          .map((w) => w.id),
+        ...passives
+          .filter((p) => this.n(p.id) > 0 && this.n(p.id) < p.maxLevel)
+          .map((p) => p.id),
+      ];
+      if (upgradable.length > 0) {
+        const pickId = this.pick(upgradable);
+        this.raise(pickId);
+        this.chestRewards.push({
+          kind: "upgrade",
+          id: pickId,
+          name: `${skillName(pickId)} Lv.${this.n(pickId)}`,
+          desc: W[pickId]?.formula || P[pickId]?.perLevel || "强化提升",
+          icon: skillIconIndex(pickId, false),
+        });
+        continue;
+      }
+
+      // 4. Bonus Gold Bag
+      const bonusGold = 35 + floor(this.rng() * 35);
+      this.gold(bonusGold);
+      this.chestRewards.push({
+        kind: "gold",
+        id: "gold",
+        name: `秘宝金币袋 +${Math.round(bonusGold * this.greedMult)}`,
+        desc: "沉甸甸的金币袋，可用于强化商店永久升级。",
+        icon: 11,
+      });
+    }
+
+    this.title = this.chestRewards[0]?.name || "秘宝宝箱";
+    this.state = "chest";
+  }
+
+  spawn(
+    id: string,
+    a = this.rng() * TAU,
+    d = 22,
+    tag = "",
+    skill = -1,
+    pos?: V,
+  ) {
+    const def = F[id] || F.servant,
+      elite = tag === "elite" || tag === "guard" || tag === "named",
+      major = tag === "mini" || tag === "boss" || tag === "arcanaBoss";
+    const m = elite
+      ? [tag === "named" ? names[skill].mod : this.pick(mods)]
+      : [];
+    if (elite && this.rng() < min(0.7, 0.15 + 0.025 * this.T))
+      m.push(this.pick(mods.filter((k) => !m.includes(k))));
+    let hp =
+      def.hp *
+      (1 + this.time / 145) *
+      this.curseMult *
+      (elite ? 3 : 1) *
+      (m.includes("巨型") ? 2 : 1);
+    if (tag === "named") hp *= skill === 0 ? 4.5 : 3;
+    if (tag === "boss") hp = this.map.hp;
+    if (tag === "mini") hp = db.mini[skill].hp;
+    if (tag === "arcanaBoss") hp = 1200 + this.T * 240;
+    if (tag === "goblin") hp = 100;
+    if (tag === "gold") hp = 480;
+    if (tag === "relic") hp = 50;
+    else if (this.diff & 4) hp *= 1.35;
+
+    const name =
+      tag === "boss"
+        ? this.map.boss
+        : tag === "arcanaBoss"
+          ? "奥术守卫"
+          : tag === "mini"
+            ? db.mini[skill].name
+            : tag === "named"
+              ? names[skill].name
+              : tag === "goblin"
+                ? "宝藏哥布林"
+                : tag === "gold"
+                  ? "金怪"
+                  : tag === "relic"
+                    ? "圣物"
+                    : def.name;
+
+    const isSpirit = /wraith|ghost|spirit|frostsprite/.test(id);
+    const e: Mob = {
+      ...(pos || this.point(d, a)),
+      id,
+      name,
+      tag,
+      skill,
+      ai: def.ai,
+      phase: a,
+      hp,
+      maxHp: hp,
+      speed: major
+        ? 3.7
+        : tag === "gold"
+          ? 0.65
+          : tag === "goblin"
+            ? 4
+            : def.speed * (1 + (this.curseMult - 1) * 0.35),
+      r: major
+        ? 1.22
+        : def.r * (elite ? 1.25 : 1) * (m.includes("巨型") ? 1.55 : 1),
+      xp: def.xp,
+      kind: major
+        ? 3
+        : elite
+          ? 4
+          : isSpirit
+            ? 5
+            : /蝠|翼|蛾/.test(def.name)
+              ? 1
+              : def.hp >= 60
+                ? 2
+                : 0,
+      mods: m,
+      age: 0,
+      cd: 1.5,
+      cast: 2,
+      hit: 0,
+      frozen: 0,
+      slow: 0,
+      slowEnd: 0,
+      shield: 0,
+      burn: 0,
+      vuln: 0,
+      vulnEnd: 0,
+      boost: 0,
+      dash: 0,
+      dx: 0,
+      dz: 0,
+      hidden: 0,
+      child: false,
+      guard: 0,
+      heal: 0,
+    };
+
+    if (this.en.length >= this.map.entityCap) {
+      if (!tag || tag === "elite") return e;
+      let idx = this.en.findIndex((q) => !q.tag || q.tag === "elite");
+      if (idx < 0) {
+        if (tag !== "boss" && tag !== "arcanaBoss") return e;
+        idx = 0;
+      }
+      this.en[idx] = e;
+    } else this.en.push(e);
+    return e;
+  }
+
+  drop(p: V, n: number, item = 0) {
+    this.drops.push({ x: p.x, z: p.z, n, item, pull: false });
+  }
+
+  equipment(p: V) {
+    const a = gear
+      .map((_, i) => i)
+      .filter(
+        (i) =>
+          !this.has(i) && !this.drops.some((d) => d.n === -8 && d.item === i),
+      );
+    if (a.length) this.drop(p, -8, this.pick(a));
+    else this.gold(25);
+  }
+
+  kill(e: Mob, k: string) {
+    if (e.tag === "relic") {
+      const r = this.rng();
+      if (r < 0.08 + this.luck * 0.05) {
+        this.drop(e, -10); // Purifying Rosary!
+        this.msg("圣物破碎 · 净化圣物现身");
+      } else if (r < 0.25) {
+        this.drop(e, -3); // Coin Bag
+        this.msg("圣物破碎 · 掉落金币袋");
+      } else if (r < min(0.82, 0.62 + this.luck * 0.15)) {
+        this.equipment(e);
+        this.msg("圣物破碎 · 装备现身");
+      } else {
+        this.spawn(this.pick(this.pool).id, 0, 0, "elite", -1, e);
+        this.msg("圣物破碎 · 释放精英");
+      }
+      return;
+    }
+
+    this.score++;
+    this.stats.kill++;
+    this.combo++;
+    this.comboTimer = 2;
+    this.maxCombo = max(this.maxCombo, this.combo);
+
+    if (k === "burn" || e.burn > 0) this.stats.burn++;
+    if (k === "reflect") this.reflected++;
+    if (k === "scythe" || k === "goldTome" || k === "unionSamsara")
+      this.stats.orbitKill++;
+    if (this.has(3)) this.heal(2);
+    if ((k === "scythe" && this.evo.has(k)) || k === "unionSamsara")
+      this.heal(1);
+    if (k === "bloodBlade" && this.evo.has(k)) this.gold(2);
+    if (k === "goldTome" && this.evo.has(k)) this.gold(1);
+
+    // Arcana XII Out of Bounds: frozen enemies explode on death!
+    if (this.hasArc(12) && e.frozen > 0) {
+      this.effect(e, "frost", 3.4);
+      this.near(e, 3.4, (q) => {
+        if (q !== e && q.hp > 0) this.hit(q, 32, "frostStaff");
+      });
+    }
+
+    this.effect(e, "kill", e.r);
+
+    if (e.tag === "boss") {
+      this.won = true;
+      this.gold(220);
+      return;
+    }
+    if (e.tag === "arcanaBoss") {
+      this.drop(e, -12); // Violet Arcana Chest!
+      this.msg("奥术守卫击破 · 拾取奥术宝箱");
+      return;
+    }
+    if (e.tag === "mini") {
+      if (e.age <= 30) this.fast = true;
+      this.gold(e.skill === 3 ? 50 : 25);
+      this.drop(e, -11); // Drops a VS Treasure Chest!
+      if (e.skill === 0) this.drop(e, -1);
+      if (e.skill === 3 || (e.skill === 2 && this.rng() < 0.75))
+        this.equipment(e);
+      return;
+    }
+    if (e.tag === "named") {
+      const reward = names[e.skill].drop;
+      this.gold(Number(reward.match(/\d+/)?.[0] || 30));
+      this.drop(e, -11); // Named elites drop Treasure Chests for Evolution/Union!
+      if (reward.includes("血石")) this.drop(e, -1);
+      if (reward.includes("装备")) this.equipment(e);
+      return;
+    }
+    if (e.tag === "gold") this.gold(25);
+    if (e.tag === "goblin" && e.age <= 20) {
+      this.gold(55 + floor(this.rng() * 55));
+      this.drop(e, -11);
+    }
+    if (e.mods.length) this.gold(e.mods.includes("精英") ? 5 : 2);
+    if (e.tag === "elite" && this.rng() < 0.25 + this.luck * 0.15) {
+      this.drop(e, -11);
+    }
+
+    if (!e.child && (e.mods.includes("分身") || e.ai.includes("分裂"))) {
+      for (const j of [-1, 1]) {
+        const q = this.spawn(e.id, 0, 0, "", -1, { x: e.x + j * 0.5, z: e.z });
+        q.child = true;
+        q.hp = q.maxHp = e.mods.includes("分身") ? e.maxHp / 2 : 8;
+        q.r *= 0.65;
+      }
+    }
+    if (e.ai.includes("死亡留"))
+      this.zone(e, 2.4, e.id === "ghost" ? "ice" : "lava");
+
+    const dropBonus =
+      1 + this.luck + (e.vulnEnd > 0 ? 0.25 : 0) + (this.hero.id === "cursedChild" ? 0.1 : 0);
+    const roll =
+      this.rng() / dropBonus - (e.mods.includes("精英") ? 0.04 : 0);
+    const n =
+      roll < 0.032
+        ? -1 // Bloodstone
+        : roll < 0.048
+          ? -9 // Ash Drumstick
+          : roll < 0.115
+            ? -2 // Coin
+            : roll < 0.128
+              ? -3 // Coin Bag
+              : roll < 0.158
+                ? -4 - floor(((roll - 0.128) / 0.03) * 4) // -4 magnet, -5 freeze, -6 holy water, -7 revive
+                : e.xp;
+    this.drop(this.point(this.rng() * 1.3, this.rng() * TAU, e), n);
+  }
+
+  zone(p: V, r: number, type: string, life = 3) {
+    this.zones.push({ x: p.x, z: p.z, r, type, life });
+  }
+
+  hurt(n: number, e?: Mob) {
+    if (this.hp <= 0 || this.inv > 0 || this.cloak) return;
+    if (this.has(1) && this.dodge <= 0) {
+      this.dodge = 5;
+      return;
+    }
+    const reduced = max(1, n - this.armorStat);
+    this.hits++;
+    this.hp = max(0, this.hp - reduced);
+    this.inv = 0.72;
+    this.shake = 0.22;
+    this.hurtFlash = 0.3;
+    this.events.hit = true;
+    if (e) {
+      if (e.mods.includes("吸血")) e.hp = min(e.maxHp, e.hp + 2);
+      const ref =
+        0.2 * this.n("reflect") +
+        (this.hero.id === "paladin" ? 0.3 : 0) +
+        (this.hasArc(9) ? 0.35 : 0);
+      if (ref > 0) {
+        this.hit(e, reduced * ref + (this.hasArc(9) ? this.armorStat * 4 : 0), "reflect");
+        if (this.hasArc(9)) this.max += 0.5;
+      }
+    }
+    if (this.hp <= 0 && (this.revive > 0 || (this.has(2) && !this.oath))) {
+      if (this.revive > 0) this.revive--;
+      else this.oath = true;
+      this.revivesUsed++;
+      if (this.hasArc(4)) this.max += 15;
+      this.hp = this.max * 0.55;
+      this.inv = 3;
+      // Martyr / Immortal Flame / Samsara revival nova!
+      if (
+        this.hero.id === "martyr" ||
+        this.evo.has("martyrHeart") ||
+        this.unions.has("unionSamsara")
+      ) {
+        this.effect(this, "ring", 14);
+        this.near(this, 14, (q) => this.hit(q, 240, "martyrHeart"));
+      }
+      this.msg("复生 · 3 秒圣焰庇护");
+    }
+  }
+
+  private getWeaponElement(k: string): string {
+    return U[k]?.element || W[k]?.element || (k === "burn" ? "fire" : "");
+  }
+
+  hit(e: Mob, v: number, k: string) {
+    if (e.hp <= 0 || e.hidden > 0) return;
+    if (e.mods.includes("护盾") && e.shield <= 0) {
+      e.shield = 3;
+      return;
+    }
+    const ult = this.evo.has(k) || this.unions.has(k);
+    const melee =
+      k === "sword" ||
+      k === "dagger" ||
+      k === "hammer" ||
+      k === "bloodBlade" ||
+      k === "unionForge";
+    const critChance =
+      k !== "burn"
+        ? 0.06 +
+          0.04 * this.n("edge") +
+          (this.hero.id === "assassin" ? 0.1 : 0) +
+          (this.hero.id === "nightWalker" ? 0.15 : 0) +
+          (ult && k === "dagger" ? 0.2 : 0) +
+          (this.hasArc(16) ? 0.18 : 0)
+        : 0;
+    const crit = critChance > 0 && this.rng() < critChance;
+    if (crit) {
+      this.crit++;
+      this.stats.crit++;
+      if (k === "bloodBlade") this.heal(1.5);
+    }
+
+    let critMult = ult && k === "dagger" ? 2.5 : 2;
+    if (this.hasArc(16)) critMult *= 1.5;
+    let dmg = v * (crit ? critMult : 1);
+
+    if (k !== "burn" && k !== "reflect") {
+      dmg *= this.mightMult;
+      if (
+        this.has(6) &&
+        ["aura", "thornRing", "fireball", "martyrHeart", "unionCrown"].includes(k)
+      )
+        dmg *= 1.3;
+      if (melee && this.has(0)) dmg *= 1.25;
+      if (
+        this.hero.id === "soulCaller" &&
+        ["scythe", "goldTome", "unionSamsara"].includes(k)
+      )
+        dmg *= 1.2;
+    } else if (k === "burn" && this.hero.id === "ashPriest") {
+      dmg *= 1.15;
+    }
+
+    // Elemental weakness / resistance (ENRICHMENT.md §2.4)
+    const elem = this.getWeaponElement(k);
+    const def = F[e.id];
+    let isWeak = false;
+    if (elem && def) {
+      if (def.weak === elem) {
+        dmg *= 1.35;
+        isWeak = true;
+      } else if (def.resist === elem) {
+        dmg *= 0.8;
+      }
+    }
+
+    if (e.vulnEnd > 0) dmg *= 1 + e.vuln;
+    if (this.hasArc(12) && e.frozen > 0) dmg *= 1.35;
+
+    if (
+      k === "fireball" ||
+      (k === "sword" && ult) ||
+      k === "unionForge" ||
+      k === "martyrHeart" ||
+      (melee && this.has(0))
+    )
+      e.burn = 3;
+
+    // Arcana XIX Heart of Fire: fire hits trigger secondary lava splash
+    if (this.hasArc(19) && elem === "fire" && k !== "burn" && this.rng() < 0.25) {
+      this.effect(e, "ring", 2.2);
+      this.near(e, 2.2, (q) => {
+        if (q !== e && q.hp > 0) q.hp -= dmg * 0.35;
+      });
+    }
+
+    if (e.ai.includes("高防") || e.id === "mammoth") dmg *= 0.78;
+    e.hp -= dmg;
+    e.hit = 0.09;
+    e.heal = 0;
+
+    if (this.numbers.length < 110)
+      this.numbers.push({
+        x: e.x,
+        z: e.z,
+        value: Math.ceil(dmg),
+        crit,
+        weak: isWeak,
+        life: 0.46,
+      });
+
+    if (e.hp <= 0) this.kill(e, k);
+  }
+
+  private freezeMob(e: Mob, dur: number) {
+    const mult = this.hero.id === "frostMage" ? 1.3 : 1;
+    const wasFrozen = e.frozen > 0;
+    e.frozen = max(e.frozen, dur * mult);
+    if (!wasFrozen) this.stats.freeze++;
+  }
+
+  private index() {
+    for (const bucket of this.grid.values()) bucket.length = 0;
+    for (const e of this.en)
+      if (e.hp > 0 && e.hidden <= 0) {
+        const key = floor(e.x / 3) + floor(e.z / 3) * 256;
+        const b = this.grid.get(key);
+        if (b) b.push(e);
+        else this.grid.set(key, [e]);
+      }
+  }
+
+  near(p: V, r: number, cb: (e: Mob) => void) {
+    for (let i = floor((p.x - r) / 3); i <= floor((p.x + r) / 3); i++)
+      for (let j = floor((p.z - r) / 3); j <= floor((p.z + r) / 3); j++) {
+        const arr = this.grid.get(i + 256 * j);
+        if (arr) for (const e of arr) if (e.hp > 0 && dist(e, p) <= r) cb(e);
+      }
+  }
+
+  fire(p: V, id: string, a: number, n: number, dmg: number, bad = false) {
+    const volley = new Set<Mob>();
+    const l = this.n(id);
+    const u = this.evo.has(id) || this.unions.has(id);
+    for (let j = 0; j < n; j++) {
+      const angle =
+        a + (bad && n > 3 ? (TAU * j) / n : (j - (n - 1) * 0.5) * 0.14);
+      const life = bad
+        ? 4
+        : (id === "axe" ? 1.4 : 1.05) * this.durationMult;
+      const left =
+        id === "bow" || id === "unionEquinox"
+          ? 2 +
+            floor(l / 2) +
+            this.n("edge") +
+            Number(this.hero.id === "ranger") +
+            (u ? 3 : 0)
+          : id === "spear"
+            ? (1 + floor(l / 3)) * (u ? 2 : 1)
+            : id === "frostStaff"
+              ? 1 + floor(l / 3) + (u ? 2 : 0)
+              : id === "axe"
+                ? 2 + floor(l / 3)
+                : 1;
+      const bounces =
+        !bad &&
+        (this.hasArc(7) ||
+          (this.hasArc(11) && (id === "fireball" || id === "frostStaff" || id === "unionEquinox")))
+          ? 3
+          : 0;
+      if (!bad) this.shots++;
+      this.ammo.push({
+        x: p.x,
+        z: p.z,
+        id,
+        a: angle,
+        bad,
+        life,
+        total: life,
+        damage: dmg,
+        left,
+        bounces,
+        hit: new Map(),
+        back: false,
+        volley,
+      });
+    }
+  }
+
+  // STRICT MANUAL FACING DIRECTIONAL COMBAT (NO AUTO-AIM / NO AUTO-TURN!)
+  private weapons(dt: number) {
+    this.orbs = [];
+    const area = this.areaMult;
+    const extra = this.amountBonus;
+    const cdMult = this.cooldownMult;
+    const face = this.facingAngle;
+
+    // Build list of active weapons (unmerged base/evolved weapons + active unions)
+    const activeIds: string[] = [];
+    for (const id in this.level) {
+      if ((W[id] && !this.merged.has(id)) || U[id]) activeIds.push(id);
+    }
+
+    for (const id of activeIds) {
+      const isUnion = !!U[id];
+      const w = W[id];
+      const u = this.evo.has(id) || isUnion;
+      const n = u ? 8 : this.n(id);
+
+      let base = 24,
+        inc = 8,
+        interval = 0.65,
+        short = 0.04;
+      if (w) [base, inc, interval, short] = w.stats;
+      else if (id === "unionForge") [base, inc, interval, short] = [38, 10, 0.44, 0.03];
+      else if (id === "unionEquinox") [base, inc, interval, short] = [26, 7, 0.36, 0.025];
+      else if (id === "unionCrown") [base, inc, interval, short] = [24, 9, 0.45, 0];
+      else if (id === "unionSamsara") [base, inc, interval, short] = [26, 8, 0.18, 0];
+
+      const dmg = base + inc * n;
+      const cooldown = max(0.14, (interval - short * n) * cdMult);
+
+      // Orbit weapons update every frame
+      if (id === "scythe" || id === "goldTome" || id === "unionSamsara") {
+        const count =
+          (id === "unionSamsara"
+            ? 6
+            : 1 +
+              Number(n >= 4) +
+              Number(this.hero.id === "summoner") +
+              (u ? 2 : 0)) + extra;
+        const speedMul = id === "goldTome" ? 0.72 : 0.92;
+        const r =
+          (id === "goldTome" ? 3.2 : 2.6 + 0.18 * n) * area;
+        for (let j = 0; j < count; j++) {
+          const ang =
+            this.time * (speedMul + 0.05 * n) * TAU + (TAU * j) / count;
+          this.orbs.push({
+            x: this.x + r * cos(ang),
+            z: this.z + r * sin(ang),
+            kind: id,
+          });
+        }
+      }
+
+      // Gold Tome evolved periodic purge
+      if (id === "goldTome" && u) {
+        this.nextTomePurge -= dt;
+        if (this.nextTomePurge <= 0) {
+          this.nextTomePurge = 16 * cdMult;
+          this.effect(this, "ring", 14);
+          this.near(this, 14, (e) => {
+            if (e.kind !== 3) this.hit(e, dmg * 4, id);
+            else this.hit(e, dmg * 2, id);
+          });
+        }
+      }
+
+      this.cd[id] = (this.cd[id] || 0) - dt;
+      if (this.cd[id] > 0) continue;
+
+      const isMain = id === this.mainWeapon || (isUnion && (U[id].a === this.mainWeapon || U[id].b === this.mainWeapon));
+      if (isMain) {
+        if (this.wind <= 0) {
+          this.wind = min(0.11, cooldown * 0.3);
+          this.a = face;
+        }
+        this.wind = max(0, this.wind - dt);
+        if (this.wind > 0) continue;
+        this.cd[id] = max(0.05, cooldown - min(0.11, cooldown * 0.3));
+        this.impact = min(0.13, cooldown * 0.48);
+        this.a = face;
+        // NEVER overwrite this.facingLeft toward a monster!
+        this.events.fire = true;
+      } else {
+        this.cd[id] = cooldown;
+      }
+
+      const dirs = this.hasArc(1) ? [face, face + PI] : [face];
+      let count = 0;
+
+      switch (id) {
+        case "sword":
+        case "bloodBlade":
+        case "unionForge": {
+          const range =
+            (id === "unionForge" ? 9.6 : 7.8 + 0.2 * n + 0.35 * this.n("edge")) *
+            area;
+          const span =
+            id === "unionForge"
+              ? PI
+              : (id === "bloodBlade" ? 1.15 : 1.32) +
+                0.14 * n +
+                (this.hasArc(10) && isMain ? 0.35 : 0);
+          for (const dir of dirs) {
+            this.effect(this, id === "unionForge" ? "evoSlash" : "slash", range, dir, span);
+            this.near(this, range + 1.6, (e) => {
+              const b = atan2(e.z - this.z, e.x - this.x),
+                d = dist(e, this);
+              if (d <= range + e.r && (d < 1.1 || cos(b - dir) >= cos(span))) {
+                this.hit(
+                  e,
+                  (dmg + 5 * this.n("edge")) * (u ? 1.4 : 1),
+                  id,
+                );
+                if (id === "unionForge") {
+                  e.vuln = max(e.vuln, 0.25);
+                  e.vulnEnd = 4;
+                }
+                count++;
+                if (e.kind !== 3 && e.tag !== "relic" && e.speed) {
+                  const kb =
+                    (n >= 6 ? 1.35 : 0.95) * (this.hero.id === "knight" ? 1.5 : 1);
+                  e.x += cos(b) * kb;
+                  e.z += sin(b) * kb;
+                  this.bound(e);
+                }
+              }
+            });
+          }
+          break;
+        }
+        case "hammer": {
+          const range = (5.4 + 0.22 * n + 0.25 * this.n("edge")) * area;
+          const span = 1.05 + 0.08 * n;
+          for (const dir of dirs) {
+            const impactPt = {
+              x: this.x + cos(dir) * (range * 0.58),
+              z: this.z + sin(dir) * (range * 0.58),
+            };
+            this.effect(impactPt, "ring", range * 0.65);
+            this.effect(this, "slash", range, dir, span);
+            this.near(this, range + 1.4, (e) => {
+              const b = atan2(e.z - this.z, e.x - this.x),
+                d = dist(e, this);
+              if (d <= range + e.r && (d < 1.2 || cos(b - dir) >= cos(span))) {
+                this.hit(e, dmg * (u ? 1.35 : 1), id);
+                if (u) {
+                  e.vuln = max(e.vuln, 0.25);
+                  e.vulnEnd = 4;
+                }
+                count++;
+                if (e.kind !== 3 && e.tag !== "relic" && e.speed) {
+                  const kb = u ? 2.4 : 1.7;
+                  e.x += cos(dir) * kb;
+                  e.z += sin(dir) * kb;
+                  this.bound(e);
+                }
+              }
+            });
+          }
+          break;
+        }
+        case "dagger": {
+          const range = (4.4 + 0.2 * n + 0.3 * this.n("edge")) * area;
+          const strikes = (n >= 7 ? 3 : n >= 4 ? 2 : 1) + extra;
+          for (const dir of dirs) {
+            this.effect(this, "slash", range, dir, 0.55);
+            const hits: Mob[] = [];
+            this.near(this, range + 1.0, (e) => {
+              const b = atan2(e.z - this.z, e.x - this.x),
+                d = dist(e, this);
+              if (d <= range + e.r && (d < 1.1 || cos(b - dir) >= cos(0.65)))
+                hits.push(e);
+            });
+            hits.sort((p, q) => dist(p, this) - dist(q, this));
+            for (let j = 0; j < strikes; j++) {
+              const target = hits[j % max(1, hits.length)];
+              if (target && target.hp > 0) {
+                this.hit(target, dmg, id);
+                count++;
+              }
+            }
+          }
+          break;
+        }
+        case "aura":
+        case "thornRing":
+        case "martyrHeart":
+        case "unionCrown": {
+          const range =
+            (id === "aura" || id === "unionCrown"
+              ? 3.8 + 0.72 * n
+              : id === "martyrHeart"
+                ? 3.4 + 0.35 * n
+                : 2.5 + 0.18 * n) * area;
+          this.effect(this, id === "thornRing" ? "frost" : "ring", range);
+          const missingRatio = max(0, 1 - this.hp / max(1, this.max));
+          const martyrBonus = id === "martyrHeart" ? 1 + missingRatio * 1.2 : 1;
+          this.near(this, range, (e) => {
+            if ((id === "aura" && u) || id === "unionCrown") e.mods = [];
+            if (id === "thornRing" || id === "unionCrown") {
+              e.slow =
+                0.15 +
+                0.015 * n +
+                (u ? 0.15 : 0) +
+                (this.hero.id === "druid" ? 0.2 : 0);
+              e.slowEnd = 2 * this.durationMult;
+              if (u) e.burn = 1.5;
+            }
+            this.hit(
+              e,
+              dmg * martyrBonus * ((id === "aura" && u) || id === "unionCrown" ? 1.5 : 1),
+              id,
+            );
+            count++;
+          });
+          break;
+        }
+        case "bolt":
+        case "curseBrand": {
+          const range = 12 * area;
+          const targets: Mob[] = [];
+          this.near(this, range, (e) => targets.push(e));
+          const maxTargets =
+            n + 1 + extra + (u ? 2 : 0) + (id === "bolt" && this.has(4) ? 1 : 0);
+          for (const e of targets
+            .sort((p, q) => dist(p, this) - dist(q, this))
+            .slice(0, maxTargets)) {
+            this.effect(e, id === "bolt" ? "bolt" : "ring", id === "bolt" ? 0.6 : 1.4);
+            if (id === "bolt" && u) this.freezeMob(e, 0.5);
+            if (id === "curseBrand") {
+              e.vuln = max(e.vuln, u ? 0.4 : 0.25);
+              e.vulnEnd = 4.5 * this.durationMult;
+            }
+            this.hit(e, dmg * (id === "bolt" && this.has(4) ? 1.3 : 1), id);
+            count++;
+          }
+          break;
+        }
+        case "scythe":
+        case "goldTome":
+        case "unionSamsara": {
+          for (const v of this.orbs) {
+            if (v.kind !== id) continue;
+            this.near(v, 1.35 * area, (e) => {
+              this.hit(e, dmg, id);
+              count++;
+              if (id === "goldTome" && e.kind !== 3 && e.speed) {
+                const ang = atan2(e.z - this.z, e.x - this.x);
+                e.x += cos(ang) * 0.45;
+                e.z += sin(ang) * 0.45;
+                this.bound(e);
+              }
+            });
+          }
+          break;
+        }
+        default: {
+          // Projectile & boomerang weapons strictly fire along player's facingAngle!
+          const mainExtra = this.hasArc(10) && isMain ? 2 : 0;
+          const num =
+            (id === "bow" || id === "unionEquinox"
+              ? 1 + Number(n >= 3) + Number(n >= 5) + (id === "unionEquinox" ? 2 : 0)
+              : id === "fireball" || id === "frostStaff"
+                ? 1 + Number(n >= 5) + Number(n >= 8)
+                : id === "axe"
+                  ? 1 +
+                    Number(n >= 4) +
+                    Number(this.hero.id === "smith") +
+                    (u ? 2 : 0)
+                  : 1) +
+            extra +
+            mainExtra;
+          for (const dir of dirs) {
+            this.fire(
+              this,
+              id,
+              dir,
+              num,
+              dmg + (id === "bow" || id === "unionEquinox" ? 4 * this.n("edge") : 0),
+            );
+          }
+        }
+      }
+      this.peak = max(this.peak, count);
+    }
+
+    // Arcana XXI Blood Astronomia: special damage zone scaling with Amount + Magnet
+    if (this.hasArc(21) && this.tick % 24 === 0) {
+      const r = min(8.5, this.magnetRange * 0.85);
+      this.effect(this, "ring", r);
+      this.near(this, r, (e) =>
+        this.hit(e, 14 + this.amountBonus * 6 + this.n("magnet") * 4, "curseBrand"),
+      );
+    }
+  }
+
+  private bullets(dt: number) {
+    const pSpd = this.projSpeedMult;
+    for (const b of this.ammo) {
+      const id = b.id,
+        u = this.evo.has(id) || this.unions.has(id);
+      if (id === "axe" && b.life < b.total / 2) {
+        if (!b.back) {
+          b.back = true;
+          if (u) {
+            b.hit.clear();
+            b.left = 4;
+          }
+        }
+        b.a = atan2(this.z - b.z, this.x - b.x);
+        if (dist(this, b) < 0.65) b.life = 0;
+      }
+      const baseSpeed = b.bad
+        ? 5.2
+        : id === "axe"
+          ? b.back
+            ? 24
+            : 14
+          : 22;
+      const step = dt * baseSpeed * (b.bad ? 1 : pSpd);
+      b.x += step * cos(b.a);
+      b.z += step * sin(b.a);
+      b.life -= dt;
+
+      if (b.bad) {
+        if (dist(b, this) < 0.62) {
+          this.hurt(b.damage);
+          b.life = 0;
+          if (id === "ice") this.chill = 2;
+          if (id === "poison") this.poison = 3;
+        }
+        continue;
+      }
+
+      this.near(b, 2.5, (e) => {
+        if (b.life <= 0 || b.left <= 0 || dist(e, b) > e.r + 0.28) return;
+        const last = b.hit.get(e);
+        if (
+          last !== undefined &&
+          (!u ||
+            !["bow", "spear", "unionEquinox"].includes(id) ||
+            this.time - last < 0.045)
+        )
+          return;
+        if (b.hit.size) this.pierce++;
+        b.hit.set(e, this.time);
+
+        if (id === "fireball") {
+          const n = this.n(id),
+            r =
+              (1.1 + 0.12 * n) *
+              (n >= 4 ? 1.45 : 1) *
+              (u ? 1.75 : 1) *
+              this.areaMult;
+          this.effect(b, "ring", r);
+          let hits = 0;
+          this.near(b, r, (q) => {
+            this.hit(q, b.damage, id);
+            hits++;
+          });
+          this.peak = max(this.peak, hits);
+          if (u) this.zone(b, r, "fire", 3 * this.durationMult);
+        } else {
+          const bossBow = e.kind === 3 && (id === "bow" || id === "unionEquinox");
+          this.hit(
+            e,
+            b.damage * (bossBow ? (b.volley.has(e) ? 0.34 : 0.66) : 1),
+            id,
+          );
+          b.volley.add(e);
+
+          if (id === "frostStaff" || id === "unionEquinox") {
+            e.slow = max(e.slow, 0.35);
+            e.slowEnd = max(e.slowEnd, 2.2 * this.durationMult);
+            if ((u || id === "unionEquinox") && this.rng() < 0.35)
+              this.freezeMob(e, 1.4);
+            if (id === "unionEquinox") {
+              e.burn = 3;
+              this.effect(b, "frost", 1.8);
+            }
+          }
+          if (this.hasArc(14) && this.rng() < 0.22) this.freezeMob(e, 1.2);
+          if (this.hero.id === "crossbow" && e.kind !== 3 && e.speed) {
+            e.x += cos(b.a) * 0.45;
+            e.z += sin(b.a) * 0.45;
+            this.bound(e);
+          }
+        }
+
+        if (b.bounces > 0) {
+          b.bounces--;
+          b.a += PI * (0.45 + this.rng() * 0.5);
+        } else if (--b.left <= 0 && !(id === "axe" && u && !b.back)) {
+          b.life = 0;
+        }
+      });
+
+      // Arcana II Twilight Requiem: expired projectiles explode!
+      if (!b.bad && b.life <= 0 && this.hasArc(2)) {
+        this.effect(b, "ring", 2.1);
+        this.near(b, 2.1, (q) => this.hit(q, b.damage * 0.65, b.id));
+      }
+    }
+    this.ammo = this.ammo.filter((b) => b.life > 0);
+  }
+
+  timeline() {
+    const t = this.time,
+      T = this.T;
+
+    // Progressive / Escalating Spawn Curve
+    if (t >= this.nextSpawn) {
+      const spec = this.getSpawnSpec(t);
+      this.nextSpawn = t + spec.interval;
+      this.refresh();
+      for (let j = 0; j < spec.batch && this.en.length < spec.cap; j++) {
+        const mobId =
+          this.cfg.map === 0 && t < 35 && this.rng() < 0.65
+            ? "wastelandbat"
+            : this.pick(this.pool).id;
+        this.spawn(
+          mobId,
+          this.rng() * TAU,
+          19 + this.rng() * 7,
+          t >= 45 && this.rng() < min(0.08, 0.015 + 0.005 * T) ? "elite" : "",
+        );
+      }
+    }
+
+    // Arcana VIII Mad Groove: periodically pull all gems & coins on map
+    if (this.hasArc(8) && t >= this.nextGroove) {
+      this.nextGroove += 60;
+      for (const p of this.drops) if (p.n > 0 || p.n === -2 || p.n === -3) p.pull = true;
+      this.msg("狂乱律动 · 牵引全场秘宝");
+    }
+
+    // 5:00 & 10:00 Arcana Chest Bosses (ENRICHMENT.md §2.5)
+    const arcTimes = this.map.arcanaTimes || [300, 600];
+    if (
+      this.arcanaBossIdx < arcTimes.length &&
+      t >= arcTimes[this.arcanaBossIdx] &&
+      this.arcanas.length < 3
+    ) {
+      this.arcanaBossIdx++;
+      this.spawn("armor", this.rng() * TAU, 15, "arcanaBoss", this.arcanaBossIdx);
+      this.msg("奥术守卫降临 · 击败获取奥术宝箱");
+    }
+
+    if (t >= this.nextRelic) {
+      this.nextRelic = t + 30 + this.rng() * 30;
+      if (this.en.filter((e) => e.tag === "relic").length < 3)
+        this.spawn(
+          "servant",
+          this.rng() * TAU,
+          (0.18 + this.rng() * 0.32) * this.radius,
+          "relic",
+        );
+    }
+
+    if (t >= this.nextGob) {
+      this.nextGob = t + 65 + this.rng() * 85;
+      this.spawn("servant", this.rng() * TAU, 8, "goblin");
+    }
+
+    if (t >= this.nextNamed) {
+      this.nextNamed += 150;
+      for (let j = 0; j < (this.rng() < min(0.45, T * 0.025) ? 2 : 1); j++) {
+        const k = this.cfg.map * 4 + floor(this.rng() * 4);
+        this.spawn(names[k].base, this.rng() * TAU, 16, "named", k);
+        this.msg(names[k].name + " 出没");
+      }
+    }
+
+    if (t >= this.nextWave - 3 && !this.warn) {
+      this.warn = true;
+      this.msg("首领波来袭 · 3 秒");
+    }
+
+    if (t >= this.nextWave) {
+      this.warn = false;
+      const wave = this.nextWave / 90;
+      this.nextWave += 90;
+      for (let j = 0; j < min(3, 1 + floor(T / 2)); j++) {
+        const k = (wave - 1 + j) % min(4, max(1, T));
+        this.spawn("armor", this.rng() * TAU, 16, "mini", k);
+      }
+      this.spawn("armor", this.rng() * TAU, 12, "gold");
+      if (wave % 2 === 0) {
+        const c = { ...this.point(15), id: wave };
+        this.chests.push(c);
+        for (let j = 0; j < 3; j++)
+          this.spawn(
+            "armor",
+            0,
+            0,
+            "guard",
+            -1,
+            this.point(2, (j * TAU) / 3, c),
+          ).guard = wave;
+        this.msg("秘宝降临 · 击杀三名守卫");
+      }
+    }
+
+    if (!this.bossWarn && t >= 890) {
+      this.bossWarn = true;
+      this.msg("十秒后降临 · " + this.map.boss);
+      this.notice = 10;
+    }
+
+    if (!this.boss && t >= 900) {
+      this.boss = this.spawn(
+        "armor",
+        this.rng() * TAU,
+        15,
+        "boss",
+        this.cfg.map,
+      );
+      this.msg(this.map.boss + " · 可选征服");
+    }
+  }
+
+  private special(e: Mob, a: number, d: number, x: number, z: number) {
+    const k = e.skill,
+      b = e.tag === "boss";
+    const summon = (id: string, n = 5, tag = "") => {
+      for (let i = 0; i < n; i++)
+        this.spawn(id, 0, 0, tag, -1, this.point(2, (TAU * i) / n, e));
+    };
+    const ring = (id = "shot", n = 14) =>
+      this.fire(e, id, this.time, n, 10, true);
+    const strike = (ice = false, num = 3) => {
+      for (let i = 0; i < num; i++)
+        this.marks.push({
+          x: this.x + 1.8 * x + (i ? cos(i * 2.8) * 3 : 0),
+          z: this.z + 1.8 * z + (i ? sin(i * 2.8) * 3 : 0),
+          life: 1,
+          r: 2.35,
+          ice,
+        });
+    };
+    const rush = (speed = 13) => {
+      e.dash = 0.65;
+      e.dx = cos(a) * speed;
+      e.dz = sin(a) * speed;
+    };
+    const boost = () => {
+      for (const q of this.en) if (dist(q, e) < 8) q.boost = 4;
+    };
+
+    e.cast = 4;
+    if (e.tag === "arcanaBoss") {
+      ring("shot", 12);
+      strike(false, 2);
+      return;
+    }
+    if (e.tag === "mini") {
+      if (!k) summon("bloodwing");
+      if (k === 1) rush();
+      if (k === 2) {
+        ring();
+        strike();
+        e.cast = e.hp < 1425 ? 1.65 : 2.8;
+      }
+      if (k === 3) ring("shot", 20);
+    } else if (b) {
+      if (k === 0) {
+        summon("wastelandbat", 8);
+        rush();
+      }
+      if (k === 1) {
+        this.x += cos(a + PI) * min(d, 3);
+        this.z += sin(a + PI) * min(d, 3);
+        ring();
+      }
+      if (k === 2) {
+        summon("ghost");
+        e.heal = 1.3;
+        this.msg("亡者祭司引导治疗 · 命中打断");
+      }
+      if (k === 3) {
+        strike(false, 6);
+        ring("fire");
+        if (e.hp < e.maxHp * 0.67) rush(26);
+        if (e.hp < e.maxHp * 0.34) summon("flameimp", 3, "elite");
+      }
+      if (k === 4) {
+        this.chill = 2;
+        strike(true, 7);
+        summon("frostsprite");
+        ring("ice");
+      }
+    } else
+      switch (k) {
+        case 0:
+          summon("wastelandwolf");
+          break;
+        case 1:
+          this.zone(this, 3, "poison");
+          break;
+        case 2:
+          boost();
+          break;
+        case 3:
+          Object.assign(e, this.point(4));
+          ring();
+          break;
+        case 4:
+          this.effect(e, "slash", 6, a, 1);
+          if (d < 6) {
+            this.hurt(15);
+            this.x += cos(a) * 2;
+            this.z += sin(a) * 2;
+          }
+          break;
+        case 5:
+          ring("shot", 22);
+          break;
+        case 6:
+          summon("shadowbat");
+          e.hidden = 0.55;
+          rush();
+          break;
+        case 7:
+          rush();
+          ring();
+          break;
+        case 8:
+          this.zone(this, 5, "ice");
+          break;
+        case 9:
+          this.effect(e, "ring", 7);
+          if (d < 7) this.hurt(18);
+          break;
+        case 10:
+          this.chill = 2;
+          this.x -= cos(a) * 2;
+          this.z -= sin(a) * 2;
+          break;
+        case 11:
+          summon("ghost");
+          boost();
+          break;
+        case 12:
+          this.zone(this, 4, "lava");
+          break;
+        case 13:
+          strike(false, 5);
+          ring("fire");
+          break;
+        case 14:
+          summon("embermoth");
+          this.zone(e, 4, "lava");
+          break;
+        case 15:
+          rush();
+          break;
+        case 16:
+          strike(true);
+          break;
+        case 17:
+          ring("ice");
+          break;
+        case 18:
+          rush();
+          ring("ice", 18);
+          break;
+        case 19:
+          summon("icewolf");
+          this.chill = 2;
+      }
+  }
+
+  private advance(e: Mob, dt: number, x: number, z: number) {
+    e.hit -= dt;
+    e.age += dt;
+    e.shield -= dt;
+    e.hidden -= dt;
+    e.boost -= dt;
+    e.slowEnd -= dt;
+    e.frozen -= dt;
+    e.vulnEnd -= dt;
+    if (e.vulnEnd <= 0) e.vuln = 0;
+
+    if (e.burn > 0) {
+      e.burn -= dt;
+      if (this.tick % 15 === 0) this.hit(e, 2.5, "burn");
+      if (this.hero.id === "mage") {
+        e.slow = max(e.slow, 0.12);
+        e.slowEnd = max(e.slowEnd, 1.5);
+      }
+    }
+    if (e.hp <= 0 || e.tag === "relic" || e.frozen > 0) return;
+    if (e.tag === "goblin" && e.age > 20) {
+      e.hp = 0;
+      return;
+    }
+    if (e.heal > 0 && (e.heal -= dt) <= 0)
+      e.hp = min(e.maxHp, e.hp + e.maxHp * 0.1);
+
+    const d = dist(this, e) || 0.01;
+    let a = atan2(this.z - e.z, this.x - e.x);
+    const q = e.ai;
+
+    if (e.skill >= 0 && (e.cast -= dt) <= 0) this.special(e, a, d, x, z);
+    if (e.hidden > 0) return;
+
+    let speed =
+      e.kind === 3
+        ? d > 6
+          ? 7.8
+          : 3.6
+        : e.speed + (e.speed ? this.time * 0.007 : 0);
+    if (e.mods.includes("迅捷")) speed *= 1.35;
+    if (e.boost > 0) speed *= 1.2;
+    if (e.slowEnd > 0) speed *= 1 - e.slow;
+    if (e.tag === "goblin") speed *= -1;
+    if (e.guard && d > 6) {
+      const c = this.chests.find((c) => c.id === e.guard);
+      if (c && dist(c, e) > 2) a = atan2(c.z - e.z, c.x - e.x);
+      else speed = 0;
+    }
+    if (q.includes("波动")) a += 0.34 * sin(this.time * 5 + e.phase);
+    if (q.includes("远程") && d < 9) speed *= d < 5 ? -0.4 : 0;
+
+    if ((e.cd -= dt) <= 0) {
+      e.cd = 5;
+      if (q.includes("远程")) {
+        e.cd = 2.4;
+        this.fire(
+          e,
+          e.id === "abysslizard"
+            ? "poison"
+            : e.id === "salamander"
+              ? "fire"
+              : e.id === "archer"
+                ? "shot"
+                : "ice",
+          a,
+          1,
+          8,
+          true,
+        );
+      }
+      if (q.includes("冲刺") || q.includes("俯冲")) {
+        e.dash = 0.42;
+        e.dx = cos(a) * 10;
+        e.dz = sin(a) * 10;
+        if (q.includes("俯冲")) e.hidden = 0.2;
+      }
+      if (/潜|相位/.test(q)) {
+        Object.assign(e, this.point(3.4));
+        e.hidden = 0.65;
+        this.effect(e, "ring", 1.3);
+      }
+      if (e.id === "blizzardwraith") this.zone(e, 3, "ice");
+    }
+
+    if (e.dash > 0) {
+      e.dash -= dt;
+      e.x += e.dx * dt;
+      e.z += e.dz * dt;
+      if (this.tick % 7 === 0 && (e.skill === 15 || e.tag === "boss"))
+        this.zone(e, 1.8, "lava");
+    } else if (d > e.r + 0.22) {
+      e.x += speed * cos(a) * dt;
+      e.z += speed * sin(a) * dt;
+    }
+    this.bound(e);
+
+    if (e.mods.includes("灼烧光环") && d < 2.5 && this.tick % 60 === 0)
+      this.hurt(6);
+    if (e.id === "embermoth" && d < 1.6) this.poison = 1;
+    if (q.includes("自爆") && d < (e.id === "rat" ? 1.2 : 1.5)) {
+      this.hurt(e.id === "rat" ? 10 : 14);
+      this.effect(e, "ring", 1.5);
+      e.hp = 0;
+    } else if (d < e.r + 0.42) {
+      if (e.id === "frostsprite") this.chill = 2;
+      this.hurt(
+        (e.kind === 3 ? 20 : 6) *
+          (this.diff & 1 ? 1.1 : 1) *
+          (e.mods.includes("巨型") ? 1.45 : 1),
+        e,
+      );
+    }
+  }
+
+  pickups(dt: number) {
+    const range = this.magnetRange;
+    for (const f of this.drops) {
+      const d = dist(this, f);
+      const isChestDrop = f.n === -11 || f.n === -12;
+      if (!isChestDrop && d < range) f.pull = true;
+      if (d < (isChestDrop ? 1.15 : 0.78)) {
+        const n = f.n;
+        f.n = 0;
+        this.events.pickup++;
+        if (n > 0) {
+          this.stats.gems++;
+          if (this.hasArc(0)) {
+            // Arcana 0 Game Killer: XP gems explode instead of granting XP!
+            this.effect(f, "ring", 3.5);
+            this.near(f, 3.5, (e) => this.hit(e, 30 + n * 10, "fireball"));
+          } else {
+            this.xp += n * this.growthMult;
+          }
+        }
+        if (n === -1) {
+          this.stats.blood++;
+          this.heal(25);
+        }
+        if (n === -2) {
+          this.gold(1);
+          this.stats.picked++;
+        }
+        if (n === -3) {
+          this.gold(25);
+          this.stats.picked += 25;
+          this.msg("金币袋 +25 金");
+        }
+        if (n === -4) {
+          for (const p of this.drops)
+            if (p.n > 0 || p.n === -2 || p.n === -3) p.pull = true;
+          this.msg("贪婪之戒 · 吸附全图晶石");
+        }
+        if (n === -5) {
+          for (const e of this.en) this.freezeMob(e, 3.5);
+          this.msg("时滞之钟 · 冻结全场 3.5 秒");
+        }
+        if (n === -6) {
+          this.heal(this.max);
+          this.inv = 3;
+          this.msg("圣水庇护 · 生命回满且无敌 3 秒");
+        }
+        if (n === -7) {
+          this.revive++;
+          this.msg("复活十字 · 复活次数 +1");
+        }
+        if (n === -8 && !this.has(f.item)) {
+          if (this.items.length < 4) {
+            this.items.push(f.item);
+            this.msg("装备 · " + gear[f.item][0]);
+          } else {
+            this.state = "gear";
+            this.pending = f.item;
+            break;
+          }
+        }
+        if (n === -9) {
+          this.heal(40);
+          this.inv = max(this.inv, 1);
+          this.msg("灰烬鸡腿 · 恢复 40 生命");
+        }
+        if (n === -10) {
+          this.effect(this, "ring", 22);
+          for (const e of this.en) {
+            if (e.tag === "relic") continue;
+            if (e.kind === 3 || e.tag === "named") this.hit(e, 380, "aura");
+            else this.hit(e, e.maxHp + 999, "aura");
+          }
+          this.msg("净化圣物 · 圣光清屏！");
+        }
+        if (n === -11) {
+          this.openChest();
+          break;
+        }
+        if (n === -12) {
+          this.openArcanaSelection();
+          break;
+        }
+      } else if (f.pull) {
+        f.x += ((this.x - f.x) * 18 * dt) / d;
+        f.z += ((this.z - f.z) * 18 * dt) / d;
+      }
+    }
+
+    this.drops = this.drops.filter(
+      (f) =>
+        f.n !== 0 &&
+        (f.n === -8 || f.n === -11 || f.n === -12 || f.pull || dist(this, f) < 60),
+    );
+    if (this.drops.length > 900) {
+      let remove = this.drops.length - 900;
+      this.drops = this.drops.filter(
+        (f) => f.n === -8 || f.n === -11 || f.n === -12 || remove-- <= 0,
+      );
+    }
+
+    if (this.state !== "play") return;
+    for (const c of this.chests) {
+      if (
+        dist(c, this) < 1.5 &&
+        !this.en.some((e) => e.guard === c.id && e.hp > 0)
+      ) {
+        this.chests.splice(this.chests.indexOf(c), 1);
+        this.openChest();
+        return;
+      }
+    }
+  }
+
+  step(dt: number, x: number, z: number) {
+    if (this.state !== "play") return;
+    this.tick++;
+    this.time += dt;
+    this.events = { hit: false, fire: false, pickup: 0, chest: false };
+    this.inv -= dt;
+    this.dodge -= dt;
+    this.chill -= dt;
+    this.fever = max(0, this.fever - dt);
+    this.notice -= dt;
+
+    if (this.poison > 0) {
+      this.poison -= dt;
+      if (this.tick % 60 === 0) this.hurt(5);
+    }
+    if ((this.comboTimer -= dt) <= 0) this.combo = 0;
+    this.shake = max(0, this.shake - dt);
+    this.hurtFlash = max(0, this.hurtFlash - dt);
+    this.impact = max(0, this.impact - dt);
+    this.fx = this.fx.filter((f) => (f.life -= dt) > 0);
+    this.numbers = this.numbers.filter((f) => (f.life -= dt) > 0);
+
+    const moveLen = sqrt(x * x + z * z);
+    this.moving = moveLen > 0.08;
+    if (this.moving) {
+      this.facingAngle = atan2(z, x);
+      if (abs(x) > 0.05) this.facingLeft = x < 0;
+    }
+
+    const speed = this.moveSpeedStat;
+    const delta = (dt * speed) / max(1, moveLen);
+    const old = { x: this.x, z: this.z };
+    this.x += x * delta;
+    this.z += z * delta;
+    this.bound(this);
+    const moved = dist(this, old);
+    this.stats.move += moved;
+    this.stride += moved;
+
+    if (this.tick % 60 === 0 && this.hp > 0) {
+      const rec =
+        0.6 * this.n("regen") +
+        (this.hero.id === "monk" && this.tick % 300 === 0 ? 2 : 0);
+      if (rec > 0) this.heal(rec);
+    }
+
+    if (this.hp <= 0) {
+      this.state = "lost";
+      return;
+    }
+
+    this.timeline();
+
+    for (const e of this.en) {
+      this.advance(e, dt, x, z);
+    }
+    this.index();
+
+    if (this.tick % 5 === 0)
+      for (const e of this.en)
+        if (e.speed && e.tag !== "relic")
+          this.near(e, 1.12, (q) => {
+            const dx = e.x - q.x,
+              dz = e.z - q.z,
+              d = sqrt(dx * dx + dz * dz);
+            if (d > 0) {
+              const v = 0.23 * (1.12 / d - 1);
+              e.x += dx * v;
+              e.z += dz * v;
+            }
+          });
+
+    if (this.hp <= 0) {
+      this.state = "lost";
+      return;
+    }
+
+    this.weapons(dt);
+    this.bullets(dt);
+
+    this.marks = this.marks.filter((m) => {
+      if ((m.life -= dt) > 0) return true;
+      if (dist(m, this) < m.r) {
+        this.hurt(24);
+        if (m.ice) this.chill = 2;
+      }
+      this.effect(m, "ring", m.r);
+      return false;
+    });
+
+    this.zones = this.zones.filter((q) => {
+      if (q.type === "fire") {
+        if (this.tick % 15 === 0)
+          this.near(q, q.r, (e) => this.hit(e, 5.5, "burn"));
+      } else if (dist(this, q) < q.r) {
+        if (q.type !== "lava") this.chill = 2;
+        if (q.type !== "ice") this.hurt(7);
+      }
+      return (q.life -= dt) > 0;
+    });
+
+    this.bound(this);
+    this.en = this.en.filter((e) => e.hp > 0);
+    if (this.hp <= 0) {
+      this.state = "lost";
+      return;
+    }
+
+    if (this.time >= 600 && this.hits === 0) this.clean = true;
+    if (this.won) {
+      this.state = "conquered";
+      this.won = false;
+      return;
+    }
+
+    this.pickups(dt);
+
+    if (this.state === "play" && this.xp >= this.need) {
+      this.xp -= this.need;
+      this.need += 4;
+      this.lv++;
+      this.choices = this.candidates();
+      if (this.choices[0] === "heal") {
+        if (this.hp < this.max * 0.65) this.heal(60);
+        else this.gold(20);
+        this.choices = [];
+      } else {
+        this.state = "upgrade";
+      }
+    }
+  }
+
+  get conquered() {
+    return !!this.boss && this.boss.hp <= 0;
+  }
+
+  evacuate() {
+    if (this.state !== "lost") this.state = "evacuated";
+    this.settle();
+  }
+
+  settle() {
+    if (this.settled) return;
+    this.settled = true;
+    const s = this.save,
+      i = this.cfg.map,
+      t = this.time,
+      m = s.stats;
+    if (this.state === "lost") this.stats.deaths = 1;
+    s.best[i] = max(s.best[i], this.score);
+    s.times[i] = max(s.times[i], floor(t));
+    if (this.conquered && !s.wins.includes(i)) {
+      s.wins.push(i);
+      this.coins += 500;
+      if (i < 4 && !s.opened.includes(i + 1)) s.opened.push(i + 1);
+    }
+    this.stats.gold = floor(this.coins);
+    s.coins += this.stats.gold;
+    s.stones = this.stones;
+    for (const k of Object.keys(m) as (keyof typeof m)[]) m[k] += this.stats[k];
+
+    const add = (id: string, name: string, g = 0) => {
+      if (!s.done.includes(id)) {
+        s.done.push(id);
+        this.rewards.push(name);
+        s.coins += g;
+        m.gold += g;
+        return true;
+      }
+      return false;
+    };
+
+    // 22 Character unlocks
+    const roleUnlocks: boolean[] = [
+      true,
+      true,
+      m.kill >= 500,
+      m.move >= 2000,
+      m.blood >= 20,
+      s.wins.length > 0,
+      this.score >= 300,
+      t >= 600 && this.hits >= 30,
+      m.gems >= 1000,
+      t >= 900,
+      m.burn >= 200,
+      m.freeze >= 100,
+      m.gold >= 1000,
+      m.deaths >= 5,
+      t >= 1200,
+      this.lv >= 30,
+      t >= 600 && this.hits >= 50,
+      m.move >= 3000,
+      t >= 300 && this.hits === 0,
+      m.crit >= 100,
+      m.orbitKill >= 500,
+      s.wins.length === 5,
+    ];
+    roleUnlocks.forEach((ok, j) => {
+      if (ok && roles[j]) add(roles[j].unlock, roles[j].name);
+    });
+
+    // 20 Weapon/Passive achievements
+    const achConds: boolean[] = [
+      m.burn >= 200,
+      this.crit >= 30,
+      m.kill >= 1000,
+      this.pierce >= 100,
+      m.gems >= 500,
+      t >= 300 && this.hits >= 15,
+      m.move >= 1500,
+      this.upgrades >= 20,
+      t >= 600,
+      this.peak >= 20,
+      this.shots >= 300,
+      m.heal >= 100,
+      m.picked >= 500,
+      this.reflected >= 10,
+      t >= 600 && this.hits >= 50,
+      m.freeze >= 100,
+      this.lv >= 30,
+      m.gold >= 1000,
+      t >= 1200,
+      m.deaths >= 5,
+    ];
+    achConds.forEach((ok, j) => {
+      if (ok && ach[j]) add(ach[j].id, ach[j].name);
+    });
+
+    // 10 Medals
+    [
+      t >= 300,
+      s.wins.includes(0),
+      s.wins.includes(1),
+      this.score >= 1000,
+      this.clean,
+      this.fast,
+      m.blood >= 50,
+      m.gold >= 5000,
+      this.evo.size > 0 || this.unions.size > 0,
+      s.wins.length === 5,
+    ].forEach((ok, j) => {
+      if (ok && db.medals[j]) {
+        add(
+          "medal" + j,
+          db.medals[j][0],
+          [100, 0, 0, 200, 0, 300, 0, 500, 400, 0][j],
+        );
+      }
+    });
+
+    // 22 Arcana unlocks (hero Lv.20 or 15-min stage clear)
+    const hid = this.hero.id;
+    const arcConds: boolean[] = [
+      s.wins.includes(3), // 0 烬灭
+      hid === "assassin" && this.lv >= 20, // I 孪生
+      hid === "paladin" && this.lv >= 20, // II 暮光安魂
+      hid === "druid" && this.lv >= 20, // III 悲叹公主
+      hid === "monk" && this.lv >= 20, // IV 觉醒
+      hid === "mage" && this.lv >= 20, // V 暗夜混沌
+      true, // VI 治愈咏叹 (initial)
+      hid === "crossbow" && this.lv >= 20, // VII 铁蓝意志
+      i === 0 && t >= 900, // VIII 狂乱律动
+      hid === "knight" && this.lv >= 20, // IX 神圣血统
+      hid === "ranger" && this.lv >= 20, // X 开端
+      hid === "windWalker" && this.lv >= 20, // XI 珍珠圆舞
+      i === 4 && t >= 900, // XII 出界
+      hid === "cursedChild" && this.lv >= 20, // XIII 邪恶季节
+      hid === "frostMage" && this.lv >= 20, // XIV 水晶牢狱
+      i === 1 && t >= 900, // XV 黄金迪斯科
+      hid === "nightWalker" && this.lv >= 20, // XVI 斩击
+      hid === "sage" && this.lv >= 20, // XVII 失物之画
+      hid === "ashPriest" && this.lv >= 20, // XVIII 幻象布加洛
+      hid === "smith" && this.lv >= 20, // XIX 火之心
+      i === 2 && t >= 900, // XX 寂静古圣所
+      hid === "summoner" && this.lv >= 20, // XXI 血之星象
+    ];
+    arcConds.forEach((ok, j) => {
+      if (ok && arcs[j]) add("arc" + j, `奥术 ${arcs[j][0]} · ${arcs[j][1]}`);
+    });
+  }
+}

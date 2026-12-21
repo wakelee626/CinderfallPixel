@@ -1,0 +1,8 @@
+node_modules/
+dist/
+screenshots/
+*.zip
+*.log
+validation-matrix.txt
+.DS_Store
+Thumbs.db

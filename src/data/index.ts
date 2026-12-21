@@ -1,0 +1,253 @@
+import db from "./balance.json";
+export default db;
+
+export const {
+  roles,
+  weapons,
+  unions,
+  passives,
+  powerups,
+  maps,
+  foes,
+  names,
+  gear,
+  ach,
+  arcs,
+} = db;
+
+export const W = Object.fromEntries(weapons.map((w) => [w.id, w]));
+export const U = Object.fromEntries(unions.map((u) => [u.id, u]));
+export const P = Object.fromEntries(passives.map((p) => [p.id, p]));
+export const F = Object.fromEntries(foes.map((f) => [f.id, f]));
+
+export const mods = [
+  "巨型",
+  "迅捷",
+  "吸血",
+  "灼烧光环",
+  "护盾",
+  "分身",
+  "精英",
+];
+
+export const prices = powerups.map((p) => p.basePrice);
+export const storeLabels = powerups.map((p) => `${p.name} (${p.perLevel})`);
+
+export const skillName = (k: string) =>
+  U[k]?.name || W[k]?.name || P[k]?.name || k;
+
+export const skillIconIndex = (k: string, evolved = false): number => {
+  if (U[k]) return U[k].icon;
+  if (W[k]) return evolved ? W[k].evoIcon : W[k].icon;
+  if (P[k]) return P[k].icon;
+  if (k === "heal") return 8;
+  if (k === "gold") return 11;
+  return 0;
+};
+
+export function hash32(...parts: Array<string | number>): number {
+  let h = 0x811c9dc5;
+  for (const p of parts) {
+    const s = String(p);
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 0x01000193);
+    }
+  }
+  return h >>> 0;
+}
+
+export function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function makeSeed(
+  roleId: string,
+  mapId: string,
+  difficulty: string,
+  startLuck: number,
+  salt: number | string = Date.now(),
+): number {
+  return hash32(roleId, mapId, difficulty, startLuck, salt);
+}
+
+export const POWERUP_COUNT = powerups.length;
+
+export function fresh() {
+  return {
+    version: 6,
+    coins: 0,
+    stones: 0,
+    bought: Array(POWERUP_COUNT).fill(0) as number[],
+    legacy: [0, 0, 0, 0],
+    shards: 0,
+    crypt: 0,
+    best: [0, 0, 0, 0, 0],
+    times: [0, 0, 0, 0, 0],
+    opened: [0],
+    wins: [] as number[],
+    done: ["initial", "arc6"],
+    stats: {
+      kill: 0,
+      move: 0,
+      blood: 0,
+      gems: 0,
+      burn: 0,
+      heal: 0,
+      gold: 0,
+      picked: 0,
+      freeze: 0,
+      deaths: 0,
+      crit: 0,
+      orbitKill: 0,
+    },
+  };
+}
+
+export type Save = ReturnType<typeof fresh>;
+
+function normalizeBought(arr: unknown): number[] {
+  const out = Array(POWERUP_COUNT).fill(0);
+  if (Array.isArray(arr)) {
+    for (let i = 0; i < Math.min(arr.length, POWERUP_COUNT); i++) {
+      const n = Number(arr[i]);
+      out[i] =
+        Number.isInteger(n) && n >= 0 ? Math.min(powerups[i].max, n) : 0;
+    }
+  }
+  return out;
+}
+
+function valid(o: Save) {
+  return (
+    (o?.version === 5 || o?.version === 6) &&
+    Array.isArray(o.done) &&
+    !!o.stats &&
+    [o.coins, o.stones, o.shards].every((n) => Number.isFinite(n) && n >= 0) &&
+    [o.best, o.times, o.legacy, o.opened, o.wins, o.bought].every(
+      (a) => Array.isArray(a) && a.every((n) => Number.isInteger(n) && n >= 0),
+    ) &&
+    o.best.length === 5 &&
+    o.times.length === 5 &&
+    o.bought.length >= 4 &&
+    o.legacy.length === 4
+  );
+}
+
+export function readSave(): Save {
+  const s = fresh();
+  try {
+    const raw = localStorage.pixelSave;
+    if (raw) {
+      const o = JSON.parse(raw);
+      if (valid(o)) {
+        const merged = fresh();
+        merged.coins = Number(o.coins) || 0;
+        merged.stones = Number(o.stones) || 0;
+        merged.shards = Number(o.shards) || 0;
+        merged.crypt = Number(o.crypt) || 0;
+        merged.bought = normalizeBought(o.bought);
+        merged.legacy = o.legacy.slice(0, 4);
+        merged.best = o.best.slice(0, 5);
+        merged.times = o.times.slice(0, 5);
+        merged.opened = Array.from(new Set([0, ...o.opened]));
+        merged.wins = Array.from(new Set(o.wins));
+        merged.done = Array.from(new Set(["initial", "arc6", ...o.done]));
+        for (const k of Object.keys(merged.stats) as (keyof typeof merged.stats)[]) {
+          const val = Number(o.stats?.[k]);
+          merged.stats[k] = Number.isFinite(val) && val >= 0 ? val : 0;
+        }
+        return merged;
+      }
+      throw Error("存档版本或格式异常");
+    }
+    const v = JSON.parse(localStorage.cinderfall_save_v4 || "null");
+    s.best[0] = Number(v ? v.bestField : localStorage.pixelBest) || 0;
+    s.crypt = Number(v?.bestCrypt) || 0;
+    s.shards = Number(v?.shards) || 0;
+    s.legacy = ["vitality", "might", "haste", "magnet"].map((k) =>
+      Math.max(0, Math.min(5, Number(v?.talents?.[k]) || 0)),
+    );
+  } catch {
+    try {
+      s.best[0] = Number(localStorage.pixelBest) || 0;
+    } catch {}
+  }
+  return s;
+}
+
+export function persist(s: Save) {
+  try {
+    const old = localStorage.pixelSave;
+    if (old) {
+      try {
+        const v = JSON.parse(old);
+        if (!valid(v)) throw Error();
+      } catch {
+        localStorage.setItem("pixelSave.backup." + Date.now(), old);
+      }
+    }
+    localStorage.setItem("pixelSave", JSON.stringify(s));
+    localStorage.pixelBest = String(Math.max(...s.best, s.crypt));
+    return true;
+  } catch {
+    try {
+      localStorage.pixelBest = String(
+        Math.max(...s.best, Number(localStorage.pixelBest) || 0),
+      );
+    } catch {}
+    return false;
+  }
+}
+
+export function powerupPrice(s: Save, i: number): number {
+  const def = powerups[i];
+  if (!def) return 2000;
+  // Vampire Survivors-style PowerUp escalation: scales with rank AND total purchased ranks
+  const totalRanks = s.bought.reduce((a, b) => a + b, 0);
+  return Math.round(def.basePrice * (s.bought[i] + 1) * (1 + totalRanks * 0.06));
+}
+
+export function buy(s: Save, i: number): boolean {
+  if (i < POWERUP_COUNT) {
+    const def = powerups[i];
+    const price = powerupPrice(s, i);
+    if (!def || s.bought[i] >= def.max || s.coins < price) return false;
+    s.coins -= price;
+    s.bought[i]++;
+    return true;
+  }
+  const mapIdx = i - POWERUP_COUNT + 1;
+  if (!maps[mapIdx] || s.opened.includes(mapIdx) || s.coins < 2000) return false;
+  s.coins -= 2000;
+  s.opened.push(mapIdx);
+  return true;
+}
+
+export function refundPowerups(s: Save): number {
+  // Refund all spent gold from PowerUps (classic VS feature)
+  let refund = 0;
+  const sim = fresh();
+  for (let i = 0; i < POWERUP_COUNT; i++) {
+    for (let rank = 0; rank < s.bought[i]; rank++) {
+      refund += powerupPrice(sim, i);
+      sim.bought[i]++;
+    }
+  }
+  s.bought = Array(POWERUP_COUNT).fill(0);
+  s.coins += refund;
+  return refund;
+}
+
+export const allowed = (s: Save, id: string) => {
+  const a = ach.find(
+    (a) => a.unlocks.weapon === id || a.unlocks.passive === id,
+  );
+  return !a || s.done.includes(a.id);
+};
