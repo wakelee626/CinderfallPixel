@@ -21,7 +21,9 @@ const {
   buy,
   refundPowerups,
   powerupPrice,
+  toggleSeal,
   POWERUP_COUNT,
+  MAX_SEALS,
   roles,
   maps,
   names,
@@ -44,12 +46,12 @@ const {
 const run = (role = 0, map = 0, diff = 0, arc = -1) =>
   new Run({ role, map, arc, diff, salt: "17" });
 
-// 1. Data scale aligned to ENRICHMENT.md V2.0 (VS Base-Game Baseline + V1.1 14 PowerUps)
+// 1. Data scale aligned to ENRICHMENT.md V2.0 FULL (23 passives, 18 PowerUps)
 assert.deepEqual(
   [roles, maps, names, foes, weapons, unions, passives, arcs, powerups, gear, mods].map(
     (a) => a.length,
   ),
-  [22, 5, 20, 38, 16, 4, 18, 22, 14, 8, 7],
+  [22, 5, 20, 38, 16, 4, 23, 22, 18, 8, 7],
 );
 
 // 2. Strict directional attack & NO auto-turn toward monsters
@@ -364,7 +366,7 @@ for (let map = 0; map < 5; map++) {
   assert.equal(lb.lbBonus[targetWid].lv, 1);
   assert.equal(lb.cd[targetWid], 0);
 
-  // Inverse Mode (Gracia's Mirror)
+  // Inverse Mode (Gracia's Mirror) & Yellow Sign hidden endgame relics
   const norm = new Run({ role: 0, map: 0, arc: -1, diff: 0, salt: "17", inverse: false });
   const inv = new Run({ role: 0, map: 0, arc: -1, diff: 0, salt: "17", inverse: true });
   assert(inv.greedMult >= norm.greedMult + 1.9, "Inverse mode must grant +200% Greed");
@@ -372,6 +374,50 @@ for (let map = 0; map < 5; map++) {
   const mNorm = norm.spawn("servant", 0, 5);
   const mInv = inv.spawn("servant", 0, 5);
   assert(mInv.maxHp >= mNorm.maxHp * 1.99, "Inverse mode must double enemy base HP");
+  assert(inv.stageItems.some((s) => s.id === "silverRing") && inv.stageItems.some((s) => s.id === "metaglioR"), "Yellow Sign hidden relics must spawn");
+
+  // Guarded Character Coffin unlocks map character
+  const cof = run(0, 0);
+  assert(cof.coffin && !cof.coffin.opened);
+  cof.x = cof.coffin.x;
+  cof.z = cof.coffin.z;
+  cof.pickups(0.01);
+  assert(cof.coffin.awakened);
+  assert.equal(cof.en.filter((e) => e.tag === "coffinGuard").length, 4);
+  cof.en = cof.en.filter((e) => e.tag !== "coffinGuard");
+  cof.pickups(0.01);
+  assert.equal(cof.coffin.opened, true);
+  assert(cof.save.done.includes(roles[cof.coffin.roleIdx].unlock), "Opening coffin must unlock hero");
+
+  // Destructible Light Source + Little Clover / Nduja Chili / Gold Finger
+  const ls = run(0, 0);
+  ls.time = 20;
+  ls.timeline();
+  const lightObj = ls.en.find((e) => e.tag === "light");
+  assert(lightObj && lightObj.hp === 1, "Destructible light source should spawn");
+  ls.hit(lightObj, 5, "sword");
+  assert(ls.drops.length >= 1, "Breaking light source must drop pickup");
+  ls.drop(ls, -13);
+  ls.drop(ls, -14);
+  ls.drop(ls, -15);
+  ls.pickups(0.01);
+  assert(ls.cloverBonus >= 0.1 && ls.chiliTimer > 0 && ls.goldFinger > 0);
+
+  // Morph (Ash Ascension) & Seal (Collection Sealing)
+  const mr = run(0, 0);
+  mr.unions.add("unionForge");
+  mr.level.ashBox = 9;
+  mr.step(1 / 60, 0, 0);
+  assert.equal(mr.morphed, true, "Union + AshBox Lv.9 must trigger Ash Ascension Morph");
+  assert(mr.morphActive > 0);
+
+  const ss = fresh();
+  assert(toggleSeal(ss, "bolt"));
+  assert.equal(allowed(ss, "bolt"), false, "Sealed weapon must be excluded by allowed()");
+  assert(toggleSeal(ss, "bolt"));
+  assert.equal(allowed(ss, "bolt"), true, "Unsealed weapon must be allowed again");
+  for (let i = 0; i < MAX_SEALS; i++) assert(toggleSeal(ss, weapons[i].id));
+  assert.equal(toggleSeal(ss, weapons[MAX_SEALS].id), false, "Cannot exceed MAX_SEALS");
 }
 
 // 12. Deterministic Fixed-Salt Replay
@@ -389,5 +435,5 @@ for (let map = 0; map < 5; map++) {
 }
 
 console.log(
-  "OK: 22 roles / 16 weapons+evos / 4 unions / 18 passives / 14 powerups / 22 arcanas / stage passives / red mega gem / limit break / inverse mode / directional no-auto-turn / progressive spawns / replay",
+  "OK: V2.0 FULL — 22 roles / 16 weapons+evos / 4 unions / 23 passives / 18 powerups / 22 arcanas / 5 coffins / light sources / gift / morph / seal / red gem / limit break / inverse / directional no-auto-turn",
 );

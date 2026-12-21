@@ -253,7 +253,7 @@
       "element": "fire",
       "rarity": 100,
       "icon": 0,
-      "evoIcon": 9,
+      "evoIcon": 16,
       "formula": "面朝扇形重斩：伤害 24+7n，弧角随级扩大并击退",
       "evolveWith": "might",
       "evolveInto": "裂焰圣剑",
@@ -266,8 +266,8 @@
       "kind": "projectile",
       "element": "phys",
       "rarity": 100,
-      "icon": 5,
-      "evoIcon": 9,
+      "icon": 1,
+      "evoIcon": 17,
       "formula": "面朝穿透连射：每箭 16+5n，3/5 级增发齐射箭矢",
       "evolveWith": "amount",
       "evolveInto": "逐影神弓",
@@ -280,8 +280,8 @@
       "kind": "projectile",
       "element": "fire",
       "rarity": 90,
-      "icon": 1,
-      "evoIcon": 10,
+      "icon": 2,
+      "evoIcon": 18,
       "formula": "面朝爆裂火球：伤害 18+8n，命中范围爆炸并灼烧",
       "evolveWith": "area",
       "evolveInto": "陨星火雨",
@@ -294,8 +294,8 @@
       "kind": "melee",
       "element": "dark",
       "rarity": 90,
-      "icon": 5,
-      "evoIcon": 9,
+      "icon": 3,
+      "evoIcon": 19,
       "formula": "面朝疾速连刺：伤害 12+4n，高频短距暗影斩击",
       "evolveWith": "haste",
       "evolveInto": "暗影瞬杀",
@@ -308,8 +308,8 @@
       "kind": "aura",
       "element": "holy",
       "rarity": 100,
-      "icon": 1,
-      "evoIcon": 10,
+      "icon": 4,
+      "evoIcon": 20,
       "formula": "周身炽环冲击：半径 3.8+0.78n，伤害 18+10n",
       "evolveWith": "armor",
       "evolveInto": "圣光审判",
@@ -322,8 +322,8 @@
       "kind": "strike",
       "element": "holy",
       "rarity": 100,
-      "icon": 2,
-      "evoIcon": 2,
+      "icon": 5,
+      "evoIcon": 21,
       "formula": "随机天雷轰顶：伤害 16+7n，打击 n+1 名敌人",
       "evolveWith": "cooldown",
       "evolveInto": "神雷天罚",
@@ -337,7 +337,7 @@
       "element": "dark",
       "rarity": 80,
       "icon": 6,
-      "evoIcon": 10,
+      "evoIcon": 22,
       "formula": "周身高速旋镰：伤害 18+7n，持续切割近身敌群",
       "evolveWith": "duration",
       "evolveInto": "收割之镰",
@@ -350,8 +350,8 @@
       "kind": "projectile",
       "element": "holy",
       "rarity": 90,
-      "icon": 0,
-      "evoIcon": 9,
+      "icon": 7,
+      "evoIcon": 23,
       "formula": "面朝高速圣枪：伤害 14+5n，强力贯穿直线敌阵",
       "evolveWith": "edge",
       "evolveInto": "圣枪贯穿",
@@ -364,8 +364,8 @@
       "kind": "orbit",
       "element": "phys",
       "rarity": 80,
-      "icon": 0,
-      "evoIcon": 10,
+      "icon": 8,
+      "evoIcon": 24,
       "formula": "面朝回旋战斧：伤害 20+8n，飞出后折返穿透",
       "evolveWith": "area",
       "evolveInto": "烈焰回旋",
@@ -378,8 +378,8 @@
       "kind": "aura",
       "element": "dark",
       "rarity": 90,
-      "icon": 7,
-      "evoIcon": 7,
+      "icon": 9,
+      "evoIcon": 25,
       "formula": "常驻荆棘寒环：高频灼伤并减速周围敌人",
       "evolveWith": "regen",
       "evolveInto": "荆棘地狱",
@@ -392,8 +392,8 @@
       "kind": "melee",
       "element": "fire",
       "rarity": 70,
-      "icon": 12,
-      "evoIcon": 18,
+      "icon": 10,
+      "evoIcon": 26,
       "formula": "面朝重锤震击：伤害 28+9n，强力击退前方敌群",
       "evolveWith": "bulwark",
       "evolveInto": "熔核重锤",
@@ -406,8 +406,8 @@
       "kind": "projectile",
       "element": "ice",
       "rarity": 70,
-      "icon": 13,
-      "evoIcon": 19,
+      "icon": 11,
+      "evoIcon": 27,
       "formula": "面朝冰锥齐射：伤害 15+6n，命中大幅减速敌群",
       "evolveWith": "swift",
       "evolveInto": "凛冬之息",
@@ -420,8 +420,8 @@
       "kind": "orbit",
       "element": "holy",
       "rarity": 60,
-      "icon": 14,
-      "evoIcon": 24,
+      "icon": 12,
+      "evoIcon": 28,
       "formula": "护身金律法典：环绕击退近敌，周期净化周围",
       "evolveWith": "growth",
       "evolveInto": "贤者宝典",
@@ -434,8 +434,8 @@
       "kind": "melee",
       "element": "dark",
       "rarity": 60,
-      "icon": 15,
-      "evoIcon": 25,
+      "icon": 13,
+      "evoIcon": 29,
       "formula": "面朝猩红血斩：伤害 20+7n，暴击吸取生命",
       "evolveWith": "greed",
       "evolveInto": "血金收割",
@@ -448,8 +448,8 @@
       "kind": "strike",
       "element": "dark",
       "rarity": 50,
-      "icon": 16,
-      "evoIcon": 26,
+      "icon": 14,
+      "evoIcon": 30,
       "formula": "暗影厄运印记：伤害 18+8n，使目标易伤 +25%",
       "evolveWith": "curse",
       "evolveInto": "厄运缠身",
@@ -462,8 +462,8 @@
       "kind": "aura",
       "element": "fire",
       "rarity": 50,
-      "icon": 17,
-      "evoIcon": 27,
+      "icon": 15,
+      "evoIcon": 31,
       "formula": "殉道炽炎光环：生命越低伤害越高，持续灼烧",
       "evolveWith": "revival",
       "evolveInto": "不朽之焰",
@@ -478,7 +478,7 @@
       "a": "sword",
       "b": "hammer",
       "element": "fire",
-      "icon": 18,
+      "icon": 32,
       "effect": "裂焰圣剑 + 熔核重锤合槽：360°赤金重斩并附带熔核震波破甲"
     },
     {
@@ -487,7 +487,7 @@
       "a": "bow",
       "b": "frostStaff",
       "element": "ice",
-      "icon": 19,
+      "icon": 33,
       "effect": "逐影神弓 + 凛冬之息合槽：冰火双元素穿透齐射，冻结并爆炎"
     },
     {
@@ -496,7 +496,7 @@
       "a": "aura",
       "b": "thornRing",
       "element": "holy",
-      "icon": 20,
+      "icon": 34,
       "effect": "圣光审判 + 荆棘地狱合槽：高频圣光驱散精英并重度减速灼烧"
     },
     {
@@ -505,171 +505,54 @@
       "a": "scythe",
       "b": "martyrHeart",
       "element": "dark",
-      "icon": 21,
+      "icon": 35,
       "effect": "收割之镰 + 不朽之焰合槽：六镰环绕、击杀回血并强化不朽复生"
     }
   ],
   "passives": [
-    {
-      "id": "might",
-      "name": "武器精通",
-      "perLevel": "全武器伤害 +10%",
-      "maxLevel": 5,
-      "rarity": 100,
-      "icon": 5
-    },
-    {
-      "id": "magnet",
-      "name": "猎魂",
-      "perLevel": "拾取半径 +1.3",
-      "maxLevel": 5,
-      "rarity": 95,
-      "icon": 4
-    },
-    {
-      "id": "armor",
-      "name": "铸甲",
-      "perLevel": "生命上限 +20，回 35 HP",
-      "maxLevel": 5,
-      "rarity": 95,
-      "icon": 3
-    },
-    {
-      "id": "edge",
-      "name": "锋芒",
-      "perLevel": "暴击率 +4%，武器距离/穿透强化",
-      "maxLevel": 5,
-      "rarity": 85,
-      "icon": 5
-    },
-    {
-      "id": "haste",
-      "name": "迅捷",
-      "perLevel": "投射物弹速 +12%",
-      "maxLevel": 5,
-      "rarity": 85,
-      "icon": 2
-    },
-    {
-      "id": "cooldown",
-      "name": "冷却",
-      "perLevel": "全武器冷却 −7%",
-      "maxLevel": 5,
-      "rarity": 85,
-      "icon": 23
-    },
-    {
-      "id": "duration",
-      "name": "持续",
-      "perLevel": "效果与弹道持续时间 +12%",
-      "maxLevel": 5,
-      "rarity": 80,
-      "icon": 6
-    },
-    {
-      "id": "area",
-      "name": "范围",
-      "perLevel": "攻击范围与半径 +10%",
-      "maxLevel": 5,
-      "rarity": 90,
-      "icon": 6
-    },
-    {
-      "id": "amount",
-      "name": "射速",
-      "perLevel": "全局弹道/连击数 +1",
-      "maxLevel": 2,
-      "rarity": 55,
-      "icon": 9
-    },
-    {
-      "id": "regen",
-      "name": "回复",
-      "perLevel": "每秒恢复 +0.6 HP",
-      "maxLevel": 5,
-      "rarity": 85,
-      "icon": 8
-    },
-    {
-      "id": "luck",
-      "name": "幸运",
-      "perLevel": "掉落品质与宝箱暴击 +10%",
-      "maxLevel": 5,
-      "rarity": 75,
-      "icon": 11
-    },
-    {
-      "id": "reflect",
-      "name": "反伤",
-      "perLevel": "反弹接触伤害 +20%",
-      "maxLevel": 5,
-      "rarity": 70,
-      "icon": 3
-    },
-    {
-      "id": "bulwark",
-      "name": "壁垒",
-      "perLevel": "固定护甲减伤 +1",
-      "maxLevel": 5,
-      "rarity": 85,
-      "icon": 3
-    },
-    {
-      "id": "swift",
-      "name": "疾行",
-      "perLevel": "移动速度 +8%",
-      "maxLevel": 5,
-      "rarity": 90,
-      "icon": 22
-    },
-    {
-      "id": "growth",
-      "name": "成长",
-      "perLevel": "经验获取 +10%",
-      "maxLevel": 5,
-      "rarity": 80,
-      "icon": 24
-    },
-    {
-      "id": "greed",
-      "name": "贪婪",
-      "perLevel": "金币获取 +12%",
-      "maxLevel": 5,
-      "rarity": 75,
-      "icon": 25
-    },
-    {
-      "id": "curse",
-      "name": "诅咒",
-      "perLevel": "敌群数量/移速/生命 +10%，掉落提升",
-      "maxLevel": 5,
-      "rarity": 60,
-      "icon": 26
-    },
-    {
-      "id": "revival",
-      "name": "复活",
-      "perLevel": "复活次数 +1，复活时恢复 50% 生命并无敌",
-      "maxLevel": 1,
-      "rarity": 45,
-      "icon": 27
-    }
+    { "id": "might", "name": "武器精通", "perLevel": "全武器伤害 +10%", "maxLevel": 5, "rarity": 100, "icon": 100 },
+    { "id": "magnet", "name": "猎魂", "perLevel": "拾取半径 +1.3", "maxLevel": 5, "rarity": 95, "icon": 101 },
+    { "id": "armor", "name": "铸甲", "perLevel": "生命上限 +20，回 35 HP", "maxLevel": 5, "rarity": 95, "icon": 102 },
+    { "id": "edge", "name": "锋芒", "perLevel": "暴击率 +4%，武器距离/穿透强化", "maxLevel": 5, "rarity": 85, "icon": 103 },
+    { "id": "haste", "name": "迅捷", "perLevel": "投射物弹速 +12%", "maxLevel": 5, "rarity": 85, "icon": 104 },
+    { "id": "cooldown", "name": "冷却", "perLevel": "全武器冷却 −7%", "maxLevel": 5, "rarity": 85, "icon": 105 },
+    { "id": "duration", "name": "持续", "perLevel": "效果与弹道持续时间 +12%", "maxLevel": 5, "rarity": 80, "icon": 106 },
+    { "id": "area", "name": "范围", "perLevel": "攻击范围与半径 +10%", "maxLevel": 5, "rarity": 90, "icon": 107 },
+    { "id": "amount", "name": "射速", "perLevel": "全局弹道/连击数 +1", "maxLevel": 2, "rarity": 55, "icon": 108 },
+    { "id": "regen", "name": "回复", "perLevel": "每秒恢复 +0.6 HP", "maxLevel": 5, "rarity": 85, "icon": 109 },
+    { "id": "luck", "name": "幸运", "perLevel": "掉落品质与宝箱暴击 +10%", "maxLevel": 5, "rarity": 75, "icon": 110 },
+    { "id": "reflect", "name": "反伤", "perLevel": "反弹接触伤害 +20%", "maxLevel": 5, "rarity": 70, "icon": 111 },
+    { "id": "bulwark", "name": "壁垒", "perLevel": "固定护甲减伤 +1", "maxLevel": 5, "rarity": 85, "icon": 112 },
+    { "id": "swift", "name": "疾行", "perLevel": "移动速度 +8%", "maxLevel": 5, "rarity": 90, "icon": 113 },
+    { "id": "growth", "name": "成长", "perLevel": "经验获取 +10%", "maxLevel": 5, "rarity": 80, "icon": 114 },
+    { "id": "greed", "name": "贪婪", "perLevel": "金币获取 +12%", "maxLevel": 5, "rarity": 75, "icon": 115 },
+    { "id": "curse", "name": "诅咒", "perLevel": "敌群数量/移速/生命 +10%，掉落提升", "maxLevel": 5, "rarity": 60, "icon": 116 },
+    { "id": "revival", "name": "复活", "perLevel": "复活次数 +1，复活时恢复 50% 生命并无敌", "maxLevel": 1, "rarity": 45, "icon": 117 },
+    { "id": "ashBox", "name": "灰烬魔盒", "perLevel": "L1–8 伤害/范围/弹速/持续 +8%；L9 诅咒 +80% 并触发神化变身", "maxLevel": 9, "rarity": 40, "icon": 118 },
+    { "id": "silverRing", "name": "银环", "perLevel": "黄印秘宝：范围 +5%，持续 +5%，诅咒 +5%", "maxLevel": 9, "rarity": 0, "icon": 119 },
+    { "id": "goldRing", "name": "金环", "perLevel": "黄印秘宝：伤害 +5%，生命上限 +15，诅咒 +5%", "maxLevel": 9, "rarity": 0, "icon": 120 },
+    { "id": "metaglioL", "name": "左圣徽", "perLevel": "黄印秘宝：回复 +0.4/s，诅咒 +5%", "maxLevel": 9, "rarity": 0, "icon": 121 },
+    { "id": "metaglioR", "name": "右圣徽", "perLevel": "黄印秘宝：护甲 +1，诅咒 +5%", "maxLevel": 9, "rarity": 0, "icon": 122 }
   ],
   "powerups": [
-    { "id": "hp", "name": "圣血上限", "perLevel": "生命上限 +10", "basePrice": 200, "max": 5, "icon": 17 },
-    { "id": "might", "name": "余烬之力", "perLevel": "全伤害 +5%", "basePrice": 200, "max": 5, "icon": 5 },
-    { "id": "move", "name": "疾风步履", "perLevel": "移动速度 +5%", "basePrice": 300, "max": 2, "icon": 22 },
-    { "id": "luck", "name": "命运眷顾", "perLevel": "幸运 +10%", "basePrice": 600, "max": 3, "icon": 11 },
-    { "id": "armor", "name": "铁壁护甲", "perLevel": "减伤 +1", "basePrice": 600, "max": 3, "icon": 3 },
-    { "id": "greed", "name": "贪婪金杯", "perLevel": "金币 +10%", "basePrice": 200, "max": 5, "icon": 25 },
-    { "id": "growth", "name": "启智圣典", "perLevel": "经验 +8%", "basePrice": 900, "max": 5, "icon": 24 },
-    { "id": "reroll", "name": "重塑命运", "perLevel": "重随/跳过/放逐 +1", "basePrice": 700, "max": 5, "icon": 2 },
-    { "id": "regen", "name": "圣血回复", "perLevel": "回血 +0.3/s", "basePrice": 200, "max": 5, "icon": 8 },
-    { "id": "cooldown", "name": "疾咒冷却", "perLevel": "冷却 −4%", "basePrice": 900, "max": 2, "icon": 23 },
-    { "id": "area", "name": "广域秘印", "perLevel": "范围 +6%", "basePrice": 300, "max": 2, "icon": 6 },
-    { "id": "speed", "name": "迅雷弹速", "perLevel": "弹速 +10%", "basePrice": 300, "max": 2, "icon": 2 },
-    { "id": "amount", "name": "终焉齐射", "perLevel": "弹道 +1", "basePrice": 5000, "max": 1, "icon": 9 },
-    { "id": "revival", "name": "不朽重生", "perLevel": "复活 +1", "basePrice": 8000, "max": 1, "icon": 27 }
+    { "id": "hp", "name": "圣血上限", "perLevel": "生命上限 +10", "basePrice": 200, "max": 5, "icon": 102 },
+    { "id": "might", "name": "余烬之力", "perLevel": "全伤害 +5%", "basePrice": 200, "max": 5, "icon": 100 },
+    { "id": "move", "name": "疾风步履", "perLevel": "移动速度 +5%", "basePrice": 300, "max": 2, "icon": 113 },
+    { "id": "luck", "name": "命运眷顾", "perLevel": "幸运 +10%", "basePrice": 600, "max": 3, "icon": 110 },
+    { "id": "armor", "name": "铁壁护甲", "perLevel": "减伤 +1", "basePrice": 600, "max": 3, "icon": 112 },
+    { "id": "greed", "name": "贪婪金杯", "perLevel": "金币 +10%", "basePrice": 200, "max": 5, "icon": 115 },
+    { "id": "growth", "name": "启智圣典", "perLevel": "经验 +8%", "basePrice": 900, "max": 5, "icon": 114 },
+    { "id": "reroll", "name": "重塑命运", "perLevel": "重随/跳过/放逐 +1", "basePrice": 700, "max": 5, "icon": 123 },
+    { "id": "regen", "name": "圣血回复", "perLevel": "回血 +0.3/s", "basePrice": 200, "max": 5, "icon": 109 },
+    { "id": "cooldown", "name": "疾咒冷却", "perLevel": "冷却 −4%", "basePrice": 900, "max": 2, "icon": 105 },
+    { "id": "area", "name": "广域秘印", "perLevel": "范围 +6%", "basePrice": 300, "max": 2, "icon": 107 },
+    { "id": "speed", "name": "迅雷弹速", "perLevel": "弹速 +10%", "basePrice": 300, "max": 2, "icon": 104 },
+    { "id": "amount", "name": "终焉齐射", "perLevel": "弹道 +1", "basePrice": 5000, "max": 1, "icon": 108 },
+    { "id": "revival", "name": "不朽重生", "perLevel": "复活 +1", "basePrice": 8000, "max": 1, "icon": 117 },
+    { "id": "duration", "name": "永续铭文", "perLevel": "持续 +8%", "basePrice": 300, "max": 2, "icon": 106 },
+    { "id": "magnet", "name": "聚魂磁石", "perLevel": "拾取 +15%", "basePrice": 300, "max": 2, "icon": 101 },
+    { "id": "curse", "name": "厄运之印", "perLevel": "诅咒 +10%", "basePrice": 1666, "max": 5, "icon": 116 },
+    { "id": "charm", "name": "魅影魔铃", "perLevel": "刷怪密度与经验 +15%", "basePrice": 2500, "max": 5, "icon": 44 }
   ],
   "ach": [
     { "id": "burn200", "name": "灼烧之路", "condition": "累计灼烧击杀 200", "unlocks": { "weapon": "fireball" }, "reward": {} },
@@ -710,7 +593,8 @@
         ["might", 20, -14],
         ["armor", -22, 12],
         ["luck", 0, -26]
-      ]
+      ],
+      "coffin": [10, 26, 22]
     },
     {
       "id": "abyss",
@@ -727,7 +611,8 @@
       "stageItems": [
         ["cooldown", -28, 0],
         ["greed", 28, 0]
-      ]
+      ],
+      "coffin": [11, -30, -24]
     },
     {
       "id": "deadwood",
@@ -746,7 +631,8 @@
         ["area", 34, 0],
         ["swift", 0, 34],
         ["bulwark", -34, 0]
-      ]
+      ],
+      "coffin": [12, 36, -28]
     },
     {
       "id": "molten",
@@ -763,7 +649,8 @@
       "stageItems": [
         ["haste", 0, -38],
         ["duration", 0, 38]
-      ]
+      ],
+      "coffin": [13, -40, 32]
     },
     {
       "id": "tundra",
@@ -781,7 +668,8 @@
         ["growth", -38, -22],
         ["revival", 38, -22],
         ["amount", 0, 42]
-      ]
+      ],
+      "coffin": [14, 44, 34]
     }
   ],
   "foes": [

@@ -1,14 +1,15 @@
 import { Run } from "./game";
-import { W, U, P, arcs, skillIconIndex } from "./data";
+import { W, P, arcs, skillIconIndex } from "./data";
 import portraitURL from "./assets/portraits.png";
 import heroURL from "./assets/heroes.png";
 import enemyURL from "./assets/enemies.png";
 import enemyExtraURL from "./assets/enemies-extra.png";
-import groundURL from "./assets/stone.png";
-import skillIconsURL from "./assets/skill-icons.png";
-import skillIconsExtURL from "./assets/skill-icons-ext.png";
-import itemsURL from "./assets/items.png";
-import chestURL from "./assets/chest.png";
+import weaponsIconsURL from "./assets/weapons-icons.png";
+import passivesIconsURL from "./assets/passives-icons.png";
+import monstersPixelURL from "./assets/monsters-pixel.png";
+import itemsPixelURL from "./assets/items-pixel.png";
+import worldPixelURL from "./assets/world-pixel.png";
+import tilesPixelURL from "./assets/tiles-pixel.png";
 
 const canvas = document.querySelector("canvas")!,
   g = canvas.getContext("2d")!;
@@ -17,8 +18,6 @@ let ctx = g,
   H_PX = 270,
   time = 0;
 const { PI, cos, sin, floor, abs, atan2 } = Math;
-
-export const chestImageUrl = chestURL;
 
 function rect(x: number, y: number, w: number, h: number, c: string) {
   ctx.fillStyle = c;
@@ -63,21 +62,23 @@ const [
   hero,
   enemies,
   enemiesExtra,
-  ground,
-  skillIconsImg,
-  skillIconsExtImg,
-  itemsImg,
-  chestImg,
+  weaponsIconsImg,
+  passivesIconsImg,
+  monstersPixelImg,
+  itemsPixelImg,
+  worldPixelImg,
+  tilesPixelImg,
 ] = [
   portraitURL,
   heroURL,
   enemyURL,
   enemyExtraURL,
-  groundURL,
-  skillIconsURL,
-  skillIconsExtURL,
-  itemsURL,
-  chestURL,
+  weaponsIconsURL,
+  passivesIconsURL,
+  monstersPixelURL,
+  itemsPixelURL,
+  worldPixelURL,
+  tilesPixelURL,
 ].map((url) => {
   const image = new Image();
   image.src = url;
@@ -90,11 +91,12 @@ export const readyAssets = Promise.all(
     hero,
     enemies,
     enemiesExtra,
-    ground,
-    skillIconsImg,
-    skillIconsExtImg,
-    itemsImg,
-    chestImg,
+    weaponsIconsImg,
+    passivesIconsImg,
+    monstersPixelImg,
+    itemsPixelImg,
+    worldPixelImg,
+    tilesPixelImg,
   ].map((i) => i.decode()),
 );
 
@@ -106,54 +108,92 @@ function drawSkillAtlasIcon(
   dw: number,
   dh: number,
 ) {
-  const idx = Math.max(0, Math.min(27, index));
-  const useExt = idx >= 12;
-  const local = useExt ? idx - 12 : idx;
-  const col = local % 4;
-  const row = Math.floor(local / 4);
-  targetCtx.drawImage(
-    useExt ? skillIconsExtImg : skillIconsImg,
-    col * 128,
-    row * 128,
-    128,
-    128,
-    dx,
-    dy,
-    dw,
-    dh,
-  );
+  targetCtx.imageSmoothingEnabled = false;
+  if (index >= 100) {
+    const local = Math.max(0, Math.min(23, index - 100));
+    const col = local % 6;
+    const row = Math.floor(local / 6);
+    targetCtx.drawImage(
+      passivesIconsImg,
+      col * 64,
+      row * 64,
+      64,
+      64,
+      dx,
+      dy,
+      dw,
+      dh,
+    );
+  } else {
+    const local = Math.max(0, Math.min(47, index));
+    const col = local % 8;
+    const row = Math.floor(local / 8);
+    targetCtx.drawImage(
+      weaponsIconsImg,
+      col * 64,
+      row * 64,
+      64,
+      64,
+      dx,
+      dy,
+      dw,
+      dh,
+    );
+  }
 }
 
 const skillUrlCache = new Map<number, string>();
 export function skillIconUrl(index: number): string {
-  const idx = Math.max(0, Math.min(27, index));
-  const hit = skillUrlCache.get(idx);
+  const hit = skillUrlCache.get(index);
   if (hit) return hit;
   const c = document.createElement("canvas");
-  c.width = 96;
-  c.height = 96;
+  c.width = 64;
+  c.height = 64;
   const cc = c.getContext("2d")!;
-  cc.imageSmoothingEnabled = true;
-  cc.imageSmoothingQuality = "high";
-  drawSkillAtlasIcon(cc, idx, 0, 0, 96, 96);
+  cc.imageSmoothingEnabled = false;
+  drawSkillAtlasIcon(cc, index, 0, 0, 64, 64);
   const url = c.toDataURL("image/png");
-  skillUrlCache.set(idx, url);
+  skillUrlCache.set(index, url);
   return url;
 }
 
 const itemUrlCache = new Map<number, string>();
 export function itemIconUrl(slot: number): string {
-  const idx = Math.max(0, Math.min(5, slot));
+  const idx = Math.max(0, Math.min(15, slot));
   const hit = itemUrlCache.get(idx);
   if (hit) return hit;
   const c = document.createElement("canvas");
   c.width = 64;
   c.height = 64;
   const cc = c.getContext("2d")!;
-  cc.drawImage(itemsImg, idx * 64, 0, 64, 64, 0, 0, 64, 64);
+  cc.imageSmoothingEnabled = false;
+  cc.drawImage(
+    itemsPixelImg,
+    (idx % 8) * 64,
+    Math.floor(idx / 8) * 64,
+    64,
+    64,
+    0,
+    0,
+    64,
+    64,
+  );
   const url = c.toDataURL("image/png");
   itemUrlCache.set(idx, url);
   return url;
+}
+
+let chestUrlMemo = "";
+export function getChestImageUrl(): string {
+  if (chestUrlMemo) return chestUrlMemo;
+  const c = document.createElement("canvas");
+  c.width = 72;
+  c.height = 72;
+  const cc = c.getContext("2d")!;
+  cc.imageSmoothingEnabled = false;
+  cc.drawImage(worldPixelImg, 2 * 72, 1 * 72, 72, 72, 0, 0, 72, 72);
+  chestUrlMemo = c.toDataURL("image/png");
+  return chestUrlMemo;
 }
 
 type Frame = [number, number, number, number, number];
@@ -187,7 +227,6 @@ const rows = [
   [1001, 1448],
 ];
 
-// Newly generated enemies-extra.png (1024x1024): Row 0 = Elite Knight, Row 1 = Wraith Revenant
 const extraEnemyFrames: Record<number, [Frame, Frame]> = {
   4: [
     [41, 85, 437, 465, 239],
@@ -208,12 +247,14 @@ const ramps = [
 ].map((s) => s.split(" ").map((hex) => parseInt(hex, 16)));
 
 let classId = 0;
-// 22 distinct dye palettes for all 22 characters!
+let bossDye = 0;
 const dyes = [
   0, 0, 0x9971ec, 0x6887b7, 0xf6c760, 0xb84a2e, 0x56c6a7, 0xc48e4c, 0xe46132,
   0x74b447, 0xf2522e, 0x58c4f6, 0xe8b938, 0xd84654, 0x8f56d4, 0x67d2b4,
   0x8e9bb0, 0x5cd88d, 0xffaa44, 0x4f5f8c, 0x9c6cf0, 0xffdf78,
 ];
+// Distinct pixel dyes for the 5 Map Final Bosses + Violet Arcana Boss
+const bossDyes = [0, 0x9a5ef2, 0x4ca864, 0xff5424, 0x66ccff, 0xc470ff];
 
 const cache = new Map<string, HTMLCanvasElement>();
 
@@ -226,8 +267,10 @@ function indexed(
   w: number,
   h: number,
 ) {
+  const dyeVal =
+    img === hero || img === portraits ? dyes[classId] || 0 : img === enemies ? bossDye : 0;
   const id = [
-    img === hero || img === portraits ? classId : 0,
+    dyeVal,
     img.naturalWidth,
     img.naturalHeight,
     l,
@@ -275,12 +318,7 @@ function indexed(
               : 0;
     if (img === hero && t >= 640 && gCh > b * 1.16 && r < gCh * 1.21) tone = 3;
     if (isActor && v > 68 && r - b < 30) tone = 0;
-    const val =
-      img === ground
-        ? v * 0.91 + contrast * 0.32
-        : isActor
-          ? v * 1.27 + contrast * 0.84
-          : v * 1.04 + contrast * 0.52;
+    const val = isActor ? v * 1.27 + contrast * 0.84 : v * 1.04 + contrast * 0.52;
     const k =
       val < 20
         ? 0
@@ -299,16 +337,14 @@ function indexed(
                     : 7;
     let color = ramps[tone][k];
     if (
-      dyes[classId] &&
-      (img === hero || img === portraits) &&
-      (tone === 1 || tone === 3 || (tone === 2 && classId % 2 === 1))
+      dyeVal &&
+      (tone === 1 || tone === 3 || (tone === 2 && (img === enemies || classId % 2 === 1)))
     ) {
-      const dye = dyes[classId],
-        m = 0.14 + 0.145 * k;
+      const m = 0.14 + 0.145 * k;
       color =
-        (Math.min(255, Math.round((dye >> 16) * m)) << 16) |
-        (Math.min(255, Math.round(((dye >> 8) & 255) * m)) << 8) |
-        Math.min(255, Math.round((dye & 255) * m));
+        (Math.min(255, Math.round((dyeVal >> 16) * m)) << 16) |
+        (Math.min(255, Math.round(((dyeVal >> 8) & 255) * m)) << 8) |
+        Math.min(255, Math.round((dyeVal & 255) * m));
     }
     data[j] = color >> 16;
     data[j + 1] = (color >> 8) & 255;
@@ -328,7 +364,6 @@ function drawPose(
   scale: number,
   left: boolean,
   mask = 0,
-  preserveColor = false,
 ) {
   const [l, t, r, b, anchor] = f;
   ctx.save();
@@ -361,29 +396,15 @@ function drawPose(
   }
   const w = Math.max(1, Math.round(((r - l) * scale) / 2)),
     h = Math.max(1, Math.round(((b - t) * scale) / 2));
-  if (preserveColor) {
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(
-      sheet,
-      l,
-      t,
-      r - l,
-      b - t,
-      2 * Math.round(((l - anchor) * scale) / 2),
-      -h * 2,
-      w * 2,
-      h * 2,
-    );
-  } else {
-    const tile = indexed(sheet, l, t, r - l, b - t, w, h);
-    ctx.drawImage(
-      tile,
-      2 * Math.round(((l - anchor) * scale) / 2),
-      -h * 2,
-      w * 2,
-      h * 2,
-    );
-  }
+  const tileImg = indexed(sheet, l, t, r - l, b - t, w, h);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(
+    tileImg,
+    2 * Math.round(((l - anchor) * scale) / 2),
+    -h * 2,
+    w * 2,
+    h * 2,
+  );
   ctx.restore();
 }
 
@@ -394,7 +415,6 @@ function shadow(x: number, y: number, w: number) {
   ctx.fill();
 }
 
-// Clear directional indicator showing exact manual facing angle (no auto-aim)
 function drawFacingReticle(x: number, y: number, angle: number, evolved: boolean) {
   const rx = 20;
   const ry = 13;
@@ -435,15 +455,18 @@ function drawFacingReticle(x: number, y: number, angle: number, evolved: boolean
 function player(r: Run, x: number, y: number, moving: boolean) {
   const { role, wind, impact } = r;
   let pose = moving ? floor(r.stride * 2.25) % 4 : 4;
-  if (wind > 0)
-    pose = role && wind < 0.06 ? 6 : 5;
+  if (wind > 0) pose = role && wind < 0.06 ? 6 : 5;
   else if (impact > 0) pose = role ? 7 : impact > 0.06 ? 6 : 7;
   shadow(x, y + 40, 31);
-  if (r.evo.size > 0 || r.unions.size > 0) {
+  if (r.morphActive > 0) {
+    glow(x, y + 12, 68, "#ff552288");
+    glow(x, y + 12, 46, "#ffe86977");
+  } else if (r.goldFinger > 0) {
+    glow(x, y + 12, 54, "#ffd94a77");
+  } else if (r.evo.size > 0 || r.unions.size > 0) {
     glow(x, y + 12, 46, r.unions.size > 0 ? "#ff683055" : "#ffbe3b44");
   }
   ctx.globalAlpha = r.cloak ? 0.32 : r.inv > 0.55 ? 0.65 : 1;
-  // Strictly follow manual player facingLeft — NEVER auto-turn toward monsters!
   drawPose(
     hero,
     poses[role][pose],
@@ -462,67 +485,32 @@ function tile(w: number, h: number, paint: () => void) {
   c.height = h;
   const old = ctx;
   ctx = c.getContext("2d")!;
+  ctx.imageSmoothingEnabled = false;
   paint();
   ctx = old;
   return c;
 }
 
-const lawn = tile(560, 400, () => {
-  let seed = 3814;
-  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  rect(0, 0, 560, 400, "#233922");
-  for (let i = 0; i < 48000; i++) {
-    const x = floor(rand() * 560),
-      y = floor(rand() * 400),
-      h = floor(1 + rand() * 4);
-    const road =
-      Math.abs(x - 69) < 12 + rand() * 5 || Math.abs(y - 311) < 12 + rand() * 5;
-    if (road) {
-      rect(x, y, 3, 2, ["#514a32", "#4b452e", "#383c24", "#57523b"][i % 4]);
-      continue;
+// Seamless 16-bit pixel biome maps built from tiles-pixel.png!
+const biomeSkinsCache: HTMLCanvasElement[] = [];
+function getBiomeSkin(mapIdx: number): HTMLCanvasElement {
+  if (biomeSkinsCache[mapIdx]) return biomeSkinsCache[mapIdx];
+  const skin = tile(384, 384, () => {
+    for (let y = 0; y < 384; y += 64) {
+      for (let x = 0; x < 384; x += 64) {
+        ctx.drawImage(tilesPixelImg, mapIdx * 64, 0, 64, 64, x, y, 64, 64);
+      }
     }
-    const col = [
-      "#304926",
-      "#1b2e1b",
-      "#2e4726",
-      "#374f2c",
-      "#3f572e",
-      "#274124",
-    ][i % 6];
-    line(x, y, x + ((i % 3) - 1), y - h, col);
-  }
-  for (let i = 0; i < 360; i++) {
-    const x = rand() * 560,
-      y = rand() * 400;
-    line(x, y, x - 2, y - 3, "#4e6035");
-    line(x, y, x + 1, y - 4, "#405e30");
-  }
-});
-
-// Crisp pixel sprites for special VS pickups not in items.png
-const drumstickSprite = tile(14, 14, () => {
-  rect(2, 5, 7, 6, "#8c3b19");
-  rect(3, 4, 5, 6, "#c85e2a");
-  rect(4, 5, 2, 2, "#f6a968");
-  rect(8, 3, 4, 3, "#efe6d4");
-  rect(11, 2, 2, 2, "#ffffff");
-  rect(11, 5, 2, 2, "#ffffff");
-});
-
-const rosarySprite = tile(14, 14, () => {
-  rect(5, 1, 4, 12, "#fff5c8");
-  rect(2, 4, 10, 4, "#fff5c8");
-  rect(6, 2, 2, 10, "#ffd45c");
-  rect(3, 5, 8, 2, "#ffd45c");
-});
-
-const coinBagSprite = tile(14, 14, () => {
-  rect(4, 2, 6, 3, "#c47d2a");
-  rect(2, 5, 10, 8, "#8c4a18");
-  rect(3, 6, 8, 6, "#b86b24");
-  rect(5, 7, 4, 4, "#ffe26a");
-  rect(6, 8, 2, 2, "#fff7c8");
-});
+    // Subtle crossroad cobble accent for spatial navigation cue
+    const roadCol =
+      ["#4f463088", "#3d2f5c77", "#2b382888", "#57281e88", "#c2d8e877"][mapIdx] ||
+      "#4f463088";
+    rect(180, 0, 24, 384, roadCol);
+    rect(0, 180, 384, 24, roadCol);
+  });
+  biomeSkinsCache[mapIdx] = skin;
+  return skin;
+}
 
 const glyphs = [
   "75557",
@@ -556,7 +544,13 @@ function paintDigits(s: string, x: number, y: number, color: string, size = 1) {
     for (let i = 0; i < s.length; i++) {
       const ch = s[i];
       const digit =
-        ch === ":" ? "02020" : ch === "x" ? "05250" : glyphs[+ch] || "00000";
+        ch === ":"
+          ? "02020"
+          : ch === "x"
+            ? "05250"
+            : ch === "+"
+              ? "02720"
+              : glyphs[+ch] || "00000";
       for (let j = 0; j < 5; j++)
         for (let k = 0; k < 3; k++)
           if (+digit[j] & (4 >> k)) {
@@ -652,13 +646,13 @@ function getShakeOffset(r: Run, intensity: number): [number, number] {
   return [Math.round(sin(time * 95) * amp), Math.round(cos(time * 113) * amp)];
 }
 
-// Vampire Survivors 2-Row Equipment HUD (Row 1: 6 Weapons / Unions, Row 2: 6 Passives)
+// Vampire Survivors 2-Row Pixel Equipment HUD (crisp nearest-neighbor 16x16 icons!)
 function drawVsSlotBar(r: Run, x0: number, y0: number, slotSize: number) {
   const gap = 2;
   const weaponIds = [
     ...Object.keys(r.level).filter((id) => W[id] && !r.merged.has(id)),
     ...Array.from(r.unions),
-  ].slice(0, 6);
+  ].slice(0, 8);
   const passiveIds = Object.keys(r.level)
     .filter((id) => !!P[id])
     .slice(0, 10);
@@ -690,7 +684,6 @@ function drawVsSlotBar(r: Run, x0: number, y0: number, slotSize: number) {
     );
     if (!id) return;
     const iconIdx = skillIconIndex(id, isEvo || isUnion);
-    ctx.imageSmoothingEnabled = true;
     drawSkillAtlasIcon(
       ctx,
       iconIdx,
@@ -699,7 +692,6 @@ function drawVsSlotBar(r: Run, x0: number, y0: number, slotSize: number) {
       slotSize - 2,
       slotSize - 2,
     );
-    ctx.imageSmoothingEnabled = false;
     const lbLv = r.lbBonus[id]?.lv || 0;
     const badge = isUnion ? "U" : isEvo ? "★" : String(r.n(id));
     if (lbLv > 0) {
@@ -718,8 +710,9 @@ function drawVsSlotBar(r: Run, x0: number, y0: number, slotSize: number) {
     }
   };
 
+  const weaponCols = Math.max(6, weaponIds.length);
   const passiveCols = Math.max(6, passiveIds.length);
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < weaponCols; i++) {
     drawSlot(x0 + i * (slotSize + gap), y0, weaponIds[i], true);
   }
   for (let i = 0; i < passiveCols; i++) {
@@ -731,7 +724,6 @@ function drawVsSlotBar(r: Run, x0: number, y0: number, slotSize: number) {
     );
   }
 
-  // Compact Arcana badges (up to 3) to the right or below
   if (r.arcanas.length > 0) {
     const ay = y0 + (slotSize + gap) * 2 + 2;
     r.arcanas.forEach((arcIdx, idx) => {
@@ -746,115 +738,102 @@ function drawVsSlotBar(r: Run, x0: number, y0: number, slotSize: number) {
   }
 }
 
-const skins = [
-  lawn,
-  ...["#271d39", "#0c391f", "#652016", "#bed9ea"].map((color, i) =>
-    tile(560, 400, () => {
-      ctx.drawImage(lawn, 0, 0);
-      ctx.globalCompositeOperation = "color";
-      ctx.fillStyle = color;
-      ctx.fillRect(0, 0, 560, 400);
-      ctx.globalCompositeOperation = "source-over";
-      rect(0, 0, 560, 400, color + (i === 3 ? "99" : "60"));
-      for (let j = 0; j < 80; j++) {
-        const x = (j * 179) % 560,
-          y = (j * j * 53) % 400;
-        if (i === 1) {
-          rect(x, y, 3, 11, "#2e211e");
-          poly("#0e241a", x - 7, y + 3, x + 1, y - 16, x + 10, y + 3);
-        } else if (i === 2) {
-          line(x, y, x + 7, y - 4, "#d55a28");
-          line(x + 7, y - 4, x + 6, y - 8, "#e3782c");
-        } else
-          poly(
-            i ? "#dbeefb" : "#735e9c",
-            x,
-            y,
-            x + 2,
-            y - 9,
-            x + 5,
-            y - 6,
-            x + 4,
-            y + 2,
-          );
-      }
-    }),
-  ),
-];
-
-const creatureCache = new Map<string, HTMLCanvasElement>();
-function creature(id: string, pose: number) {
-  const key = id + pose;
-  if (creatureCache.has(key)) return creatureCache.get(key)!;
-  const result = tile(36, 32, () => {
-    const fur = /ice|frost|snow|blizzard|mammoth/.test(id)
-      ? "#a0bcd5"
-      : /lava|flame|molten|ember/.test(id)
-        ? "#b24224"
-        : /thorn|rot|strang|abyss/.test(id)
-          ? "#607846"
-          : "#83594a";
-    const sh = "#181621",
-      rim = "#e2b778",
-      eye = "#ff6b39";
-    if (/wolf|hound|predator|rat|mammoth/.test(id)) {
-      poly(
-        sh,
-        1, 14, 6, 10, 7, 5, 12, 10, 23, 11, 29, 9, 35, 7, 30, 15, 25, 18, 27, 25,
-        24, 25, 20, 19, 13, 19, 10, 25, 7, 24, 9, 17, 2, 17,
-      );
-      poly(fur, 3, 14, 8, 9, 14, 11, 25, 12, 31, 10, 25, 15, 11, 15, 9, 13);
-      line(12, 17, pose ? 7 : 16, 24, fur, 2);
-      line(22, 17, pose ? 26 : 18, 23, fur, 2);
-      rect(6, 12, 2, 1, eye);
-      line(10, 10, 15, 11, rim);
-      if (id === "mammoth") {
-        rect(8, 5, 20, 11, fur);
-        line(5, 16, 1, 22, light, 2);
-        line(11, 9, 17, 14, sh, 3);
-      }
-    } else if (
-      /viper|worm|burrow|serpent|lizard|salamander|strangler/.test(id)
-    ) {
-      for (let j = 0; j < 20; j++) {
-        const u = 15 + Math.round(sin(j * 0.43 + pose) * 5);
-        rect(u, 23 - j, 6, 6, sh);
-        rect(u + 1, 23 - j, 3, 3, fur);
-      }
-      const u = 15 + Math.round(sin(19 * 0.43 + pose) * 5);
-      rect(u - 4, 4, 9, 6, fur);
-      rect(u - 3, 5, 2, 2, eye);
-    } else {
-      for (const side of [-1, 1])
-        for (let j = 0; j < 3; j++) {
-          line(17, 15 + j * 2, 17 + side * 12, 9 + j * 6 + pose * 2, sh, 2);
-          line(
-            17 + side * 12,
-            9 + j * 6 + pose * 2,
-            17 + side * 14,
-            14 + j * 6,
-            fur,
-          );
-        }
-      poly(sh, 7, 16, 12, 8, 22, 7, 28, 15, 25, 24, 10, 24);
-      poly(fur, 9, 16, 14, 9, 21, 8, 26, 15, 22, 19, 12, 19);
-      line(13, 11, 19, 9, rim);
-      rect(13, 20, 2, 1, eye);
-      rect(20, 20, 2, 1, eye);
-    }
-  });
-  creatureCache.set(key, result);
-  return result;
+// Map biome creature IDs to pixel rows in monsters-pixel.png (ZERO polygon fallback!)
+function biomeMonsterRow(id: string): number {
+  if (/wolf|hound|predator|rat/.test(id)) return 3;
+  if (/viper|worm|burrow|serpent|lizard|salamander|strangler/.test(id)) return 5;
+  if (/crab|beetle|bug|spore/.test(id)) return 6;
+  if (/treant/.test(id)) return 7;
+  if (/lavaslime|flameimp/.test(id)) return 8;
+  if (/mammoth/.test(id)) return 9;
+  if (/archer|vulture|goblin/.test(id)) return 10;
+  return -1;
 }
 
-// Note: spirits (ghost/wraith/mistspirit/blizzardwraith/frostsprite) now use the brand-new Wraith Revenant sprite sheet!
-const variants = new Set(
-  "wastelandwolf hound moltenhound icewolf mammoth rat abysspredator thornviper burrower veinworm abysslizard salamander iceserpent strangler crystalcrab sandbeetle rotbeetle blastbug spore lavaslime treant".split(
-    " ",
-  ),
-);
-
 const posesCache = new Map<string, HTMLCanvasElement>();
+const biomeMonsterCache = new Map<string, HTMLCanvasElement>();
+
+function biomeTintMode(id: string): string {
+  if (/ice|frost|snow/i.test(id)) return "ice";
+  if (/molten|lava|flame|ember/i.test(id)) return "fire";
+  if (/abyss|shadow|void/i.test(id)) return "abyss";
+  return "";
+}
+
+function getBiomeMonsterStamp(
+  bRow: number,
+  alt: number,
+  tint: string,
+): HTMLCanvasElement {
+  const key = `${bRow}_${alt}_${tint}`;
+  const hit = biomeMonsterCache.get(key);
+  if (hit) return hit;
+  const c = document.createElement("canvas");
+  c.width = 72;
+  c.height = 72;
+  const cc = c.getContext("2d")!;
+  cc.imageSmoothingEnabled = false;
+  cc.drawImage(monstersPixelImg, alt * 72, bRow * 72, 72, 72, 0, 0, 72, 72);
+  if (tint) {
+    const imgData = cc.getImageData(0, 0, 72, 72);
+    const d = imgData.data;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 64) continue;
+      const r = d[i],
+        gCh = d[i + 1],
+        b = d[i + 2];
+      // Keep crisp 1px dark ink outlines intact
+      if (r + gCh + b < 72) continue;
+      const lum = (0.3 * r + 0.57 * gCh + 0.13 * b) / 255;
+      if (tint === "ice") {
+        d[i] = Math.min(255, Math.round(r * 0.25 + (115 + 135 * lum) * 0.75));
+        d[i + 1] = Math.min(255, Math.round(gCh * 0.25 + (175 + 80 * lum) * 0.75));
+        d[i + 2] = Math.min(255, Math.round(b * 0.2 + (220 + 35 * lum) * 0.8));
+      } else if (tint === "fire") {
+        d[i] = Math.min(255, Math.round(r * 0.3 + (195 + 60 * lum) * 0.7));
+        d[i + 1] = Math.min(255, Math.round(gCh * 0.25 + (68 + 135 * lum) * 0.75));
+        d[i + 2] = Math.min(255, Math.round(b * 0.2 + (24 + 48 * lum) * 0.8));
+      } else if (tint === "abyss") {
+        d[i] = Math.min(255, Math.round(r * 0.3 + (125 + 100 * lum) * 0.7));
+        d[i + 1] = Math.min(255, Math.round(gCh * 0.25 + (65 + 75 * lum) * 0.75));
+        d[i + 2] = Math.min(255, Math.round(b * 0.3 + (175 + 80 * lum) * 0.7));
+      }
+    }
+    cc.putImageData(imgData, 0, 0);
+  }
+  biomeMonsterCache.set(key, c);
+  return c;
+}
+
+function drawItemSlot(slot: number, x: number, y: number, size: number) {
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(
+    itemsPixelImg,
+    (slot % 8) * 64,
+    Math.floor(slot / 8) * 64,
+    64,
+    64,
+    x - (size >> 1),
+    y - (size >> 1),
+    size,
+    size,
+  );
+}
+
+function drawWorldProp(slot: number, x: number, y: number, size: number) {
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(
+    worldPixelImg,
+    (slot % 4) * 72,
+    Math.floor(slot / 4) * 72,
+    72,
+    72,
+    x - (size >> 1),
+    y - (size >> 1),
+    size,
+    size,
+  );
+}
 
 function fieldScene(r: Run, moving: boolean) {
   const s = r.map.scale,
@@ -864,11 +843,11 @@ function fieldScene(r: Run, moving: boolean) {
     ox = Math.round(x - r.x * s),
     oy = Math.round(y - r.z * s);
 
-  for (let i = (ox % 560) - 560; i < W_PX; i += 560)
-    for (let j = (oy % 400) - 400; j < H_PX; j += 400)
-      ctx.drawImage(skins[r.cfg.map], i, j);
+  const skin = getBiomeSkin(r.cfg.map);
+  for (let i = (ox % 384) - 384; i < W_PX; i += 384)
+    for (let j = (oy % 384) - 384; j < H_PX; j += 384)
+      ctx.drawImage(skin, i, j);
 
-  // Inverse Mode dramatic twilight atmospheric tint
   if (r.cfg.inverse) {
     rect(0, 0, W_PX, H_PX, "#3a0e282e");
   }
@@ -880,28 +859,31 @@ function fieldScene(r: Run, moving: boolean) {
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  // Fixed Stage Ground Passives (Milky Way green pointers + floating runic pedestal!)
+  // Fixed Stage Ground Passives & Yellow Sign Relics
   for (const si of r.stageItems) {
     if (si.taken) continue;
-    drawOffscreenPointer(r.x, r.z, si.x, si.z, s, "#5cf29c");
+    const isYellow = ["silverRing", "goldRing", "metaglioL", "metaglioR"].includes(si.id);
+    drawOffscreenPointer(r.x, r.z, si.x, si.z, s, isYellow ? "#ffe066" : "#5cf29c");
     const sxP = Math.round(ox + si.x * s);
     const syP = Math.round(oy + si.z * s);
     if (sxP < -28 || syP < -28 || sxP > W_PX + 28 || syP > H_PX + 28) continue;
     const bob = Math.round(sin(time * 3.2 + si.x) * 2.5);
-    glow(sxP, syP, 20, "#4ce89055");
-    rect(sxP - 9, syP + 7, 18, 4, "#2b3830");
-    rect(sxP - 10, syP - 10 + bob, 20, 20, "#68f0a4");
-    rect(sxP - 9, syP - 9 + bob, 18, 18, "#121017");
-    ctx.imageSmoothingEnabled = true;
-    drawSkillAtlasIcon(
-      ctx,
-      skillIconIndex(si.id),
-      sxP - 9,
-      syP - 9 + bob,
-      18,
-      18,
-    );
-    ctx.imageSmoothingEnabled = false;
+    glow(sxP, syP, 20, isYellow ? "#ffe06655" : "#4ce89055");
+    drawWorldProp(5, sxP, syP + 4, 24);
+    drawSkillAtlasIcon(ctx, skillIconIndex(si.id), sxP - 9, syP - 11 + bob, 18, 18);
+  }
+
+  // Guarded Character Coffin
+  if (r.coffin) {
+    if (!r.coffin.opened) {
+      drawOffscreenPointer(r.x, r.z, r.coffin.x, r.coffin.z, s, "#63f5ff");
+    }
+    const cx = Math.round(ox + r.coffin.x * s);
+    const cy = Math.round(oy + r.coffin.z * s);
+    if (cx > -36 && cx < W_PX + 36 && cy > -36 && cy < H_PX + 36) {
+      glow(cx, cy, 24, r.coffin.opened ? "#63f5ff44" : "#ffd95e55");
+      drawWorldProp(r.coffin.opened ? 4 : 3, cx, cy, 28);
+    }
   }
 
   // Hazard / fire / ice zones
@@ -922,7 +904,7 @@ function fieldScene(r: Run, moving: boolean) {
     const dx = Math.round(ox + c.x * s),
       dy = Math.round(oy + c.z * s);
     glow(dx, dy, 18, "#ffcf4a55");
-    ctx.drawImage(itemsImg, 4 * 64, 0, 64, 64, dx - 11, dy - 11, 22, 22);
+    drawItemSlot(14, dx, dy, 20);
     drawOffscreenPointer(r.x, r.z, c.x, c.z, s, "#ffdb77");
     if (r.en.some((q) => q.guard === c.id))
       rect(dx - 5, dy - 14, 10, 3, "#e93930");
@@ -947,18 +929,29 @@ function fieldScene(r: Run, moving: boolean) {
     ctx.stroke();
   }
 
-  // Enemies (all bats use real sprites, elites use new Executioner Knight, spirits use new Wraith Revenant!)
+  // Enemies, Relics & Destructible Light Sources (100% crisp pixel sprites!)
   for (const e of r.en) {
     const X = Math.round(ox + e.x * s),
       Y = Math.round(oy + e.z * s);
     if (e.hidden > 0) continue;
-    if (e.tag === "relic") {
-      drawOffscreenPointer(r.x, r.z, e.x, e.z, s, "#84faff");
-      rect(X - 7, Y + 6, 15, 4, "#795c45");
-      poly("#5ddadb", X, Y - 14, X + 6, Y - 3, X, Y + 6, X - 6, Y - 3);
-      line(X, Y - 12, X - 3, Y - 4, "white");
+
+    if (e.tag === "light") {
+      if (X < -28 || X > W_PX + 28 || Y < -28 || Y > H_PX + 28) continue;
+      const frame = floor(time * 6 + e.phase) % 2;
+      glow(X, Y - 4, 16, "#ff993344");
+      drawWorldProp(frame, X, Y, 22);
       continue;
     }
+
+    if (e.tag === "relic") {
+      drawOffscreenPointer(r.x, r.z, e.x, e.z, s, "#84faff");
+      if (X > -28 && X < W_PX + 28 && Y > -28 && Y < H_PX + 28) {
+        glow(X, Y, 16, "#5de8f544");
+        drawWorldProp(2, X, Y, 24);
+      }
+      continue;
+    }
+
     if (
       e.kind === 3 ||
       e.tag === "named" ||
@@ -984,13 +977,31 @@ function fieldScene(r: Run, moving: boolean) {
     if (e.burn > 0) rect(X - 4, Y + 5, 8, 2, "#ff6932");
     if (e.vulnEnd > 0) rect(X - 4, Y - 14, 8, 2, "#b56aff");
 
-    if (e.kind < 3 && e.kind !== 1 && variants.has(e.id)) {
-      const v = creature(e.id, floor(time * 6 + e.phase) % 2);
-      const h = Math.round(18 + e.r * 17);
+    const bRow = e.kind < 3 && e.kind !== 1 ? biomeMonsterRow(e.tag === "goblin" ? "goblin" : e.id) : -1;
+    if (bRow >= 0) {
+      const alt = floor(time * 6 + e.phase) % 2;
+      const sz = Math.round(20 + e.r * 20);
+      const tint = bRow === 3 || bRow === 2 || bRow === 1 || bRow === 6 ? biomeTintMode(e.id) : "";
       ctx.save();
       ctx.translate(X, Y);
       if (X < x) ctx.scale(-1, 1);
-      ctx.drawImage(v, -(h >> 1), -(h >> 1), h, h);
+      ctx.imageSmoothingEnabled = false;
+      if (tint) {
+        const stamp = getBiomeMonsterStamp(bRow, alt, tint);
+        ctx.drawImage(stamp, 0, 0, 72, 72, -(sz >> 1), -(sz >> 1), sz, sz);
+      } else {
+        ctx.drawImage(
+          monstersPixelImg,
+          alt * 72,
+          bRow * 72,
+          72,
+          72,
+          -(sz >> 1),
+          -(sz >> 1),
+          sz,
+          sz,
+        );
+      }
       ctx.restore();
     } else if (e.kind === 4 || e.kind === 5) {
       const alt = floor(time * 5 + e.phase) % 2;
@@ -999,10 +1010,11 @@ function fieldScene(r: Run, moving: boolean) {
       let stamp = posesCache.get(cacheKey);
       if (!stamp) {
         const frame = extraEnemyFrames[e.kind][alt];
-        const targetH = e.kind === 4 ? 46 : 30;
+        const targetH = e.kind === 4 ? 44 : 30;
         stamp = tile(96, 96, () => {
           if (e.kind === 4) glow(48, 72, 24, "#ffa02966");
           else glow(48, 72, 16, "#58e8ff33");
+          bossDye = 0;
           drawPose(
             enemiesExtra,
             frame,
@@ -1010,28 +1022,26 @@ function fieldScene(r: Run, moving: boolean) {
             84,
             targetH / (frame[3] - frame[1]),
             flipRight,
-            0,
-            true,
           );
         });
         posesCache.set(cacheKey, stamp);
       }
       ctx.drawImage(stamp, X - 48, Y - 72);
     } else {
-      // kind 0 (skeleton), kind 1 (real blood-wing bat!), kind 2 (heavy armor), kind 3 (boss/mini/arcanaBoss)
       const [t, b] = rows[e.kind];
       const alt = floor(time * (e.kind === 1 ? 8 : 5) + e.phase) % 2;
       const n = e.kind === 3 ? 554 : 542;
       const flipRight = X < x;
       const isArcBoss = e.tag === "arcanaBoss";
-      const cacheKey = `en_${e.kind}_${alt}_${Number(flipRight)}_${Number(isArcBoss)}`;
+      const dyeIdx = isArcBoss ? 5 : e.tag === "boss" ? r.cfg.map : 0;
+      const cacheKey = `en_${e.kind}_${alt}_${Number(flipRight)}_${dyeIdx}`;
       let stamp = posesCache.get(cacheKey);
       if (!stamp) {
         const targetH =
           e.kind === 3 ? 66 : e.kind === 2 ? 34 : e.kind === 1 ? 24 : 26;
         stamp = tile(100, 96, () => {
-          ctx.imageSmoothingEnabled = false;
           if (isArcBoss) glow(50, 72, 30, "#a855f788");
+          bossDye = e.kind === 3 ? bossDyes[dyeIdx] || 0 : 0;
           drawPose(
             enemies,
             [alt ? n : 0, t, alt ? 1086 : n, b, alt ? 819 : 275],
@@ -1040,6 +1050,7 @@ function fieldScene(r: Run, moving: boolean) {
             targetH / (b - t),
             flipRight,
           );
+          bossDye = 0;
         });
         posesCache.set(cacheKey, stamp);
       }
@@ -1050,12 +1061,18 @@ function fieldScene(r: Run, moving: boolean) {
       e.tag === "named" ||
       e.kind === 3 ||
       e.tag === "guard" ||
+      e.tag === "coffinGuard" ||
       e.tag === "arcanaBoss"
     ) {
       ctx.font = "bold 9px system-ui";
       ctx.textAlign = "center";
       ctx.fillStyle = "#0c0713";
-      const tag = e.tag === "guard" ? "守卫" : e.name;
+      const tag =
+        e.tag === "guard"
+          ? "宝箱守卫"
+          : e.tag === "coffinGuard"
+            ? "古棺守卫"
+            : e.name;
       ctx.fillText(tag, X + 1, Y - 30);
       ctx.fillStyle = e.tag === "arcanaBoss" ? "#dfb2ff" : "#ffd67c";
       ctx.fillText(tag, X, Y - 31);
@@ -1082,7 +1099,7 @@ function fieldScene(r: Run, moving: boolean) {
     }
   }
 
-  // Drops using crisp items.png + Red Mega Experience Gem + special VS pickups!
+  // Drops using unified 16-bit pixel items-pixel.png!
   for (const d of r.drops) {
     const dx = Math.round(ox + d.x * s),
       dy = Math.round(oy + d.z * s);
@@ -1094,46 +1111,37 @@ function fieldScene(r: Run, moving: boolean) {
     if (d.n > 0) {
       if (d.red) {
         glow(dx, dy, 16, "#ff2a5077");
-        ctx.drawImage(itemsImg, 5 * 64, 0, 64, 64, dx - 9, dy - 9, 18, 18);
+        drawItemSlot(2, dx, dy, 18);
       } else {
-        const slot = d.n > 2 ? 1 : 0;
-        ctx.drawImage(itemsImg, slot * 64, 0, 64, 64, dx - 7, dy - 7, 14, 14);
+        drawItemSlot(d.n > 2 ? 1 : 0, dx, dy, 14);
       }
-    } else if (d.n === -1) {
-      ctx.drawImage(itemsImg, 2 * 64, 0, 64, 64, dx - 8, dy - 8, 16, 16);
-    } else if (d.n === -4) {
-      ctx.drawImage(itemsImg, 3 * 64, 0, 64, 64, dx - 8, dy - 8, 16, 16);
+    } else if (d.n === -1) drawItemSlot(3, dx, dy, 15);
+    else if (d.n === -2) drawItemSlot(4, dx, dy, 12);
+    else if (d.n === -3) drawItemSlot(5, dx, dy, 16);
+    else if (d.n === -4) drawItemSlot(6, dx, dy, 16);
+    else if (d.n === -5) drawItemSlot(7, dx, dy, 16);
+    else if (d.n === -6) drawItemSlot(8, dx, dy, 16);
+    else if (d.n === -7) drawItemSlot(9, dx, dy, 16);
+    else if (d.n === -9) drawItemSlot(10, dx, dy, 16);
+    else if (d.n === -10) {
+      glow(dx, dy, 14, "#fff2aa66");
+      drawItemSlot(11, dx, dy, 16);
     } else if (d.n === -11) {
       glow(dx, dy, 16, "#ffd24d66");
-      ctx.drawImage(itemsImg, 4 * 64, 0, 64, 64, dx - 11, dy - 11, 22, 22);
+      drawItemSlot(14, dx, dy, 20);
     } else if (d.n === -12) {
       glow(dx, dy, 20, "#b864ff88");
-      ctx.drawImage(itemsImg, 4 * 64, 0, 64, 64, dx - 11, dy - 11, 22, 22);
-      rect(dx - 3, dy - 3, 6, 6, "#e0b3ff");
-    } else if (d.n === -3) {
-      ctx.drawImage(coinBagSprite, dx - 7, dy - 7);
-    } else if (d.n === -9) {
-      ctx.drawImage(drumstickSprite, dx - 7, dy - 7);
-    } else if (d.n === -10) {
-      glow(dx, dy, 14, "#fff2aa66");
-      ctx.drawImage(rosarySprite, dx - 7, dy - 7);
+      drawItemSlot(15, dx, dy, 20);
+    } else if (d.n === -13) drawItemSlot(12, dx, dy, 16);
+    else if (d.n === -14) drawItemSlot(13, dx, dy, 16);
+    else if (d.n === -15) {
+      glow(dx, dy, 16, "#ffe45e88");
+      drawWorldProp(7, dx, dy, 18);
     } else {
-      const col =
-        d.n === -2
-          ? "#ffce39"
-          : d.n === -5
-            ? "#97f6ff"
-            : d.n === -6
-              ? "#b0a3ff"
-              : d.n === -7
-                ? "#faf5d2"
-                : "#6df491";
-      rect(dx - 4, dy - 4, 9, 9, "#171224");
-      rect(dx - 3, dy - 3, 7, 7, col);
-      if (d.n === -7) {
-        rect(dx - 2, dy - 1, 5, 1, ink);
-        rect(dx, dy - 2, 1, 5, ink);
-      } else rect(dx - 2, dy - 2, 2, 2, "white");
+      // -8 Relic Gear
+      rect(dx - 5, dy - 5, 11, 11, "#120d16");
+      rect(dx - 4, dy - 4, 9, 9, "#5ef295");
+      rect(dx - 2, dy - 2, 3, 3, "#ffffff");
     }
   }
 
@@ -1143,9 +1151,7 @@ function fieldScene(r: Run, moving: boolean) {
       Y = oy + o.z * s;
     if (o.kind === "goldTome") {
       glow(X, Y, 10, "#ffe47a55");
-      rect(X - 5, Y - 6, 10, 12, "#8f4a19");
-      rect(X - 4, Y - 5, 8, 10, "#f5d78c");
-      rect(X - 1, Y - 5, 2, 10, "#9c2a2a");
+      drawSkillAtlasIcon(ctx, 12, X - 7, Y - 7, 14, 14);
     } else {
       line(X - 5, Y + 4, X + 4, Y - 5, "#efdbbf", 2);
       line(
@@ -1159,10 +1165,10 @@ function fieldScene(r: Run, moving: boolean) {
     }
   }
 
-  // Player directional facing reticle (at feet)
+  // Player directional facing reticle (strictly manual facingAngle)
   drawFacingReticle(x, y + 14, r.facingAngle, r.evo.size > 0 || r.unions.size > 0);
 
-  // Player sprite (strictly follows r.facingLeft)
+  // Player sprite
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(0.41, 0.41);
@@ -1177,7 +1183,11 @@ function fieldScene(r: Run, moving: boolean) {
     y + 22,
     Math.ceil((30 * Math.max(0, r.hp)) / r.max),
     3,
-    r.fever > 0 ? "#ffd94a" : "#da2222",
+    r.morphActive > 0
+      ? "#ff8833"
+      : r.goldFinger > 0 || r.fever > 0
+        ? "#ffd94a"
+        : "#da2222",
   );
 
   // Projectiles
@@ -1290,7 +1300,7 @@ function fieldScene(r: Run, moving: boolean) {
     r.hasArc(0) ? "#c84630" : "#2d68e0",
   );
 
-  // Non-overlapping timer + 2-row VS equipment HUD
+  // Non-overlapping timer + 2-row VS pixel equipment HUD
   const narrow = W_PX < 410;
   const timeStr =
     Math.floor(time / 60) + ":" + String(floor(time % 60)).padStart(2, "0");
@@ -1339,7 +1349,9 @@ export function render(
   // Home lobby backdrop with pixel hero portrait & rising ash embers
   rect(0, 0, W_PX, H_PX, ink);
   const narrow = innerWidth < 700 && innerHeight > 540;
-  const ph = narrow ? Math.min(H_PX * 0.52, W_PX * 1.32) : Math.min(H_PX, W_PX * 0.78);
+  const ph = narrow
+    ? Math.min(H_PX * 0.52, W_PX * 1.32)
+    : Math.min(H_PX, W_PX * 0.78);
   const pw = ph * 0.75,
     px = (narrow ? 0.5 : 0.73) * W_PX - pw / 2,
     py = narrow ? 0 : (H_PX - ph) / 2;

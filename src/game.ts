@@ -89,6 +89,9 @@ export type Drop = V & {
   // -10 purifying rosary (screen clear)
   // -11 treasure chest (evolution / union / multi-item)
   // -12 arcana chest (pick arcana)
+  // -13 little clover (+10% run Luck)
+  // -14 nduja chili (4s directional flamethrower burst)
+  // -15 gold finger (8s gold frenzy invuln + speed + might)
   pull: boolean;
   item: number;
   red?: boolean;
@@ -97,6 +100,12 @@ export type Drop = V & {
 export type StagePassive = V & {
   id: string;
   taken: boolean;
+};
+
+export type StageCoffin = V & {
+  roleIdx: number;
+  awakened: boolean;
+  opened: boolean;
 };
 
 export type LimitBreakStat = {
@@ -108,7 +117,7 @@ export type LimitBreakStat = {
 };
 
 export type ChestRewardItem = {
-  kind: "union" | "evo" | "upgrade" | "gold";
+  kind: "union" | "evo" | "gift" | "upgrade" | "gold";
   id: string;
   name: string;
   desc: string;
@@ -169,6 +178,12 @@ export class Run {
   maxCombo = 0;
   comboTimer = 0;
   fever = 0; // Arcana XV Disco of Gold fever timer
+  cloverBonus = 0; // Little Clover run Luck bonus
+  chiliTimer = 0; // Nduja Chili directional flamethrower timer
+  goldFinger = 0; // Gold Finger rush timer
+  morphActive = 0; // Ash Ascension Morph active burst timer
+  morphCd = 0;
+  morphed = false;
   state: ChoiceState = "play";
 
   en: Mob[] = [];
@@ -186,6 +201,7 @@ export class Run {
   zones: (V & { r: number; life: number; type: string })[] = [];
   chests: (V & { id: number; arcana?: boolean })[] = [];
   stageItems: StagePassive[] = [];
+  coffin: StageCoffin | null = null;
   orbs: (V & { kind: string })[] = [];
 
   level: Record<string, number> = {};
@@ -261,6 +277,7 @@ export class Run {
   nextWave = 90;
   nextNamed = 150;
   nextRelic = 0;
+  nextLight = 12;
   nextSpawn = 0;
   nextGob = 0;
   nextGroove = 60;
@@ -332,6 +349,30 @@ export class Run {
       }
     }
 
+    // Yellow Sign hidden endgame relics (appear after 1st conquest or in Inverse mode)
+    if (save.wins.length > 0 || this.cfg.inverse) {
+      const rr = this.radius * 0.78;
+      const hiddenRelics: Array<[string, number, number]> = [
+        ["silverRing", 0, -rr],
+        ["goldRing", 0, rr],
+        ["metaglioL", -rr, 0],
+        ["metaglioR", rr, 0],
+      ];
+      for (const [pid, sx, sz] of hiddenRelics) {
+        const pt = { x: this.cfg.inverse ? -sx : sx, z: sz };
+        this.bound(pt);
+        this.stageItems.push({ ...pt, id: pid, taken: false });
+      }
+    }
+
+    // Guarded Character Coffin landmark
+    if (this.map.coffin) {
+      const [roleIdx, cx, cz] = this.map.coffin;
+      const pt = { x: this.cfg.inverse ? -cx : cx, z: cz };
+      this.bound(pt);
+      this.coffin = { ...pt, roleIdx, awakened: false, opened: false };
+    }
+
     // Pick starting weapon & passive (supports All King random)
     const startW =
       this.hero.startWeapon === "random"
@@ -397,6 +438,7 @@ export class Run {
   get luck(): number {
     const base =
       this.n("luck") * 0.1 +
+      this.cloverBonus +
       (this.save.bought[3] || 0) * 0.1 +
       (this.cfg.inverse ? 0.1 : 0) +
       (this.all - 1);
@@ -406,6 +448,7 @@ export class Run {
   get armorStat(): number {
     return (
       this.n("bulwark") +
+      this.n("metaglioR") +
       (this.save.bought[4] || 0) +
       (this.hero.id === "ironGuard" ? 1 : 0) +
       this.revivesUsed
@@ -415,7 +458,9 @@ export class Run {
   get growthMult(): number {
     return (
       (1 +
-        (this.n("growth") * 0.1 + (this.save.bought[6] || 0) * 0.08) *
+        (this.n("growth") * 0.1 +
+          (this.save.bought[6] || 0) * 0.08 +
+          (this.save.bought[17] || 0) * 0.15) *
           this.seasonMult) *
       (this.hero.id === "sage" ? 1.15 : 1) *
       (this.diff & 2 ? 1.2 : 1) *
@@ -428,7 +473,8 @@ export class Run {
       (1 +
         (this.n("greed") * 0.12 + (this.save.bought[5] || 0) * 0.1) *
           this.seasonMult +
-        (this.cfg.inverse ? 2.0 : 0)) *
+        (this.cfg.inverse ? 2.0 : 0) +
+        (this.goldFinger > 0 ? 1.5 : 0)) *
       (this.hero.id === "goldHunter" ? 1.2 : 1) *
       (this.diff & 1 ? 1.3 : 1) *
       (this.diff & 4 ? 1.5 : 1) *
@@ -437,8 +483,20 @@ export class Run {
   }
 
   get curseMult(): number {
+    const relicCurse =
+      (this.n("silverRing") +
+        this.n("goldRing") +
+        this.n("metaglioL") +
+        this.n("metaglioR")) *
+      0.05;
+    const boxCurse = this.n("ashBox") >= 9 ? 0.8 : 0;
     return (
-      (1 + this.n("curse") * 0.1 * this.seasonMult) *
+      (1 +
+        (this.n("curse") * 0.1 +
+          (this.save.bought[16] || 0) * 0.1 +
+          relicCurse +
+          boxCurse) *
+          this.seasonMult) *
       (this.hero.id === "cursedChild" ? 1.1 : 1) *
       (this.diff & 1 ? 1.2 : 1) *
       (this.diff & 4 ? 1.3 : 1)
@@ -447,8 +505,13 @@ export class Run {
 
   get areaMult(): number {
     const wave = this.hasArc(18) ? 1 + 0.35 * sin(this.time * 0.65) : 1;
+    const boxLv = min(8, this.n("ashBox"));
     return (
-      (1 + 0.1 * this.n("area") + (this.save.bought[10] || 0) * 0.06) *
+      (1 +
+        0.1 * this.n("area") +
+        0.08 * boxLv +
+        0.05 * this.n("silverRing") +
+        (this.save.bought[10] || 0) * 0.06) *
       this.all *
       max(0.75, wave)
     );
@@ -456,13 +519,26 @@ export class Run {
 
   get durationMult(): number {
     const wave = this.hasArc(17) ? 1 + 0.5 * sin(this.time * 0.5) : 1;
-    return (1 + 0.12 * this.n("duration")) * this.all * max(0.5, wave);
+    const boxLv = min(8, this.n("ashBox"));
+    return (
+      (1 +
+        0.12 * this.n("duration") +
+        0.08 * boxLv +
+        0.05 * this.n("silverRing") +
+        (this.save.bought[14] || 0) * 0.08) *
+      this.all *
+      max(0.5, wave)
+    );
   }
 
   get projSpeedMult(): number {
     const wave = this.hasArc(5) ? 1.1 + 0.4 * sin(this.time * 0.9) : 1;
+    const boxLv = min(8, this.n("ashBox"));
     return (
-      (1 + 0.12 * this.n("haste") + (this.save.bought[11] || 0) * 0.1) *
+      (1 +
+        0.12 * this.n("haste") +
+        0.08 * boxLv +
+        (this.save.bought[11] || 0) * 0.1) *
       this.all *
       max(0.5, wave)
     );
@@ -484,14 +560,21 @@ export class Run {
   }
 
   get mightMult(): number {
+    const boxLv = min(8, this.n("ashBox"));
     let m =
       this.all *
-      (1 + 0.1 * this.n("might")) *
+      (1 +
+        0.1 * this.n("might") +
+        0.08 * boxLv +
+        (this.n("ashBox") >= 9 ? 0.25 : 0) +
+        0.05 * this.n("goldRing")) *
       (1 + (this.save.bought[1] || 0) * 0.05 + (this.save.legacy[1] || 0) * 0.08);
     if (this.hero.id === "flameKnight" && this.hp >= this.max * 0.99) m *= 1.2;
     if (this.hasArc(9)) m *= 1 + this.armorStat * 0.06;
     if (this.hasArc(20)) m *= 1 + 0.2 * this.emptyWeaponSlots;
     if (this.fever > 0) m *= 1.25;
+    if (this.goldFinger > 0) m *= 1.5;
+    if (this.morphActive > 0) m *= 1.8;
     return m;
   }
 
@@ -504,6 +587,7 @@ export class Run {
         (this.save.legacy[2] || 0) * 0.05) *
       (this.hero.id === "windWalker" ? 1.1 : 1) *
       (this.has(1) ? 1.2 : 1) *
+      (this.goldFinger > 0 ? 1.35 : 1) *
       this.all *
       (this.chill > 0 ? 0.58 : 1)
     );
@@ -512,7 +596,7 @@ export class Run {
   get magnetRange(): number {
     return (
       (3.2 + this.n("magnet") * 1.3) *
-      (1 + (this.save.legacy[3] || 0) * 0.18) *
+      (1 + (this.save.bought[15] || 0) * 0.15 + (this.save.legacy[3] || 0) * 0.18) *
       this.all
     );
   }
@@ -531,6 +615,7 @@ export class Run {
       recovery: Number(
         (
           0.6 * this.n("regen") +
+          0.4 * this.n("metaglioL") +
           (this.save.bought[8] || 0) * 0.3 +
           (this.hero.id === "monk" ? 0.4 : 0)
         ).toFixed(1),
@@ -602,7 +687,8 @@ export class Run {
     const early = min(1, max(0, t) / 180);
     const late = min(1, max(0, t) / 600);
     const mins = floor(max(0, t) / 60);
-    const density = this.curseMult;
+    const charmMult = 1 + (this.save.bought[17] || 0) * 0.15;
+    const density = this.curseMult * charmMult;
     const interval = max(
       0.22,
       (1.28 - 0.72 * early - 0.34 * late) / sqrt(density),
@@ -650,6 +736,10 @@ export class Run {
     if (id === "armor") {
       this.max += 20;
       this.heal(35);
+    }
+    if (id === "goldRing") {
+      this.max += 15;
+      this.heal(15);
     }
     if (id === "revival") {
       this.revive += 1;
@@ -718,11 +808,11 @@ export class Run {
         pool.push({ id: w.id, rarity: w.rarity });
     }
     for (const p of passives) {
-      if (this.banished.has(p.id)) continue;
+      if (this.banished.has(p.id) || this.save.sealed?.includes(p.id)) continue;
       const lv = this.n(p.id);
       if (lv > 0 && lv < p.maxLevel)
-        pool.push({ id: p.id, rarity: p.rarity * 1.35 });
-      else if (lv === 0 && canTakeNewP && allowed(this.save, p.id))
+        pool.push({ id: p.id, rarity: max(40, p.rarity) * 1.35 });
+      else if (lv === 0 && p.rarity > 0 && canTakeNewP && allowed(this.save, p.id))
         pool.push({ id: p.id, rarity: p.rarity });
     }
 
@@ -951,6 +1041,29 @@ export class Run {
         continue;
       }
 
+      // 2.5 Gift Weapon (VS Gift mechanic: 5-item Jackpot Chest can bestow an extra weapon bypassing the 6-slot cap!)
+      if (slots === 5 && s === 4) {
+        const unowned = weapons.filter(
+          (w) =>
+            this.n(w.id) === 0 &&
+            !this.merged.has(w.id) &&
+            allowed(this.save, w.id),
+        );
+        if (unowned.length > 0) {
+          const gift = this.pick(unowned);
+          this.raise(gift.id);
+          this.chestRewards.push({
+            kind: "gift",
+            id: gift.id,
+            name: `奇迹赠礼 · ${gift.name}`,
+            desc: `额外获赠武器（无视 6 武器槽上限）：${gift.formula}`,
+            icon: gift.icon,
+          });
+          this.msg(`奇迹赠礼 · 获得 ${gift.name}`);
+          continue;
+        }
+      }
+
       // 3. Upgrade an owned non-maxed weapon or passive
       const upgradable = [
         ...weapons
@@ -1004,7 +1117,7 @@ export class Run {
     pos?: V,
   ) {
     const def = F[id] || F.servant,
-      elite = tag === "elite" || tag === "guard" || tag === "named",
+      elite = tag === "elite" || tag === "guard" || tag === "coffinGuard" || tag === "named",
       major = tag === "mini" || tag === "boss" || tag === "arcanaBoss";
     const m = elite
       ? [tag === "named" ? names[skill].mod : this.pick(mods)]
@@ -1025,6 +1138,7 @@ export class Run {
     if (tag === "goblin") hp = 100;
     if (tag === "gold") hp = 480;
     if (tag === "relic") hp = 50;
+    if (tag === "light") hp = 1;
     else if (this.diff & 4) hp *= 1.35;
 
     const name =
@@ -1042,7 +1156,9 @@ export class Run {
                   ? "金怪"
                   : tag === "relic"
                     ? "圣物"
-                    : def.name;
+                    : tag === "light"
+                      ? "烛台光源"
+                      : def.name;
 
     const isSpirit = /wraith|ghost|spirit|frostsprite/.test(id);
     const e: Mob = {
@@ -1127,6 +1243,30 @@ export class Run {
   }
 
   kill(e: Mob, k: string) {
+    if (e.tag === "light") {
+      // Destructible Gothic Light Source (Candelabra / Brazier) — VS Light Source pickup table!
+      const roll = this.rng() / (1 + this.luck * 0.45);
+      const dropCode =
+        roll < 0.04
+          ? -10 // Purifying Rosary
+          : roll < 0.09
+            ? -15 // Gold Finger
+            : roll < 0.16
+              ? -14 // Nduja Chili
+              : roll < 0.25
+                ? -13 // Little Clover
+                : roll < 0.36
+                  ? -4 // Vacuum
+                  : roll < 0.46
+                    ? -5 // Orologion
+                    : roll < 0.62
+                      ? -9 // Ash Drumstick
+                      : roll < 0.8
+                        ? -3 // Coin Bag
+                        : -2; // Coin
+      this.drop(e, dropCode);
+      return;
+    }
     if (e.tag === "relic") {
       const r = this.rng();
       if (r < 0.08 + this.luck * 0.05) {
@@ -1243,7 +1383,14 @@ export class Run {
   }
 
   hurt(n: number, e?: Mob) {
-    if (this.hp <= 0 || this.inv > 0 || this.cloak) return;
+    if (
+      this.hp <= 0 ||
+      this.inv > 0 ||
+      this.cloak ||
+      this.goldFinger > 0 ||
+      this.morphActive > 0
+    )
+      return;
     if (this.has(1) && this.dodge <= 0) {
       this.dodge = 5;
       return;
@@ -1926,6 +2073,15 @@ export class Run {
       this.msg("奥术守卫降临 · 击败获取奥术宝箱");
     }
 
+    if (t >= this.nextLight) {
+      this.nextLight = t + max(7, 14 / (1 + this.luck * 0.35));
+      if (this.en.filter((e) => e.tag === "light").length < 4) {
+        const l = this.spawn("servant", this.rng() * TAU, 11 + this.rng() * 8, "light");
+        l.speed = 0;
+        l.r = 0.55;
+      }
+    }
+
     if (t >= this.nextRelic) {
       this.nextRelic = t + 30 + this.rng() * 30;
       if (this.en.filter((e) => e.tag === "relic").length < 3)
@@ -2169,7 +2325,8 @@ export class Run {
         e.slowEnd = max(e.slowEnd, 1.5);
       }
     }
-    if (e.hp <= 0 || e.tag === "relic" || e.frozen > 0) return;
+    if (e.hp <= 0 || e.tag === "relic" || e.tag === "light" || e.frozen > 0)
+      return;
     if (e.tag === "goblin" && e.age > 20) {
       e.hp = 0;
       return;
@@ -2349,9 +2506,57 @@ export class Run {
           this.openArcanaSelection();
           break;
         }
+        if (n === -13) {
+          this.cloverBonus += 0.1;
+          this.msg("幸运四叶草 · 本局幸运 +10%");
+        }
+        if (n === -14) {
+          this.chiliTimer = 4.2;
+          this.msg("烈焰魔椒 · 4 秒面朝喷火狂潮！");
+        }
+        if (n === -15) {
+          this.goldFinger = 8;
+          this.msg("黄金魔指 · 8 秒无敌狂金加速！");
+        }
       } else if (f.pull) {
         f.x += ((this.x - f.x) * 18 * dt) / d;
         f.z += ((this.z - f.z) * 18 * dt) / d;
+      }
+    }
+
+    // Guarded Character Coffin interaction (ENRICHMENT.md §4.1)
+    if (this.coffin && !this.coffin.opened) {
+      const dc = dist(this, this.coffin);
+      if (!this.coffin.awakened && dc < 11) {
+        this.coffin.awakened = true;
+        for (let j = 0; j < 4; j++) {
+          this.spawn(
+            "armor",
+            0,
+            0,
+            "coffinGuard",
+            -1,
+            this.point(2.4, (j * TAU) / 4, this.coffin),
+          );
+        }
+        this.msg("古棺守卫苏醒 · 击败 4 名守卫开启棺材");
+      } else if (
+        this.coffin.awakened &&
+        dc < 1.65 &&
+        !this.en.some((e) => e.tag === "coffinGuard" && e.hp > 0)
+      ) {
+        this.coffin.opened = true;
+        const unlockedRole = roles[this.coffin.roleIdx];
+        if (unlockedRole && !this.save.done.includes(unlockedRole.unlock)) {
+          this.save.done.push(unlockedRole.unlock);
+          this.rewards.push(`棺材解锁 · ${unlockedRole.name}`);
+          this.msg(`开启古棺 · 解锁隐藏职业【${unlockedRole.name}】！`);
+        } else {
+          this.msg("开启古棺 · 获得秘宝金币 +120 与宝箱");
+        }
+        this.gold(120);
+        this.openChest();
+        return;
       }
     }
 
@@ -2441,7 +2646,38 @@ export class Run {
     this.dodge -= dt;
     this.chill -= dt;
     this.fever = max(0, this.fever - dt);
+    this.chiliTimer = max(0, this.chiliTimer - dt);
+    this.goldFinger = max(0, this.goldFinger - dt);
+    this.morphActive = max(0, this.morphActive - dt);
+    this.morphCd = max(0, this.morphCd - dt);
     this.notice -= dt;
+
+    // Nduja Chili directional flamethrower along manual facingAngle!
+    if (this.chiliTimer > 0 && this.tick % 6 === 0) {
+      this.fire(this, "fireball", this.facingAngle + (this.rng() - 0.5) * 0.25, 1, 24);
+    }
+
+    // Ash Ascension Morph (Union + AshBox Lv.9 OR AllKing Lv.25)
+    if (
+      !this.morphed &&
+      ((this.unions.size > 0 && this.n("ashBox") >= 9) ||
+        (this.hero.id === "allKing" && this.lv >= 25))
+    ) {
+      this.morphed = true;
+      this.morphActive = 4.5;
+      this.morphCd = 14;
+      this.msg("✦ 灰烬神化变身 · 周期星陨无敌形态觉醒！✦");
+    }
+    if (this.morphed && this.morphCd <= 0) {
+      this.morphActive = 4;
+      this.morphCd = 14;
+    }
+    if (this.morphActive > 0 && this.tick % 12 === 0) {
+      this.effect(this, "ring", 9.5);
+      this.near(this, 9.5, (e) => {
+        if (e.tag !== "relic" && e.tag !== "light") this.hit(e, 48, "aura");
+      });
+    }
 
     if (this.poison > 0) {
       this.poison -= dt;
@@ -2474,6 +2710,7 @@ export class Run {
     if (this.tick % 60 === 0 && this.hp > 0) {
       const rec =
         0.6 * this.n("regen") +
+        0.4 * this.n("metaglioL") +
         (this.save.bought[8] || 0) * 0.3 +
         (this.hero.id === "monk" && this.tick % 300 === 0 ? 2 : 0);
       if (rec > 0) this.heal(rec);

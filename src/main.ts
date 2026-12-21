@@ -7,6 +7,7 @@ import db, {
   passives,
   powerups,
   POWERUP_COUNT,
+  MAX_SEALS,
   gear,
   arcs,
   ach,
@@ -20,13 +21,14 @@ import db, {
   powerupPrice,
   buy,
   refundPowerups,
+  toggleSeal,
 } from "./data";
 import {
   render,
   readyAssets,
   skillIconUrl,
   itemIconUrl,
-  chestImageUrl,
+  getChestImageUrl,
 } from "./art";
 
 const el = (id: string) => document.getElementById(id)!;
@@ -183,9 +185,9 @@ function home() {
   const startPName =
     h.startPassive === "random" ? "随机被动" : skillName(h.startPassive);
   const startWIco =
-    h.startWeapon === "random" ? 9 : skillIconIndex(h.startWeapon);
+    h.startWeapon === "random" ? 32 : skillIconIndex(h.startWeapon);
   const startPIco =
-    h.startPassive === "random" ? 11 : skillIconIndex(h.startPassive);
+    h.startPassive === "random" ? 110 : skillIconIndex(h.startPassive);
   const startWDef = W[h.startWeapon];
   const hpTotal =
     h.hp + (save.bought[0] || 0) * 10 + (save.legacy[0] || 0) * 15;
@@ -194,7 +196,7 @@ function home() {
 
   panel.innerHTML = `<section class="lobby">
     <div class="top-meta">
-      <span class="badge-ver">◆ CINDERFALL · V1.1 无尽远征</span>
+      <span class="badge-ver">◆ CINDERFALL · V2.0 像素重制版</span>
       <span class="wallet-pill">🪙 ${save.coins} 金 · 🏆 ${save.wins.length}/5 征服 · ⚔ ${unlockedHeroCount}/${roles.length} 职业</span>
     </div>
     <h1>烬夜<span>地牢</span></h1>
@@ -274,7 +276,7 @@ function list(mode: string) {
             const h = roles[i];
             const ok = known(h.unlock);
             const ico =
-              h.startWeapon === "random" ? 9 : skillIconIndex(h.startWeapon);
+              h.startWeapon === "random" ? 32 : skillIconIndex(h.startWeapon);
             const wName =
               h.startWeapon === "random" ? "随机" : skillName(h.startWeapon);
             const pName =
@@ -410,17 +412,25 @@ function achievements() {
 }
 
 function book() {
+  const top = panel.querySelector("section")?.scrollTop || 0;
   const dropLegend = [
     [itemIconUrl(0), "蓝魂晶石", "基础经验宝石"],
     [itemIconUrl(1), "金魂晶石", "高额经验宝石"],
-    [itemIconUrl(5), "猩红巨晶", "满 400 颗自动聚合，零损失爆发升级"],
-    [itemIconUrl(2), "猩红血石", "恢复 25 生命"],
-    [itemIconUrl(3), "贪婪之戒", "吸附全图经验与金币"],
-    [itemIconUrl(4), "秘宝宝箱", "触发超武进化与二阶合成"],
+    [itemIconUrl(2), "猩红巨晶", "满 400 颗自动聚合，零损失爆发升级"],
+    [itemIconUrl(3), "猩红血石", "恢复 25 生命"],
+    [itemIconUrl(5), "金币袋", "+25 金币（吃贪婪加成）"],
+    [itemIconUrl(6), "贪婪之戒", "吸附全图经验与金币"],
+    [itemIconUrl(7), "时滞之钟", "冻结全场敌人 3.5 秒"],
+    [itemIconUrl(10), "灰烬鸡腿", "恢复 40 生命 + 1s 无敌"],
+    [itemIconUrl(11), "净化圣物", "圣光清屏常规敌人"],
+    [itemIconUrl(12), "幸运四叶草", "本局幸运 +10%"],
+    [itemIconUrl(13), "烈焰魔椒", "4 秒面朝喷火狂潮"],
+    [itemIconUrl(14), "秘宝宝箱", "进化超武 / 二阶合成 / 奇迹赠礼"],
+    [itemIconUrl(15), "奥术宝箱", "选择灰烬奥术（每局 3–4 张）"],
   ];
   page(
-    "进化与二阶合成图鉴",
-    `<p class="codex-note"><b>Vampire Survivors 宝箱进化规则：</b>基础武器升至 <b>Lv.8</b> 且持有对应被动（Lv.1+），开启首领/精英/守卫掉落的<b>秘宝宝箱</b>即可进化超武并立即重置冷却！两把对应超武可进一步<b>二阶合成（Union）</b>，合并槽位并释放 1 个武器栏。</p>
+    `进化图鉴与封印（已封印 ${save.sealed.length}/${MAX_SEALS}）`,
+    `<p class="codex-note"><b>Vampire Survivors 全量规则：</b>武器 <b>Lv.8 + 持有对应被动 + 秘宝宝箱</b> → 超武进化并重置冷却；对应超武 → <b>二阶合成（Union）</b>释放武器槽；<b>5 连奇迹宝箱</b>可额外获赠无视槽位上限的<b>赠礼武器</b>；拥有任意二阶合成 + 灰烬魔盒 Lv.9（或全境之王 Lv.25）自动触发<b>灰烬神化变身（Morph）</b>！点击下方条目可永久<b>封印（Seal）</b>不希望出现在升级池的武器/被动。</p>
     <h3>✦ 二阶合成 · Union（4 组）</h3>
     <div class="recipe-grid">` +
       unions
@@ -436,33 +446,47 @@ function book() {
           </div>`;
         })
         .join("") +
-      `</div><h3>⚔ 基础武器超武进化（16 组）</h3><div class="recipe-grid">` +
+      `</div><h3>⚔ 基础武器超武进化（16 组 · 点击可封印）</h3><div class="recipe-grid">` +
       weapons
         .map((w) => {
           const pas = P[w.evolveWith];
-          return `<div class="recipe-card">
+          const sealed = save.sealed.includes(w.id);
+          return `<div class="recipe-card ${sealed ? "sealed-card" : ""}">
             <div class="eq-row">
               ${iconImg(w.icon, "eq-ico")}<b>+</b>${iconImg(pas.icon, "eq-ico")}<b>=</b>${iconImg(w.evoIcon, "eq-ico evo-ring")}
               <span class="elem-pill">${ELEM_LABEL[w.element] || w.element}</span>
+              ${button("seal_" + w.id, sealed ? "已封印" : "封印", !sealed && save.sealed.length >= MAX_SEALS, "seal-btn" + (sealed ? " selected" : ""))}
             </div>
             <div class="eq-names">${w.name} + ${pas.name} → <strong>${w.evolveInto}</strong></div>
             <p>${w.evolveEffect}</p>
           </div>`;
         })
         .join("") +
-      `</div><h3>💎 战场掉落物图鉴</h3><div class="drop-grid">` +
+      `</div><h3>✨ 被动道具图鉴（23 项 · 含 5 终局黄印/魔盒）</h3><div class="drop-grid">` +
+      passives
+        .map((p) => {
+          const sealed = save.sealed.includes(p.id);
+          return `<div class="drop-chip ${sealed ? "sealed-card" : ""}">
+            ${iconImg(p.icon, "eq-ico")}
+            <div style="flex:1"><b>${p.name}</b><small>${p.perLevel}</small></div>
+            ${p.rarity > 0 ? button("seal_" + p.id, sealed ? "解封" : "封印", !sealed && save.sealed.length >= MAX_SEALS, "seal-btn" + (sealed ? " selected" : "")) : ""}
+          </div>`;
+        })
+        .join("") +
+      `</div><h3>💎 战场与光源掉落物图鉴（13 种）</h3><div class="drop-grid">` +
       dropLegend
         .map(
           ([src, n, d]) =>
             `<div class="drop-chip"><img src="${src}" alt="${n}" /><div><b>${n}</b><small>${d}</small></div></div>`,
         )
         .join("") +
-      `</div><h3>🗺 关卡固定地面被动（可突破 6 被动槽）</h3><div class="recipe-grid">` +
+      `</div><h3>🗺 关卡固定地面被动与隐藏古棺</h3><div class="recipe-grid">` +
       maps
         .map((m) => {
           const items = m.stageItems || [];
+          const cofRole = m.coffin ? roles[m.coffin[0]] : null;
           return `<div class="recipe-card">
-            <div class="eq-names"><strong>${m.name}</strong>（首领：${m.boss}）</div>
+            <div class="eq-names"><strong>${m.name}</strong>（首领：${m.boss}${cofRole ? ` · 古棺：${cofRole.name}` : ""}）</div>
             <div class="eq-row" style="margin-top:6px;flex-wrap:wrap">
               ${items
                 .map((entry) => {
@@ -479,6 +503,16 @@ function book() {
         .map(([n, d]) => `<div class="entry"><span>${n}</span>　${d}</div>`)
         .join(""),
   );
+  panel.querySelector("section")!.scrollTop = top;
+  for (const id of [...weapons.map((w) => w.id), ...passives.map((p) => p.id)]) {
+    bind("seal_" + id, () => {
+      if (toggleSeal(save, id)) {
+        storageOK = persist(save);
+        tone(420);
+        book();
+      }
+    });
+  }
 }
 
 function setup() {
@@ -739,7 +773,7 @@ function modal() {
           ? "✦ 超武觉醒 · 秘宝宝箱 ✦"
           : `秘宝宝箱（${g.chestRewards.length} 项战利品）`;
     txt = `<div class="chest-stage">
-        <img class="chest-art" src="${chestImageUrl}" alt="宝箱" />
+        <img class="chest-art" src="${getChestImageUrl()}" alt="宝箱" />
         <div class="chest-list">
           ${g.chestRewards
             .map(
@@ -772,8 +806,17 @@ function modal() {
         .filter((si) => !si.taken)
         .map((si) => {
           const pt = mapPt(si.x, si.z);
-          return `<circle cx="${pt.mx}" cy="${pt.my}" r="4" fill="#5cf29c" stroke="#0c0910" stroke-width="1"><title>${skillName(si.id)}</title></circle>`;
+          const isYellow = ["silverRing", "goldRing", "metaglioL", "metaglioR"].includes(si.id);
+          return `<circle cx="${pt.mx}" cy="${pt.my}" r="4" fill="${isYellow ? "#ffe066" : "#5cf29c"}" stroke="#0c0910" stroke-width="1"><title>${skillName(si.id)}</title></circle>`;
         }),
+      ...(g.coffin && !g.coffin.opened
+        ? (() => {
+            const pt = mapPt(g.coffin.x, g.coffin.z);
+            return [
+              `<rect x="${Number(pt.mx) - 4}" y="${Number(pt.my) - 4}" width="8" height="8" fill="#63f5ff" stroke="#0c0910" stroke-width="1"><title>隐藏古棺</title></rect>`,
+            ];
+          })()
+        : []),
       ...g.chests.map((c) => {
         const pt = mapPt(c.x, c.z);
         return `<rect x="${Number(pt.mx) - 3.5}" y="${Number(pt.my) - 3.5}" width="7" height="7" fill="#ffd95e" stroke="#0c0910" stroke-width="1"/>`;
@@ -843,7 +886,7 @@ function modal() {
           </svg>
           <div class="minimap-legend">
             <span><i style="background:#5cf29c"></i>地面被动：${untakenPassives || "已全部拾取"}</span>
-            <span><i style="background:#ffd95e"></i>宝箱 <i style="background:#c87dff"></i>奥术 <i style="background:#ff4066"></i>红晶</span>
+            <span><i style="background:#63f5ff"></i>古棺 <i style="background:#ffd95e"></i>宝箱 <i style="background:#c87dff"></i>奥术 <i style="background:#ff4066"></i>红晶</span>
           </div>
         </div>
       </div>

@@ -28,7 +28,8 @@
         width: 100%;
         height: 100%;
       }
-      canvas {
+      canvas,
+      img {
         image-rendering: pixelated;
       }
       .home,
@@ -621,6 +622,8 @@
         background: #1a1422;
         border: 1px solid #665066;
         color: #e9d9c2;
+        white-space: nowrap;
+        flex-shrink: 0;
       }
       .vs-card-body h3 {
         margin: 3px 0 4px;
@@ -708,9 +711,24 @@
         border-color: #ffe075;
         background: linear-gradient(90deg, #3d2116, #1b1218);
       }
+      .sealed-card {
+        opacity: 0.56;
+        border-color: #a83c48 !important;
+      }
+      .seal-btn {
+        margin-left: auto;
+        padding: 3px 8px;
+        font-size: 11px;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
       .chest-item.union {
         border-color: #ff7944;
         background: linear-gradient(90deg, #4b1918, #1d1019);
+      }
+      .chest-item.gift {
+        border-color: #63f5ff;
+        background: linear-gradient(90deg, #16323d, #121821);
       }
       .chest-item b {
         color: #ffe89a;
@@ -745,6 +763,7 @@
       .eq-row {
         display: flex;
         align-items: center;
+        flex-wrap: wrap;
         gap: 6px;
         margin-bottom: 6px;
       }

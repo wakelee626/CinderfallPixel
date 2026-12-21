@@ -124,11 +124,11 @@ try {
     });
   });
   await p.reload();
-  // Buy PowerUp 0 (200g) + Early Unlock Tundra (buy17 = 2000g) -> 1300g left; toggle Inverse mode
+  // Buy PowerUp 0 (200g) + Early Unlock Tundra (buy21 = 2000g, since 18 PowerUps are 0..17) -> 1300g left; toggle Inverse mode
   for (const id of [
     "shop",
     "buy0",
-    "buy17",
+    "buy21",
     "back",
     "heroes",
     "slot2",

@@ -40,8 +40,8 @@ export const skillIconIndex = (k: string, evolved = false): number => {
   if (U[k]) return U[k].icon;
   if (W[k]) return evolved ? W[k].evoIcon : W[k].icon;
   if (P[k]) return P[k].icon;
-  if (k === "heal") return 8;
-  if (k === "gold") return 11;
+  if (k === "heal") return 36;
+  if (k === "gold") return 37;
   return 0;
 };
 
@@ -78,6 +78,7 @@ export function makeSeed(
 }
 
 export const POWERUP_COUNT = powerups.length;
+export const MAX_SEALS = 5;
 
 export function fresh() {
   return {
@@ -93,6 +94,7 @@ export function fresh() {
     opened: [0],
     wins: [] as number[],
     done: ["initial", "arc6"],
+    sealed: [] as string[],
     stats: {
       kill: 0,
       move: 0,
@@ -159,6 +161,16 @@ export function readSave(): Save {
         merged.opened = Array.from(new Set([0, ...o.opened]));
         merged.wins = Array.from(new Set(o.wins));
         merged.done = Array.from(new Set(["initial", "arc6", ...o.done]));
+        merged.sealed = Array.isArray(o.sealed)
+          ? Array.from(
+              new Set<string>(
+                o.sealed.filter(
+                  (id: unknown): id is string =>
+                    typeof id === "string" && (!!W[id] || !!P[id]),
+                ),
+              ),
+            ).slice(0, MAX_SEALS)
+          : [];
         for (const k of Object.keys(merged.stats) as (keyof typeof merged.stats)[]) {
           const val = Number(o.stats?.[k]);
           merged.stats[k] = Number.isFinite(val) && val >= 0 ? val : 0;
@@ -245,7 +257,20 @@ export function refundPowerups(s: Save): number {
   return refund;
 }
 
+export function toggleSeal(s: Save, id: string): boolean {
+  if (!W[id] && !P[id]) return false;
+  const idx = s.sealed.indexOf(id);
+  if (idx >= 0) {
+    s.sealed.splice(idx, 1);
+    return true;
+  }
+  if (s.sealed.length >= MAX_SEALS) return false;
+  s.sealed.push(id);
+  return true;
+}
+
 export const allowed = (s: Save, id: string) => {
+  if (s.sealed?.includes(id)) return false;
   const a = ach.find(
     (a) => a.unlocks.weapon === id || a.unlocks.passive === id,
   );
