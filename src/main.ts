@@ -1,3 +1,4 @@
+import { stages } from "./stages";
 import { Run } from "./game";
 import db, {
   maps,
@@ -8,6 +9,7 @@ import db, {
   powerups,
   POWERUP_COUNT,
   MAX_SEALS,
+  EGG_PRICE,
   gear,
   arcs,
   ach,
@@ -20,6 +22,9 @@ import db, {
   persist,
   powerupPrice,
   buy,
+  buyEgg,
+  eggBonus,
+  getCollectionProgress,
   refundPowerups,
   toggleSeal,
 } from "./data";
@@ -27,8 +32,12 @@ import {
   render,
   readyAssets,
   skillIconUrl,
+  portraitUrl,
   itemIconUrl,
   getChestImageUrl,
+  worldPropUrl,
+  vfxPrefs,
+  saveVfxPrefs,
 } from "./art";
 
 const el = (id: string) => document.getElementById(id)!;
@@ -40,6 +49,7 @@ let save = readSave(),
   diff = 0,
   limitBreak = true,
   inverse = false,
+  siege = false,
   salt = new URLSearchParams(location.search).get("seed") || "",
   r: Run | null = null,
   paused = false,
@@ -67,7 +77,28 @@ const ELEM_LABEL: Record<string, string> = {
 };
 
 let ac: AudioContext | undefined,
-  sound = true;
+  sound = true,
+  bgmOn = true,
+  bgmStep = 0,
+  chestTimers: number[] = [];
+
+try {
+  const rawAudio = localStorage.getItem("pixelAudio");
+  if (rawAudio) {
+    const parsed = JSON.parse(rawAudio);
+    if (typeof parsed?.bgmOn === "boolean") bgmOn = parsed.bgmOn;
+  }
+} catch {}
+
+function saveAudioPrefs() {
+  try {
+    localStorage.setItem("pixelAudio", JSON.stringify({ bgmOn }));
+  } catch {}
+}
+
+function clearChestTimers() {
+  while (chestTimers.length) clearTimeout(chestTimers.pop()!);
+}
 
 function tone(
   freq: number,
@@ -80,13 +111,14 @@ function tone(
   if (!sound) return;
   try {
     ac ??= new AudioContext();
+    if (ac.state === "suspended") ac.resume();
     const o = ac.createOscillator(),
       v = ac.createGain(),
       t = ac.currentTime + delay;
     o.type = type;
     o.frequency.setValueAtTime(freq, t);
     o.frequency.exponentialRampToValueAtTime(
-      Math.max(40, freq * endScale),
+      Math.max(36, freq * endScale),
       t + dur,
     );
     v.gain.setValueAtTime(gainPeak, t);
@@ -97,20 +129,52 @@ function tone(
   } catch {}
 }
 
-function sfxAttack(isRanger: boolean, isCrit: boolean) {
+// Weapon-family distinct combat SFX
+function sfxWeapon(wid: string, isRanger: boolean, isCrit: boolean) {
   if (isCrit) {
-    tone(isRanger ? 780 : 520, 0.08, "square", 0.032, 1.35);
-    return;
+    tone(isRanger ? 820 : 560, 0.075, "square", 0.032, 1.38);
   }
-  tone(isRanger ? 360 : 175, 0.09, "triangle", 0.04, 0.35);
+  switch (wid) {
+    case "hammer":
+      tone(130, 0.13, "triangle", 0.05, 0.36);
+      break;
+    case "sword":
+    case "bloodBlade":
+    case "unionForge":
+      tone(235, 0.095, "sawtooth", 0.034, 0.38);
+      break;
+    case "dagger":
+      tone(660, 0.045, "square", 0.022, 1.25);
+      tone(840, 0.045, "square", 0.018, 1.15, 0.035);
+      break;
+    case "fireball":
+      tone(295, 0.12, "sawtooth", 0.032, 0.42);
+      break;
+    case "frostStaff":
+    case "unionEquinox":
+      tone(880, 0.08, "sine", 0.028, 1.28);
+      break;
+    case "bolt":
+    case "curseBrand":
+      tone(920, 0.1, "sawtooth", 0.026, 0.24);
+      break;
+    case "aura":
+    case "thornRing":
+    case "martyrHeart":
+    case "unionCrown":
+      tone(310, 0.11, "sine", 0.026, 1.22);
+      break;
+    default:
+      tone(isRanger ? 420 : 195, 0.08, "triangle", 0.036, 0.42);
+  }
 }
 
 function sfxPickup() {
   const now = performance.now();
-  pickupCombo = now - lastPickupAt < 380 ? Math.min(10, pickupCombo + 1) : 0;
+  pickupCombo = now - lastPickupAt < 380 ? Math.min(12, pickupCombo + 1) : 0;
   lastPickupAt = now;
-  const base = 520 * Math.pow(1.06, pickupCombo);
-  tone(base, 0.06, "sine", 0.028, 1.18);
+  const base = 520 * Math.pow(1.058, pickupCombo);
+  tone(base, 0.058, "sine", 0.028, 1.18);
 }
 
 function sfxChord(
@@ -120,6 +184,43 @@ function sfxChord(
 ) {
   notes.forEach((n, idx) => tone(n, dur, type, 0.036, 0.92, idx * 0.065));
 }
+
+// Procedural 16-bit Dark Gothic Chiptune BGM Sequencer (5 Biomes + Boss Variant, 0 external files!)
+const BIOME_SCALES = [
+  [146.8, 164.8, 174.6, 220.0, 233.1, 277.2, 293.7, 349.2], // Wasteland: D harmonic minor
+  [130.8, 138.6, 164.8, 196.0, 207.7, 246.9, 261.6, 311.1], // Abyss: C Phrygian dominant
+  [164.8, 185.0, 196.0, 246.9, 261.6, 311.1, 329.6, 392.0], // Deadwood: E gothic minor
+  [110.0, 123.5, 130.8, 164.8, 174.6, 207.7, 220.0, 261.6], // Molten: A driving dark minor
+  [185.0, 207.7, 220.0, 277.2, 293.7, 329.6, 370.0, 440.0], // Tundra: F# Dorian crystalline
+];
+const MELODY_PAT = [0, 3, 2, 4, 5, 4, 3, 1, 0, 2, 4, 7, 6, 5, 3, 2];
+const BOSS_PAT = [0, 4, 6, 7, 5, 6, 4, 3, 0, 5, 6, 7, 4, 6, 3, 1];
+
+setInterval(() => {
+  if (!sound || !bgmOn || !r || paused || r.state !== "play") return;
+  const hasThreat =
+    (r.boss && r.boss.hp > 0) ||
+    r.en.some((e) => e.tag === "reaper" && e.hp > 0);
+  const scale = BIOME_SCALES[r.cfg.map] || BIOME_SCALES[0];
+  const step = bgmStep++ % 16;
+  const deg = (hasThreat ? BOSS_PAT : MELODY_PAT)[step];
+  const leadFreq = scale[deg] * (hasThreat ? 1.5 : 1);
+  // Subtle gothic organ / chip arpeggio lead
+  if (step % 2 === 0 || hasThreat) {
+    tone(
+      leadFreq,
+      hasThreat ? 0.13 : 0.17,
+      r.cfg.map === 4 ? "sine" : "triangle",
+      hasThreat ? 0.017 : 0.013,
+      0.98,
+    );
+  }
+  // Steady dark bass pulse on quarter beats
+  if (step % 4 === 0) {
+    const bassDeg = step === 8 ? 3 : step === 12 ? 4 : 0;
+    tone(scale[bassDeg] * 0.5, 0.24, "triangle", 0.018, 0.94);
+  }
+}, 185);
 
 el("sound").onclick = () => {
   sound = !sound;
@@ -162,8 +263,7 @@ function iconImg(idx: number, cls = "sk-ico", alt = "") {
 
 function pips(cur: number, max: number) {
   let out = '<span class="pips">';
-  for (let i = 0; i < max; i++)
-    out += `<i class="${i < cur ? "on" : ""}"></i>`;
+  for (let i = 0; i < max; i++) out += `<i class="${i < cur ? "on" : ""}"></i>`;
   return out + "</span>";
 }
 
@@ -189,15 +289,19 @@ function home() {
   const startPIco =
     h.startPassive === "random" ? 110 : skillIconIndex(h.startPassive);
   const startWDef = W[h.startWeapon];
+  const eb = eggBonus(save, role);
+  const heroEggs = save.eggs?.[role] || 0;
+  const colProg = getCollectionProgress(save);
   const hpTotal =
-    h.hp + (save.bought[0] || 0) * 10 + (save.legacy[0] || 0) * 15;
+    h.hp + eb.hp + (save.bought[0] || 0) * 10 + (save.legacy[0] || 0) * 15;
+  const speedTotal = Number((h.speed + eb.speed).toFixed(1));
   const arcLabel =
     arc >= 0 && arcs[arc] ? `${arcs[arc][0]} · ${arcs[arc][1]}` : "未选奥术";
 
   panel.innerHTML = `<section class="lobby">
     <div class="top-meta">
-      <span class="badge-ver">◆ CINDERFALL · V2.0 像素重制版</span>
-      <span class="wallet-pill">🪙 ${save.coins} 金 · 🏆 ${save.wins.length}/5 征服 · ⚔ ${unlockedHeroCount}/${roles.length} 职业</span>
+      <span class="badge-ver">◆ CINDERFALL · V2.7 远征</span>
+      <span class="wallet-pill">🪙 ${save.coins} 金 · 🏆 ${save.wins.length}/5 征服 · 📚 ${colProg.pct}% 图鉴</span>
     </div>
     <h1>烬夜<span>地牢</span></h1>
     <div class="pair">
@@ -212,9 +316,10 @@ function home() {
       <p class="brief-trait">✦ 专属特性：${h.passive}</p>
       <div class="stat-chips">
         <span>❤ 生命 ${hpTotal}</span>
-        <span>⚡ 移速 ${h.speed}</span>
+        <span>⚡ 移速 ${speedTotal}</span>
         <span>☠ 最佳击杀 ${save.best[map]}</span>
         <span>🔮 ${arcLabel}</span>
+        ${heroEggs > 0 ? `<span>🥚 金蛋 ×${heroEggs}${save.eggsOff ? " (停用)" : ""}</span>` : ""}
       </div>
     </div>
     <div class="actions">
@@ -222,7 +327,7 @@ function home() {
       ${button(
         "setup",
         (arc >= 0 && arcs[arc] ? `奥术 ${arcs[arc][0]}` : "出征设置") +
-          (inverse ? " · 逆转" : "") +
+          (inverse ? " · 逆转" : siege ? " · 围城" : "") +
           (limitBreak ? " · 突破" : "") +
           (diff ? " · 难度+" : "") +
           (salt ? " · 固定盐" : ""),
@@ -283,7 +388,7 @@ function list(mode: string) {
               h.startPassive === "random" ? "随机" : skillName(h.startPassive);
             return button(
               "slot" + i,
-              `<div class="slot-head">${iconImg(ico, "slot-ico")}<div><b>${h.name}</b><small>${wName} · ${pName}</small></div></div>` +
+              `<div class="slot-head"><img class="role-face" alt="${h.name}" src="${portraitUrl(i)}"><div><b>${h.name}</b><small>${iconImg(ico, "tiny-ico")} ${wName} · ${pName}</small></div></div>` +
                 `<p>${h.passive}<br>${
                   ok
                     ? `生命 ${h.hp} · 移速 ${h.speed}`
@@ -298,7 +403,7 @@ function list(mode: string) {
             return button(
               "slot" + i,
               `<div class="slot-head"><div class="map-badge">${i + 1}</div><div><b>${m.name}</b><small>首领 · ${m.boss}</small></div></div>` +
-                `<p>半径 ${m.mapRadius} · 上限 ${m.entityCap} · 奥术波 5:00/10:00<br>${
+                `<p>${stages[i].label} ${i ? m.halfW * 2 + " × " + m.halfH * 2 : "· 无边界"} · 移速 ${Math.round(stages[i].pace * 100)}%<br>${stages[i].attacks.join(" / ")} · 石棺藏有${roles[m.coffin[0]].name}<br>${
                   ok
                     ? `${save.wins.includes(i) ? "🏆 已征服" : "✦ 已开放"} · 最佳 ${Math.floor(save.times[i])} 秒`
                     : `🔒 ${m.unlock} 或商店提前解锁`
@@ -314,7 +419,10 @@ function list(mode: string) {
   (isHero ? roles : maps).forEach((_, i) =>
     bind("slot" + i, () => {
       if (isHero) role = i;
-      else map = i;
+      else if (map !== i) {
+        map = i;
+        inverse = siege = false;
+      }
       home();
     }),
   );
@@ -323,6 +431,9 @@ function list(mode: string) {
 function shop() {
   const top = panel.querySelector("section")?.scrollTop || 0;
   const totalRanks = save.bought.reduce((a, b) => a + b, 0);
+  const curHero = roles[role];
+  const heroEggs = save.eggs?.[role] || 0;
+  const eb = eggBonus(save, role);
   page(
     `强化商店 · 🪙 ${save.coins} 金`,
     `<div class="shop-bar">
@@ -343,7 +454,23 @@ function shop() {
           );
         })
         .join("") +
-      `</div><h3>地图提前解锁</h3><div class="catalog">` +
+      `</div>
+      <div class="egg-box">
+        <div class="shop-bar" style="margin-bottom:6px">
+          <b>🥚 余烬金蛋 · 终局角色突破（当前注入：${curHero.name} ×${heroEggs} 枚）</b>
+          ${button("toggleEggs", save.eggsOff ? "已停用金蛋 · 点击启用" : "金蛋生效中 · 点击停用", false, "mini-btn" + (save.eggsOff ? "" : " selected"))}
+        </div>
+        <p style="margin:4px 0 8px;font-size:12px">消耗溢出金币永久强化当前选定职业（无尽 18:00 击败烬夜死神亦可免费掉落）。${
+          heroEggs > 0
+            ? `当前增益：生命 +${eb.hp} · 伤害 +${Math.round(eb.might * 100)}% · 移速 +${eb.speed.toFixed(2)} · 护甲 +${eb.armor} · 幸运 +${Math.round(eb.luck * 100)}% · 贪婪 +${Math.round(eb.greed * 100)}%`
+            : "尚未为该职业注入金蛋。"
+        }</p>
+        <div class="actions">
+          ${button("buyEgg1", `注入 1 枚金蛋 · ${EGG_PRICE} 金`, save.coins < EGG_PRICE, "mini-btn")}
+          ${button("buyEgg5", `注入 5 枚金蛋 · ${EGG_PRICE * 5} 金`, save.coins < EGG_PRICE, "mini-btn")}
+        </div>
+      </div>
+      <h3>地图提前解锁</h3><div class="catalog">` +
       maps
         .slice(1)
         .map((m, j) =>
@@ -366,6 +493,26 @@ function shop() {
         shop();
       }
     });
+  bind("buyEgg1", () => {
+    if (buyEgg(save, role, 1) > 0) {
+      storageOK = persist(save);
+      sfxChord([523, 659, 784]);
+      shop();
+    }
+  });
+  bind("buyEgg5", () => {
+    if (buyEgg(save, role, 5) > 0) {
+      storageOK = persist(save);
+      sfxChord([523, 659, 784, 1046]);
+      shop();
+    }
+  });
+  bind("toggleEggs", () => {
+    save.eggsOff = !save.eggsOff;
+    storageOK = persist(save);
+    tone(480);
+    shop();
+  });
   bind("refund", () => {
     const refunded = refundPowerups(save);
     if (refunded > 0) {
@@ -413,39 +560,77 @@ function achievements() {
 
 function book() {
   const top = panel.querySelector("section")?.scrollTop || 0;
+  const prog = getCollectionProgress(save);
   const dropLegend = [
     [itemIconUrl(0), "蓝魂晶石", "基础经验宝石"],
     [itemIconUrl(1), "金魂晶石", "高额经验宝石"],
     [itemIconUrl(2), "猩红巨晶", "满 400 颗自动聚合，零损失爆发升级"],
     [itemIconUrl(3), "猩红血石", "恢复 25 生命"],
+    [itemIconUrl(4), "余烬金币", "+1 基础金币（吃贪婪与幸运加成）"],
     [itemIconUrl(5), "金币袋", "+25 金币（吃贪婪加成）"],
-    [itemIconUrl(6), "贪婪之戒", "吸附全图经验与金币"],
+    [itemIconUrl(6), "聚魂磁铁", "吸附全图经验晶石与金币"],
     [itemIconUrl(7), "时滞之钟", "冻结全场敌人 3.5 秒"],
+    [itemIconUrl(8), "庇护圣水", "生命立即回满并获得 3 秒无敌"],
+    [itemIconUrl(9), "复活十字", "本局复活次数 +1"],
     [itemIconUrl(10), "灰烬鸡腿", "恢复 40 生命 + 1s 无敌"],
-    [itemIconUrl(11), "净化圣物", "圣光清屏常规敌人"],
-    [itemIconUrl(12), "幸运四叶草", "本局幸运 +10%"],
-    [itemIconUrl(13), "烈焰魔椒", "4 秒面朝喷火狂潮"],
+    [itemIconUrl(11), "净化圣物", "圣光清屏常规敌人并对首领重创"],
+    [itemIconUrl(12), "幸运四叶草", "光源掉落 · 本局幸运 +10%"],
+    [itemIconUrl(13), "烈焰魔椒", "光源掉落 · 4 秒面朝定向喷火狂潮"],
+    [worldPropUrl(7), "黄金魔指", "光源掉落 · 8 秒无敌 + 移速/伤害/贪婪狂热"],
     [itemIconUrl(14), "秘宝宝箱", "进化超武 / 二阶合成 / 奇迹赠礼"],
     [itemIconUrl(15), "奥术宝箱", "选择灰烬奥术（每局 3–4 张）"],
   ];
   page(
     `进化图鉴与封印（已封印 ${save.sealed.length}/${MAX_SEALS}）`,
-    `<p class="codex-note"><b>Vampire Survivors 全量规则：</b>武器 <b>Lv.8 + 持有对应被动 + 秘宝宝箱</b> → 超武进化并重置冷却；对应超武 → <b>二阶合成（Union）</b>释放武器槽；<b>5 连奇迹宝箱</b>可额外获赠无视槽位上限的<b>赠礼武器</b>；拥有任意二阶合成 + 灰烬魔盒 Lv.9（或全境之王 Lv.25）自动触发<b>灰烬神化变身（Morph）</b>！点击下方条目可永久<b>封印（Seal）</b>不希望出现在升级池的武器/被动。</p>
-    <h3>✦ 二阶合成 · Union（4 组）</h3>
+    `<div class="col-prog">
+      <div class="col-prog-top">
+        <span>📚 烬夜全图鉴收集度：${prog.unlocked} / ${prog.total}</span>
+        <span>${prog.pct}%</span>
+      </div>
+      <div class="col-bar"><b style="width:${prog.pct}%"></b></div>
+      <div class="stat-chips" style="margin:0">
+        <span>⚔ 武器 ${prog.unlockedWeapons}/16</span>
+        <span>★ 超武 ${prog.discoveredEvos}/16</span>
+        <span>✦ 合成 ${prog.discoveredUnions}/4</span>
+        <span>✨ 被动 ${prog.unlockedPassives}/23</span>
+        <span>🔮 奥术 ${prog.unlockedArcs}/22</span>
+        <span>🛡 圣物 ${prog.discoveredGear}/8</span>
+      </div>
+    </div>
+    <p class="codex-note"><b>烬夜地牢 · 锻造与共鸣规则</b>武器 <b>Lv.8 + 持有对应被动 + 秘宝宝箱</b> → 超武进化并重置冷却；对应超武 → <b>二阶合成（Union）</b>释放武器槽；<b>5 连奇迹宝箱</b>额外赠送无视 6 槽上限的<b>赠礼武器</b>；双环或双圣徽合计达 12 级（满级 9+9 完全体）自动觉醒<b>【时空裂隙】</b>与<b>【猩红圣幕】</b>对抗 18:00 烬夜死神！点击条目可<b>封印（Seal）</b>升级池候选。</p>
+    <h3>✦ 二阶合成 · Union（4 组）与黄印终局共鸣（2 组）</h3>
     <div class="recipe-grid">` +
       unions
         .map((u) => {
           const wa = W[u.a],
             wb = W[u.b];
+          const seen = known("union:" + u.id);
           return `<div class="recipe-card union-card">
             <div class="eq-row">
               ${iconImg(wa.evoIcon, "eq-ico")}<b>+</b>${iconImg(wb.evoIcon, "eq-ico")}<b>=</b>${iconImg(u.icon, "eq-ico evo-ring")}
+              ${seen ? '<span class="elem-pill">✓ 已达成</span>' : ""}
             </div>
             <div class="eq-names">${wa.evolveInto} + ${wb.evolveInto} → <strong>${u.name}</strong></div>
             <p>${u.effect}</p>
           </div>`;
         })
         .join("") +
+      `<div class="recipe-card union-card">
+        <div class="eq-row">
+          ${iconImg(119, "eq-ico")}<b>+</b>${iconImg(120, "eq-ico")}
+          <span class="elem-pill">👑 黄印共鸣</span>
+        </div>
+        <div class="eq-names">银环 + 金环（合计 ≥12 级） → <strong>时空裂隙</strong></div>
+        <p>周期释放双环时空冻结波，冻结全场敌人并直接斩削高比例当前生命（克制烬夜死神）。</p>
+      </div>
+      <div class="recipe-card union-card">
+        <div class="eq-row">
+          ${iconImg(121, "eq-ico")}<b>+</b>${iconImg(122, "eq-ico")}
+          <span class="elem-pill">👑 黄印共鸣</span>
+        </div>
+        <div class="eq-names">左圣徽 + 右圣徽（合计 ≥12 级） → <strong>猩红圣幕</strong></div>
+        <p>将单次承伤硬性封顶为 10 点，受击时向四周爆发护甲与生命加成的神圣复仇冲击。</p>
+      </div>` +
       `</div><h3>⚔ 基础武器超武进化（16 组 · 点击可封印）</h3><div class="recipe-grid">` +
       weapons
         .map((w) => {
@@ -473,7 +658,7 @@ function book() {
           </div>`;
         })
         .join("") +
-      `</div><h3>💎 战场与光源掉落物图鉴（13 种）</h3><div class="drop-grid">` +
+      `</div><h3>💎 战场与光源掉落物图鉴（17 项全收录）</h3><div class="drop-grid">` +
       dropLegend
         .map(
           ([src, n, d]) =>
@@ -500,11 +685,17 @@ function book() {
         .join("") +
       `</div><h3>🛡 圣物装备 · 本局限定（8 件）</h3>` +
       gear
-        .map(([n, d]) => `<div class="entry"><span>${n}</span>　${d}</div>`)
+        .map(
+          ([n, d], i) =>
+            `<div class="entry"><img class="tiny-ico" src="${itemIconUrl(16 + i)}"> <span>${n}</span>　${d}</div>`,
+        )
         .join(""),
   );
   panel.querySelector("section")!.scrollTop = top;
-  for (const id of [...weapons.map((w) => w.id), ...passives.map((p) => p.id)]) {
+  for (const id of [
+    ...weapons.map((w) => w.id),
+    ...passives.map((p) => p.id),
+  ]) {
     bind("seal_" + id, () => {
       if (toggleSeal(save, id)) {
         storageOK = persist(save);
@@ -520,7 +711,7 @@ function setup() {
     "出征设置 · 奥术与难度",
     `<label class="salt-row">种子盐　<input id="salt" maxlength="48" placeholder="留空自动生成随机序列"></label>
     <p>同角色、地图、难度、幸运和盐生成同一随机序列。每局可在开局、5:00、10:00 各获 1 张奥术（最多 3 张）。</p>
-    <h3>遗物模式开关（Vampire Survivors）</h3>
+    <h3>遗物与挑战 · ${save.wins.includes(map) ? "围城和逆转任选其一" : "征服本图后解锁围城和逆转"}</h3>
     <div class="catalog" style="margin-bottom:8px">
       ${button(
         "modeLB",
@@ -531,9 +722,17 @@ function setup() {
       ${button(
         "modeInv",
         `<b>☾ 镜像逆转 · Inverse</b><p>敌血 ×2 且逐分钟强化，但金币 +200%、幸运 +10%、额外 12:00 奥术守卫</p>`,
-        false,
+        !save.wins.includes(map),
         inverse ? "selected" : "",
       )}
+    ${button("modeSiege", "<b>围城 · Siege</b><p>前两分钟刷怪密度翻倍，敌军与敌弹减速 20%，金币减半。</p>", !save.wins.includes(map), siege ? "selected" : "")}
+    </div>
+    <h3>画面与音律偏好</h3>
+    <div class="actions" style="margin-bottom:8px">
+      ${button("prefBgm", `🎵 哥特配乐：${bgmOn ? "开启" : "关闭"}`, false, bgmOn ? "mini-btn selected" : "mini-btn")}
+      ${button("prefVfx", `✨ 武器特效：${Math.round(vfxPrefs.opacity * 100)}%`, false, "mini-btn")}
+      ${button("prefDmg", `🔢 伤害飘字：${["关闭", "仅暴击/克制", "全部"][vfxPrefs.dmgMode]}`, false, "mini-btn")}
+      ${button("prefEgg", `🥚 金蛋加成：${save.eggsOff ? "已停用" : "启用"}`, false, !save.eggsOff ? "mini-btn selected" : "mini-btn")}
     </div>
     <h3>难度修饰 · 可叠加</h3>
     <div class="diff-list">` +
@@ -552,7 +751,12 @@ function setup() {
         )
         .join("") +
       `</div><h3>🔮 灰烬奥术 · 开局携带（22 张）</h3><div class="catalog">` +
-      button("arc-1", "不携带奥术<p>仅靠局内 5:00 / 10:00 奥术宝箱获取</p>", false, arc < 0 ? "selected" : "") +
+      button(
+        "arc-1",
+        "不携带奥术<p>仅靠局内 5:00 / 10:00 奥术宝箱获取</p>",
+        false,
+        arc < 0 ? "selected" : "",
+      ) +
       arcs
         .map(([roman, name, eff, cond], i) => {
           const ok = i === 6 || known("arc" + i);
@@ -576,7 +780,34 @@ function setup() {
   });
   bind("modeInv", () => {
     inverse = !inverse;
-    el("modeInv").classList.toggle("selected", inverse);
+    siege = false;
+    setup();
+  });
+  bind("modeSiege", () => {
+    siege = !siege;
+    inverse = false;
+    setup();
+  });
+  bind("prefBgm", () => {
+    bgmOn = !bgmOn;
+    saveAudioPrefs();
+    setup();
+  });
+  bind("prefVfx", () => {
+    vfxPrefs.opacity =
+      vfxPrefs.opacity === 1 ? 0.6 : vfxPrefs.opacity === 0.6 ? 0.3 : 1;
+    saveVfxPrefs();
+    setup();
+  });
+  bind("prefDmg", () => {
+    vfxPrefs.dmgMode = ((vfxPrefs.dmgMode + 2) % 3) as 0 | 1 | 2;
+    saveVfxPrefs();
+    setup();
+  });
+  bind("prefEgg", () => {
+    save.eggsOff = !save.eggsOff;
+    storageOK = persist(save);
+    setup();
   });
   for (let i = 0; i < 3; i++)
     bind("d" + i, () => {
@@ -600,6 +831,7 @@ function start() {
       diff,
       limitBreak,
       inverse,
+      siege,
       salt: salt || String(Date.now()),
     },
     save,
@@ -613,12 +845,41 @@ function start() {
 }
 
 function resume() {
+  clearChestTimers();
   reset();
   paused = false;
   banishMode = false;
   panel.className = "hidden";
   panel.innerHTML = "";
   banner.hidden = true;
+}
+
+function fmtDmg(n: number): string {
+  return n >= 1000000
+    ? (n / 1000000).toFixed(2) + "M"
+    : n >= 10000
+      ? (n / 1000).toFixed(1) + "k"
+      : String(n);
+}
+
+function renderWeaponReport(g: Run): string {
+  const rep = g.getWeaponReport();
+  if (!rep.length) return "";
+  return (
+    `<div class="dps-board">` +
+    rep
+      .slice(0, 8)
+      .map(
+        (item) => `<div class="dps-row">
+        ${iconImg(item.icon, "tiny-ico", item.name)}
+        <b>${item.name}</b>
+        <span class="dps-nums">总伤 ${fmtDmg(item.dmg)} · ${fmtDmg(item.dps)}/s · ☠${item.kills} (${item.share}%)</span>
+        <div class="dps-bar-bg"><div class="dps-bar-fill" style="width:${Math.max(3, item.share)}%"></div></div>
+      </div>`,
+      )
+      .join("") +
+    `</div>`
+  );
 }
 
 function pick(j: number) {
@@ -638,6 +899,7 @@ function pick(j: number) {
 
 function dismissChest() {
   if (r?.state === "chest" && performance.now() >= ready) {
+    clearChestTimers();
     r.state = "play";
     resume();
   }
@@ -668,10 +930,9 @@ function modal() {
             p = P[baseId],
             n = g.n(baseId);
           const lbLv = g.lbBonus[baseId]?.lv || 0;
-          const nextLbEff =
-            ["弹道 +1", "伤害 +15%", "范围 +10%", "冷却 −6%"][(lbLv + 1) % 4];
+          const nextLbEff = isLB ? g.nextBreak(baseId) : "";
           const name = isLB
-            ? `${u ? u.name : w?.evolveInto || skillName(baseId)} · 极限突破`
+            ? `${u ? u.name : g.evo.has(baseId) ? w.evolveInto : skillName(baseId)} · 极限突破`
             : id === "heal"
               ? "圣泉回血 +60"
               : id === "gold"
@@ -692,21 +953,37 @@ function modal() {
             w || u
               ? `<span class="elem-pill">${ELEM_LABEL[(u || w).element] || ""}</span>`
               : "";
-          const recipe =
-            !isLB && w
-              ? `<div class="evo-hint">进化配对：${skillName(w.evolveWith)} ${g.n(w.evolveWith) > 0 ? "✓ 已持有" : "○ 未持有"} → ${w.evolveInto}</div>`
-              : "";
+          let recipe = "";
+          if (!isLB && w) {
+            const hasPas = g.n(w.evolveWith) > 0;
+            recipe = `<div class="evo-hint ${hasPas ? "ready-evo" : ""}">进化配对：${skillName(w.evolveWith)} ${hasPas ? "✓ 已持有" : "○ 未持有"} → ${w.evolveInto}</div>`;
+          } else if (!isLB && p) {
+            const paired = weapons.filter((xw) => xw.evolveWith === baseId);
+            const heldPaired = paired.filter(
+              (xw) =>
+                g.n(xw.id) > 0 && !g.evo.has(xw.id) && !g.merged.has(xw.id),
+            );
+            if (heldPaired.length > 0) {
+              recipe = `<div class="evo-hint ready-evo">✦ 可进化已持有：${heldPaired.map((xw) => `${xw.name} (Lv.${g.n(xw.id)}/8) → ${xw.evolveInto}`).join(" / ")}</div>`;
+            } else if (paired.length > 0) {
+              recipe = `<div class="evo-hint">进化联动：${paired.map((xw) => `${xw.name} → ${xw.evolveInto}`).join(" / ")}</div>`;
+            } else if (baseId === "silverRing" || baseId === "goldRing") {
+              const sum = g.n("silverRing") + g.n("goldRing") + 1;
+              recipe = `<div class="evo-hint ${sum >= 12 ? "ready-evo" : ""}">👑 双环共鸣进度：${sum}/12 → 【时空裂隙】</div>`;
+            } else if (baseId === "metaglioL" || baseId === "metaglioR") {
+              const sum = g.n("metaglioL") + g.n("metaglioR") + 1;
+              recipe = `<div class="evo-hint ${sum >= 12 ? "ready-evo" : ""}">👑 双圣徽共鸣进度：${sum}/12 → 【猩红圣幕】</div>`;
+            }
+          }
           const desc = isLB
             ? `突破武器等级上限：本次获得【${nextLbEff}】并立即重置冷却！`
-            : w
-              ? w.formula
-              : p
-                ? p.perLevel
-                : "即时恢复生命或获取金币。";
+            : w || p
+              ? g.describeUpgrade(baseId)
+              : "即时恢复生命或获取金币。";
           return button(
             "pick" + j,
             `<div class="vs-card-inner">
-              ${iconImg(skillIconIndex(baseId, isLB || g.evo.has(baseId) || g.unions.has(baseId)), "up-ico")}
+              ${iconImg(skillIconIndex(baseId, g.evo.has(baseId) || g.unions.has(baseId)), "up-ico")}
               <div class="vs-card-body">
                 <div class="vs-card-top">
                   <span class="up-tag ${isLB || (n === 0 && (w || p)) ? "new-tag" : ""}">[${j + 1}] ${tag}</span>
@@ -730,7 +1007,7 @@ function modal() {
       <div class="upgrade-tools">
         ${button("reroll", `🎲 重随 (${g.rerolls})`, g.rerolls <= 0, "mini-btn")}
         ${button("skip", `⏭ 跳过 (${g.skips})`, g.skips <= 0, "mini-btn")}
-        ${button("banishMode", banishMode ? "取消放逐" : `🚫 放逐 (${g.banishes})`, !banishMode && g.banishes <= 0, banishMode ? "mini-btn selected" : "mini-btn")}
+        ${g.choices[0]?.startsWith("lb:") ? button("lbOnce", "随机一次", false, "mini-btn") + button("lbAuto", "连续随机突破", false, "mini-btn") : button("banishMode", banishMode ? "取消放逐" : `🚫 放逐 (${g.banishes})`, !banishMode && g.banishes <= 0, banishMode ? "mini-btn selected" : "mini-btn")}
       </div>
       <p class="hint-line">武器槽 ${g.owned(false, true)}/6 · 被动槽 ${g.owned(true)}/6 · 金币 ${Math.floor(g.coins)} · 按 1–3 或点选</p>`;
     sfxChord([440, 660]);
@@ -756,28 +1033,56 @@ function modal() {
   } else if (g.state === "gear") {
     title = "装备槽已满 · " + gear[g.pending][0];
     txt =
-      "<p>" +
+      `<p><img class="slot-ico" src="${itemIconUrl(16 + g.pending)}"> ` +
       gear[g.pending][1] +
       "</p><div class='catalog'>" +
-      g.items.map((k, i) => button("swap" + i, `替换 ${gear[k][0]}<p>${gear[k][1]}</p>`)).join("") +
+      g.items
+        .map((k, i) =>
+          button(
+            "swap" + i,
+            `<img class="tiny-ico" src="${itemIconUrl(16 + k)}"> 替换 ${gear[k][0]}<p>${gear[k][1]}</p>`,
+          ),
+        )
+        .join("") +
       "</div>" +
       button("skipGear", "放弃新装备", false, "mini-btn");
   } else if (g.state === "chest") {
+    clearChestTimers();
+    const count = g.chestRewards.length;
+    const tierClass = count >= 5 ? "tier-5" : count >= 3 ? "tier-3" : "tier-1";
     const hasMajor = g.chestRewards.some(
-      (x) => x.kind === "union" || x.kind === "evo",
+      (x) => x.kind === "union" || x.kind === "evo" || x.kind === "gift",
     );
     title =
-      g.chestRewards.length >= 5
+      count >= 5
         ? "✦ 秘宝五连爆 · 奇迹宝箱 ✦"
-        : hasMajor
-          ? "✦ 超武觉醒 · 秘宝宝箱 ✦"
-          : `秘宝宝箱（${g.chestRewards.length} 项战利品）`;
-    txt = `<div class="chest-stage">
-        <img class="chest-art" src="${getChestImageUrl()}" alt="宝箱" />
+        : count >= 3
+          ? "✦ 幸运三连爆 · 秘宝宝箱 ✦"
+          : hasMajor
+            ? "✦ 超武觉醒 · 秘宝宝箱 ✦"
+            : `秘宝宝箱（${count} 项战利品）`;
+    const tierBadge =
+      count >= 5
+        ? "★ 五连奇迹大奖 · 触发额外赠礼槽位 ★"
+        : count >= 3
+          ? "✦ 幸运三连秘宝 ✦"
+          : hasMajor
+            ? "✦ 锻造觉醒 ✦"
+            : "◆ 战场秘宝 ◆";
+    txt =
+      `<div class="chest-stage ${tierClass}" id="chestStage" title="点击可立即展开全部战利品">
+        <div class="chest-hero-wrap">
+          <div class="chest-beams"></div>
+          <img class="chest-art" src="${getChestImageUrl()}" alt="宝箱" />
+        </div>
+        <span class="chest-tier-badge">${tierBadge}</span>
         <div class="chest-list">
           ${g.chestRewards
             .map(
-              (item) => `<div class="chest-item ${item.kind}">
+              (
+                item,
+                idx,
+              ) => `<div class="chest-item ${item.kind}" id="citem${idx}">
               ${iconImg(item.icon, "up-ico")}
               <div><b>${item.name}</b><p>${item.desc}</p></div>
             </div>`,
@@ -785,7 +1090,28 @@ function modal() {
             .join("")}
         </div>
       </div>` + button("accept", "全部收下", false, "primary");
-    sfxChord(hasMajor ? [392, 523, 659, 784] : [440, 554, 659]);
+
+    // Ascending multi-tier VS chest fanfare + staggered card reveal!
+    const fanfareNotes = [330, 392, 494, 587, 784];
+    g.chestRewards.forEach((item, idx) => {
+      const delay = count === 1 ? 60 : 120 + idx * 280;
+      const tid = window.setTimeout(() => {
+        const card = document.getElementById("citem" + idx);
+        if (card && !card.classList.contains("revealed")) {
+          card.classList.add("revealed");
+          if (
+            item.kind === "union" ||
+            item.kind === "evo" ||
+            item.kind === "gift"
+          ) {
+            sfxChord([523.3, 659.3, 784.0, 1046.5], 0.28, "triangle");
+          } else {
+            tone(fanfareNotes[idx] || 659, 0.16, "triangle", 0.04, 1.12);
+          }
+        }
+      }, delay);
+      chestTimers.push(tid);
+    });
   } else if (g.state === "conquered" || paused) {
     const st = g.getStats();
     title = g.state === "conquered" ? "🏆 已征服 · " + g.map.name : "战斗暂停";
@@ -795,18 +1121,46 @@ function modal() {
     ];
     const activeP = Object.keys(g.level).filter((k) => !!P[k]);
 
-    // Milky Way Mini-Map (SVG radar showing stage passives, chests, relics, red gems & bosses)
+    // Milky Way Mini-Map (SVG radar matching all 5 arena geometries + pillars + reaper!)
+    const open = g.mapShape === "open";
+    const maxSpan = Math.max(
+      g.halfW,
+      g.halfH,
+      g.radius,
+      open ? Math.hypot(g.x, g.z) + 4 : 0,
+    );
     const mapPt = (px: number, pz: number) => ({
-      mx: (70 + (px / g.radius) * 58).toFixed(1),
-      my: (70 + (pz / g.radius) * 58).toFixed(1),
+      mx: (70 + (px / maxSpan) * 58).toFixed(1),
+      my: (70 + (pz / maxSpan) * 58).toFixed(1),
     });
+    const rwSvg = ((g.halfW / maxSpan) * 58).toFixed(1);
+    const rhSvg = ((g.halfH / maxSpan) * 58).toFixed(1);
+    const mapStroke = g.cfg.inverse ? "#b96aff" : "#a8804c";
+    const arenaSvg = open
+      ? '<path d="M12 70H128M70 12V128" stroke="#8e7957" stroke-dasharray="3 5"/>'
+      : g.mapShape === "octagon"
+        ? '<polygon points="46,12 94,12 128,46 128,94 94,128 46,128 12,94 12,46" stroke="#a8804c" fill="#110e17"/>'
+        : g.mapShape === "hallH" || g.mapShape === "hallV"
+          ? `<rect x="${(70 - Number(rwSvg)).toFixed(1)}" y="${(70 - Number(rhSvg)).toFixed(1)}" width="${(Number(rwSvg) * 2).toFixed(1)}" height="${(Number(rhSvg) * 2).toFixed(1)}" rx="4" fill="#110e17" stroke="${mapStroke}" stroke-width="1.5"/>`
+          : g.mapShape === "oval"
+            ? `<ellipse cx="70" cy="70" rx="${rwSvg}" ry="${rhSvg}" fill="#110e17" stroke="${mapStroke}" stroke-width="1.5"/>`
+            : `<circle cx="70" cy="70" r="60" fill="#110e17" stroke="${mapStroke}" stroke-width="1.5"/>`;
     const pDot = mapPt(g.x, g.z);
     const svgMarkers = [
+      ...g.pillars.map(([px, pz]) => {
+        const pt = mapPt(px, pz);
+        return `<rect x="${(Number(pt.mx) - 2).toFixed(1)}" y="${(Number(pt.my) - 2).toFixed(1)}" width="4" height="4" fill="#7d6b5d" opacity="0.8"/>`;
+      }),
       ...g.stageItems
         .filter((si) => !si.taken)
         .map((si) => {
           const pt = mapPt(si.x, si.z);
-          const isYellow = ["silverRing", "goldRing", "metaglioL", "metaglioR"].includes(si.id);
+          const isYellow = [
+            "silverRing",
+            "goldRing",
+            "metaglioL",
+            "metaglioR",
+          ].includes(si.id);
           return `<circle cx="${pt.mx}" cy="${pt.my}" r="4" fill="${isYellow ? "#ffe066" : "#5cf29c"}" stroke="#0c0910" stroke-width="1"><title>${skillName(si.id)}</title></circle>`;
         }),
       ...(g.coffin && !g.coffin.opened
@@ -829,7 +1183,9 @@ function modal() {
           return `<circle cx="${pt.mx}" cy="${pt.my}" r="3.5" fill="${col}" stroke="#0c0910" stroke-width="1"/>`;
         }),
       ...g.en
-        .filter((e) => e.tag === "relic" || e.kind === 3 || e.tag === "arcanaBoss")
+        .filter(
+          (e) => e.tag === "relic" || e.kind === 3 || e.tag === "arcanaBoss",
+        )
         .map((e) => {
           const pt = mapPt(e.x, e.z);
           const col =
@@ -853,8 +1209,13 @@ function modal() {
         <span>☠ ${g.score}</span>
         <span>🪙 ${Math.floor(g.coins)}</span>
         <span>❤ ${Math.ceil(g.hp)}/${Math.ceil(g.max)}</span>
-        ${g.cfg.inverse ? '<span class="inv-badge">☾ 逆转</span>' : ""}
+        ${g.cfg.inverse ? '<span class="inv-badge">☾ 逆转</span>' : g.cfg.siege ? "围城" : ""}
         ${g.cfg.limitBreak ? '<span class="lb-badge">✦ 突破</span>' : ""}
+        <span class="q-toggles">
+          ${button("qBgm", `🎵${bgmOn ? "开" : "关"}`, false, "q-btn")}
+          ${button("qVfx", `✨${Math.round(vfxPrefs.opacity * 100)}%`, false, "q-btn")}
+          ${button("qDmg", `🔢${["关", "暴", "全"][vfxPrefs.dmgMode]}`, false, "q-btn")}
+        </span>
       </div>
       <div class="pause-layout">
         <div class="vs-stats-grid">
@@ -863,7 +1224,7 @@ function modal() {
           <div>弹速 <b>${st.projSpeed}%</b></div>
           <div>弹道 <b>+${st.amount}</b></div>
           <div>持续 <b>${st.duration}%</b></div>
-          <div>冷却 <b>-${st.cooldown}%</b></div>
+          <div>主武器攻速 <b>${(1 / g.attackPeriod(g.activeMain)).toFixed(2)} 次/秒</b></div><div>攻速加成 <b>+${Math.round((g.attackSpeed - 1) * 100)}%</b></div><div>冷却 <b>${-st.cooldown}%</b></div>
           <div>拾取 <b>${st.magnet}</b></div>
           <div>幸运 <b>+${st.luck}%</b></div>
           <div>护甲 <b>${st.armor}</b></div>
@@ -878,15 +1239,15 @@ function modal() {
         <div class="minimap-box">
           <div class="minimap-title">🗺 银河小地图</div>
           <svg viewBox="0 0 140 140" class="minimap-svg">
-            <circle cx="70" cy="70" r="62" fill="#110e17" stroke="${g.cfg.inverse ? "#b96aff" : "#a8804c"}" stroke-width="1.5"/>
-            <line x1="70" y1="8" x2="70" y2="132" stroke="#ffffff14" stroke-width="1"/>
-            <line x1="8" y1="70" x2="132" y2="70" stroke="#ffffff14" stroke-width="1"/>
+            ${arenaSvg}
+            <line x1="70" y1="12" x2="70" y2="128" stroke="#ffffff14" stroke-width="1"/>
+            <line x1="12" y1="70" x2="128" y2="70" stroke="#ffffff14" stroke-width="1"/>
             ${svgMarkers}
             <circle cx="${pDot.mx}" cy="${pDot.my}" r="4" fill="#ffffff" stroke="#ff9c3b" stroke-width="1.5"/>
           </svg>
           <div class="minimap-legend">
             <span><i style="background:#5cf29c"></i>地面被动：${untakenPassives || "已全部拾取"}</span>
-            <span><i style="background:#63f5ff"></i>古棺 <i style="background:#ffd95e"></i>宝箱 <i style="background:#c87dff"></i>奥术 <i style="background:#ff4066"></i>红晶</span>
+            ${g.stageItems.some((i) => i.sentinel && !i.taken) ? "<span>金色圆点 · 靠近遗物会惊醒守望者</span>" : ""}<span><i style="background:#63f5ff"></i>古棺 <i style="background:#ffd95e"></i>宝箱 <i style="background:#c87dff"></i>奥术 <i style="background:#ff4066"></i>红晶</span>
           </div>
         </div>
       </div>
@@ -910,12 +1271,41 @@ function modal() {
           )
           .join("")}
       </div>
+      <details class="pause-meta"><summary>当前进化配方、黄印共鸣与伤害统计</summary>
+        ${activeW
+          .filter((k) => W[k] && !g.evo.has(k))
+          .map(
+            (k) =>
+              `<div>${skillName(k)} ${g.n(k)}/8 + ${skillName(W[k].evolveWith)} ${g.n(W[k].evolveWith) ? "✓" : "缺少"} → ${W[k].evolveInto} ${g.can(k) ? "· 可开箱" : ""}</div>`,
+          )
+          .join("")}
+        ${Object.values(U)
+          .filter(
+            (u) =>
+              !g.unions.has(u.id) &&
+              (activeW.includes(u.a) || activeW.includes(u.b)),
+          )
+          .map(
+            (u) =>
+              `<div>${W[u.a].evolveInto}${g.evo.has(u.a) ? "✓" : ""} + ${W[u.b].evolveInto}${g.evo.has(u.b) ? "✓" : ""} → ${u.name}</div>`,
+          )
+          .join("")}
+        ${g.n("silverRing") || g.n("goldRing") ? `<div>双环共鸣：${g.n("silverRing") + g.n("goldRing")}/12 → 时空裂隙 ${g.hasCorridor ? "✓ 已觉醒" : ""}</div>` : ""}
+        ${g.n("metaglioL") || g.n("metaglioR") ? `<div>双圣徽共鸣：${g.n("metaglioL") + g.n("metaglioR")}/12 → 猩红圣幕 ${g.hasShroud ? "✓ 已觉醒" : ""}</div>` : ""}
+        ${renderWeaponReport(g)}
+      </details>
+      ${g.autoBreak ? button("stopLB", "关闭连续随机突破", false, "mini-btn") : ""}
       <p class="pause-meta">奥术：${
         g.arcanas.length
           ? g.arcanas.map((i) => `${arcs[i][0]}·${arcs[i][1]}`).join(" / ")
           : "暂无"
       }　|　装备：${
-        g.items.map((i) => gear[i][0]).join(" · ") || "暂无"
+        g.items
+          .map(
+            (i) =>
+              `<img class="tiny-ico" src="${itemIconUrl(16 + i)}"> ${gear[i][0]}`,
+          )
+          .join(" · ") || "暂无"
       }<br>种子 ${g.seed}　盐 <b id="saltVal"></b></p>
       <div class="actions">
         ${button("go", paused ? "继续战斗" : "继续无尽", false, "primary")}
@@ -927,14 +1317,19 @@ function modal() {
       storageOK = persist(save);
     }
     title =
-      g.state === "lost" ? "英雄陨落" : g.conquered ? "🏆 征服胜利" : "安全撤离";
+      g.state === "lost"
+        ? "英雄陨落"
+        : g.conquered
+          ? "🏆 征服胜利"
+          : "安全撤离";
     txt = `<div class="pause-summary">
         <span>⏱ ${timer()}</span>
         <span>☠ 击杀 ${g.score}</span>
         <span>⚡ 最高连击 ${g.maxCombo}</span>
         <span>LV ${g.lv}</span>
       </div>
-      <p>本局金币 <b>+${g.stats.gold}</b> · 金币钱包 <b>${save.coins}</b> · 超武进化 <b>${g.evo.size}</b> · 二阶合成 <b>${g.unions.size}</b></p>
+      <p>本局金币 <b>+${g.stats.gold}</b> · 金币钱包 <b>${save.coins}</b> · 超武进化 <b>${g.evo.size}</b> · 二阶合成 <b>${g.unions.size}</b>${g.reaperKills > 0 ? ` · 🥚 弑神金蛋 <b>+${g.reaperKills}</b>` : ""}</p>
+      ${renderWeaponReport(g)}
       ${g.rewards.length ? `<p class="unlock-banner">🎉 新解锁：${g.rewards.join(" · ")}</p>` : ""}
       ${!storageOK ? "<p>存档失败，请保持页面开启。</p>" : ""}
       <div class="actions">
@@ -958,6 +1353,17 @@ function modal() {
     el("saltVal").textContent = g.cfg.salt;
 
   g.choices.forEach((_, j) => bind("pick" + j, () => pick(j)));
+  bind("stopLB", () => {
+    g.autoBreak = false;
+    modal();
+  });
+  for (const always of [false, true])
+    bind(always ? "lbAuto" : "lbOnce", () => {
+      if (performance.now() >= ready && g.randomBreak(always)) {
+        tone(640);
+        resume();
+      }
+    });
   bind("reroll", () => {
     if (g.rerollChoices()) {
       tone(520);
@@ -999,6 +1405,29 @@ function modal() {
   bind("skipGear", () => {
     g.equip(-1);
     resume();
+  });
+  bind("chestStage", () => {
+    clearChestTimers();
+    panel
+      .querySelectorAll(".chest-item")
+      .forEach((el) => el.classList.add("revealed"));
+    sfxChord([523.3, 659.3, 784.0], 0.2);
+  });
+  bind("qBgm", () => {
+    bgmOn = !bgmOn;
+    saveAudioPrefs();
+    modal();
+  });
+  bind("qVfx", () => {
+    vfxPrefs.opacity =
+      vfxPrefs.opacity === 1 ? 0.6 : vfxPrefs.opacity === 0.6 ? 0.3 : 1;
+    saveVfxPrefs();
+    modal();
+  });
+  bind("qDmg", () => {
+    vfxPrefs.dmgMode = ((vfxPrefs.dmgMode + 2) % 3) as 0 | 1 | 2;
+    saveVfxPrefs();
+    modal();
   });
   bind("accept", dismissChest);
   bind("go", () => {
@@ -1104,6 +1533,7 @@ function frame(t: number) {
     acc += dt * (r.diff & 2 ? 1.2 : 1);
     let frameHurt = false,
       frameAtk = false,
+      frameWeapon = "",
       frameCrit = false,
       framePickup = 0,
       frameBolt = false,
@@ -1115,6 +1545,7 @@ function frame(t: number) {
       acc -= 1 / 60;
       if (r.events.hit) frameHurt = true;
       if (r.events.fire) frameAtk = true;
+      if (r.events.weapon) frameWeapon = r.events.weapon;
       if (r.numbers.at(-1)?.crit) frameCrit = true;
       framePickup += r.events.pickup;
       if (lastEffect !== r.fx.at(-1) && r.fx.at(-1)?.type === "bolt")
@@ -1129,7 +1560,8 @@ function frame(t: number) {
     if (frameHurt) tone(110, 0.22, "sawtooth", 0.055, 0.5);
     else if (frameBoss) sfxChord([140, 175, 210], 0.35, "sawtooth");
     else if (frameBolt) tone(840, 0.12, "sawtooth", 0.028, 0.22);
-    else if (frameAtk) sfxAttack(r.role === 1, frameCrit);
+    else if (frameAtk)
+      sfxWeapon(frameWeapon || r.main, r.role === 1, frameCrit);
     if (framePickup > 0) sfxPickup();
 
     el("status").textContent =
@@ -1137,7 +1569,7 @@ function frame(t: number) {
       r.T +
       "  LV " +
       r.lv +
-      "  ☠ " +
+      (innerWidth < innerHeight ? "\n☠ " : "  ☠ ") +
       r.score +
       "  ♦ " +
       Math.floor(r.coins);

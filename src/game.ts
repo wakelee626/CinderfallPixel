@@ -1,3 +1,5 @@
+import { stages } from "./stages";
+import motions from "./data/motion.json";
 import db, {
   ach,
   arcs,
@@ -15,6 +17,7 @@ import db, {
   allowed,
   skillName,
   skillIconIndex,
+  eggBonus,
   W,
   U,
   P,
@@ -41,6 +44,9 @@ export type Mob = V & {
   skill: number;
   cd: number;
   cast: number;
+  recovery: number;
+  heading?: number;
+  releaseAngle: number;
   age: number;
   hit: number;
   frozen: number;
@@ -100,6 +106,7 @@ export type Drop = V & {
 export type StagePassive = V & {
   id: string;
   taken: boolean;
+  sentinel?: "sleeping" | "awake";
 };
 
 export type StageCoffin = V & {
@@ -152,8 +159,37 @@ export type Config = {
   salt: string;
   limitBreak?: boolean;
   inverse?: boolean;
+  siege?: boolean;
 };
 
+const unionPeriod: Record<string, number> = {
+  unionForge: 0.43,
+  unionEquinox: 0.29,
+  unionCrown: 0.69,
+  unionSamsara: 0.19,
+};
+const minCycle: Record<string, number> = {
+  sword: 16,
+  bloodBlade: 14,
+  hammer: 24,
+  dagger: 9,
+  bow: 11,
+  spear: 13,
+  fireball: 22,
+  frostStaff: 16,
+  axe: 24,
+  aura: 32,
+  bolt: 26,
+  scythe: 9,
+  goldTome: 10,
+  curseBrand: 24,
+  martyrHeart: 22,
+  thornRing: 15,
+  unionForge: 16,
+  unionCrown: 26,
+  unionEquinox: 11,
+  unionSamsara: 9,
+};
 export class Run {
   x = 0;
   z = 0;
@@ -167,6 +203,8 @@ export class Run {
   inv = 0;
   stride = 0;
   wind = 0;
+  windDuration = 1;
+  impactDuration = 1;
   impact = 0;
   a = 0;
   facingAngle = 0;
@@ -190,13 +228,20 @@ export class Run {
   ammo: Bullet[] = [];
   drops: Drop[] = [];
   fx: (V & {
+    primary?: boolean;
     type: string;
     r: number;
     life: number;
     a: number;
     span: number;
   })[] = [];
-  numbers: (V & { value: number; life: number; crit: boolean; weak?: boolean })[] = [];
+  numbers: (V & {
+    value: number;
+    life: number;
+    crit: boolean;
+    blade?: boolean;
+    weak?: boolean;
+  })[] = [];
   marks: (V & { r: number; life: number; ice: boolean })[] = [];
   zones: (V & { r: number; life: number; type: string })[] = [];
   chests: (V & { id: number; arcana?: boolean })[] = [];
@@ -275,7 +320,22 @@ export class Run {
   private grid = new Map<number, Mob[]>();
   private tick = 0;
   nextWave = 90;
+  namedIdx = 0;
+  eventWarn = false;
   nextNamed = 150;
+  nextEvent = 135;
+  eventIdx = 0;
+  nextReaper = 1080;
+  reaperWarn = false;
+  reaperKills = 0;
+  corridorCd = 0;
+  shroudCd = 0;
+  corridorAwake = false;
+  shroudAwake = false;
+  weaponStats: Record<
+    string,
+    { dmg: number; kills: number; acquiredAt: number }
+  > = {};
   nextRelic = 0;
   nextLight = 12;
   nextSpawn = 0;
@@ -285,7 +345,14 @@ export class Run {
   arcanaBossIdx = 0;
   warn = false;
   bossWarn = false;
-  events = { hit: false, fire: false, pickup: 0, chest: false };
+  events = {
+    hit: false,
+    fire: false,
+    weapon: "",
+    pickup: 0,
+    chest: false,
+    chestSlots: 0,
+  };
 
   constructor(
     public cfg: Config = {
@@ -297,17 +364,27 @@ export class Run {
     },
     public save: Save = fresh(),
   ) {
-    const safeRole =
-      cfg.role >= 0 && cfg.role < roles.length ? cfg.role : 0;
+    const safeRole = cfg.role >= 0 && cfg.role < roles.length ? cfg.role : 0;
     const safeMap = cfg.map >= 0 && cfg.map < maps.length ? cfg.map : 0;
     this.cfg = { ...cfg, role: safeRole, map: safeMap };
     this.hero = roles[safeRole];
-    this.role = ["ranger", "mage", "crossbow", "summoner", "druid", "ashPriest", "frostMage", "sage", "windWalker", "soulCaller"].includes(
-      this.hero.id,
-    )
+    this.role = [
+      "ranger",
+      "mage",
+      "crossbow",
+      "summoner",
+      "druid",
+      "ashPriest",
+      "frostMage",
+      "sage",
+      "windWalker",
+      "soulCaller",
+    ].includes(this.hero.id)
       ? 1
       : 0;
     this.map = maps[safeMap];
+    this.nextEvent = this.stage.events[0];
+    this.nextNamed = this.stage.elites[0];
     this.arc = cfg.arc;
     this.diff = cfg.diff;
     this.stones = save.stones;
@@ -351,17 +428,23 @@ export class Run {
 
     // Yellow Sign hidden endgame relics (appear after 1st conquest or in Inverse mode)
     if (save.wins.length > 0 || this.cfg.inverse) {
-      const rr = this.radius * 0.78;
+      const rx = this.halfW * 0.78;
+      const rz = this.halfH * 0.78;
       const hiddenRelics: Array<[string, number, number]> = [
-        ["silverRing", 0, -rr],
-        ["goldRing", 0, rr],
-        ["metaglioL", -rr, 0],
-        ["metaglioR", rr, 0],
+        ["silverRing", 0, -rz],
+        ["goldRing", 0, rz],
+        ["metaglioL", -rx, 0],
+        ["metaglioR", rx, 0],
       ];
       for (const [pid, sx, sz] of hiddenRelics) {
         const pt = { x: this.cfg.inverse ? -sx : sx, z: sz };
         this.bound(pt);
-        this.stageItems.push({ ...pt, id: pid, taken: false });
+        this.stageItems.push({
+          ...pt,
+          id: pid,
+          taken: false,
+          sentinel: "sleeping",
+        });
       }
     }
 
@@ -376,16 +459,21 @@ export class Run {
     // Pick starting weapon & passive (supports All King random)
     const startW =
       this.hero.startWeapon === "random"
-        ? this.pick(weapons).id
+        ? this.pick(weapons.filter((w) => allowed(save, w.id))).id
         : this.hero.startWeapon;
     const startP =
       this.hero.startPassive === "random"
-        ? this.pick(passives).id
+        ? this.pick(passives.filter((p) => p.rarity > 0 && allowed(save, p.id)))
+            .id
         : this.hero.startPassive;
     this.mainWeapon = startW;
 
+    const eb = eggBonus(save, safeRole);
     this.hp = this.max = Math.round(
-      (this.hero.hp + (save.bought[0] || 0) * 10 + (save.legacy[0] || 0) * 15) *
+      (this.hero.hp +
+        eb.hp +
+        (save.bought[0] || 0) * 10 +
+        (save.legacy[0] || 0) * 15) *
         this.all,
     );
     this.raise(startW);
@@ -397,7 +485,9 @@ export class Run {
     this.refresh();
 
     // Progressive start: light welcoming ring of 16-18 foes instead of instant 345-bat flood
-    const initialCount = safeMap === 0 ? 16 : 18;
+    const initialCount =
+      Math.round((safeMap === 0 ? 16 : 18) * this.stage.density) *
+      (cfg.siege ? 2 : 1);
     for (let i = 0; i < initialCount; i++) {
       const id =
         safeMap === 0
@@ -409,7 +499,11 @@ export class Run {
             : this.pick(this.pool).id;
       this.spawn(
         id,
-        (TAU * i) / initialCount + (this.rng() - 0.5) * 0.25,
+        safeMap === 1 || safeMap === 3
+          ? (safeMap === 1 ? 0 : PI / 2) +
+              (i % 2) * PI +
+              (this.rng() - 0.5) * 1.3
+          : (TAU * i) / initialCount + (this.rng() - 0.5) * 0.25,
         12.5 + this.rng() * 8.5,
       );
     }
@@ -420,7 +514,9 @@ export class Run {
   }
 
   get all(): number {
-    return (this.hero.id === "allKing" ? 1.05 : 1) * (1 + this.revivesUsed * 0.12);
+    return (
+      (this.hero.id === "allKing" ? 1.05 : 1) * (1 + this.revivesUsed * 0.12)
+    );
   }
 
   get T(): number {
@@ -435,10 +531,27 @@ export class Run {
     return max(0, 6 - this.owned(false, true));
   }
 
+  get eggs() {
+    return eggBonus(this.save, this.cfg.role);
+  }
+
+  get hasCorridor(): boolean {
+    const s = this.n("silverRing"),
+      g = this.n("goldRing");
+    return s >= 1 && g >= 1 && s + g >= 12;
+  }
+
+  get hasShroud(): boolean {
+    const l = this.n("metaglioL"),
+      r = this.n("metaglioR");
+    return l >= 1 && r >= 1 && l + r >= 12;
+  }
+
   get luck(): number {
     const base =
       this.n("luck") * 0.1 +
       this.cloverBonus +
+      this.eggs.luck +
       (this.save.bought[3] || 0) * 0.1 +
       (this.cfg.inverse ? 0.1 : 0) +
       (this.all - 1);
@@ -451,18 +564,22 @@ export class Run {
       this.n("metaglioR") +
       (this.save.bought[4] || 0) +
       (this.hero.id === "ironGuard" ? 1 : 0) +
+      (this.hero.id === "paladin" ? min(3, floor(this.lv / 15)) : 0) +
+      this.eggs.armor +
       this.revivesUsed
     );
   }
 
   get growthMult(): number {
+    const sageBonus =
+      this.hero.id === "sage" ? 1.15 + min(0.3, floor(this.lv / 5) * 0.03) : 1;
     return (
       (1 +
         (this.n("growth") * 0.1 +
           (this.save.bought[6] || 0) * 0.08 +
           (this.save.bought[17] || 0) * 0.15) *
           this.seasonMult) *
-      (this.hero.id === "sage" ? 1.15 : 1) *
+      sageBonus *
       (this.diff & 2 ? 1.2 : 1) *
       (this.diff & 4 ? 1.3 : 1)
     );
@@ -471,10 +588,13 @@ export class Run {
   get greedMult(): number {
     return (
       (1 +
-        (this.n("greed") * 0.12 + (this.save.bought[5] || 0) * 0.1) *
+        (this.n("greed") * 0.12 +
+          (this.save.bought[5] || 0) * 0.1 +
+          this.eggs.greed) *
           this.seasonMult +
         (this.cfg.inverse ? 2.0 : 0) +
         (this.goldFinger > 0 ? 1.5 : 0)) *
+      (this.cfg.siege ? 0.5 : 1) *
       (this.hero.id === "goldHunter" ? 1.2 : 1) *
       (this.diff & 1 ? 1.3 : 1) *
       (this.diff & 4 ? 1.5 : 1) *
@@ -506,25 +626,35 @@ export class Run {
   get areaMult(): number {
     const wave = this.hasArc(18) ? 1 + 0.35 * sin(this.time * 0.65) : 1;
     const boxLv = min(8, this.n("ashBox"));
-    return (
+    const roleArea =
+      (this.hero.id === "mage" ? min(0.3, floor(this.lv / 10) * 0.06) : 0) +
+      (this.hero.id === "druid" ? min(0.25, floor(this.lv / 12) * 0.05) : 0) +
+      (this.hero.id === "ironGuard" ? min(0.4, this.armorStat * 0.04) : 0);
+    return min(
+      1.8,
       (1 +
         0.1 * this.n("area") +
         0.08 * boxLv +
         0.05 * this.n("silverRing") +
+        roleArea +
         (this.save.bought[10] || 0) * 0.06) *
-      this.all *
-      max(0.75, wave)
+        this.all *
+        max(0.75, wave),
     );
   }
 
   get durationMult(): number {
     const wave = this.hasArc(17) ? 1 + 0.5 * sin(this.time * 0.5) : 1;
     const boxLv = min(8, this.n("ashBox"));
+    const roleDur =
+      (this.hero.id === "summoner" ? min(0.4, floor(this.lv / 12) * 0.1) : 0) +
+      (this.hero.id === "druid" ? min(0.25, floor(this.lv / 12) * 0.05) : 0);
     return (
       (1 +
         0.12 * this.n("duration") +
         0.08 * boxLv +
         0.05 * this.n("silverRing") +
+        roleDur +
         (this.save.bought[14] || 0) * 0.08) *
       this.all *
       max(0.5, wave)
@@ -534,10 +664,16 @@ export class Run {
   get projSpeedMult(): number {
     const wave = this.hasArc(5) ? 1.1 + 0.4 * sin(this.time * 0.9) : 1;
     const boxLv = min(8, this.n("ashBox"));
+    const roleSpd =
+      (this.hero.id === "ranger" ? min(0.4, floor(this.lv / 12) * 0.1) : 0) +
+      (this.hero.id === "windWalker"
+        ? min(0.25, floor(this.lv / 12) * 0.05)
+        : 0);
     return (
       (1 +
         0.12 * this.n("haste") +
         0.08 * boxLv +
+        roleSpd +
         (this.save.bought[11] || 0) * 0.1) *
       this.all *
       max(0.5, wave)
@@ -545,15 +681,24 @@ export class Run {
   }
 
   get cooldownMult(): number {
-    let cd = 1 - 0.07 * this.n("cooldown") - (this.save.bought[9] || 0) * 0.04;
+    const frostCd =
+      this.hero.id === "frostMage" ? min(0.15, floor(this.lv / 12) * 0.03) : 0;
+    let cd = 1 - (this.save.bought[9] || 0) * 0.04 - frostCd - this.eggs.cd;
     if (this.hasArc(3) && this.moving) cd *= 0.78;
     if (this.hasArc(20)) cd *= 1 - 0.08 * this.emptyWeaponSlots;
-    return max(0.1, cd / this.all);
+    return max(0.48, cd / this.all);
   }
 
   get amountBonus(): number {
+    const roleAmt =
+      this.hero.id === "crossbow" || this.hero.id === "nightWalker"
+        ? min(2, floor(this.lv / 20))
+        : this.hero.id === "smith"
+          ? min(2, floor(this.lv / 25))
+          : 0;
     return (
       this.n("amount") +
+      roleAmt +
       (this.save.bought[12] || 0) +
       (this.hasArc(10) ? 1 : 0)
     );
@@ -567,8 +712,23 @@ export class Run {
         0.1 * this.n("might") +
         0.08 * boxLv +
         (this.n("ashBox") >= 9 ? 0.25 : 0) +
-        0.05 * this.n("goldRing")) *
-      (1 + (this.save.bought[1] || 0) * 0.05 + (this.save.legacy[1] || 0) * 0.08);
+        0.05 * this.n("goldRing") +
+        this.eggs.might) *
+      (1 +
+        (this.save.bought[1] || 0) * 0.05 +
+        (this.save.legacy[1] || 0) * 0.08);
+    if (this.hero.id === "knight")
+      m *= 1 + min(0.3, floor(this.lv / 10) * 0.06);
+    if (this.hero.id === "goldHunter")
+      m *= 1 + min(0.35, floor(this.coins / 60) * 0.01);
+    if (this.hero.id === "martyr")
+      m *= 1 + floor(max(0, 1 - this.hp / max(1, this.max)) * 10) * 0.04;
+    if (this.hero.id === "cursedChild")
+      m *= 1 + max(0, this.curseMult - 1) * 0.25;
+    if (this.hero.id === "soulCaller")
+      m *= 1 + min(0.36, max(0, this.magnetRange - 3.2) * 0.03);
+    if (this.hero.id === "allKing")
+      m *= 1 + min(0.45, max(0, this.lv - 1) * 0.01);
     if (this.hero.id === "flameKnight" && this.hp >= this.max * 0.99) m *= 1.2;
     if (this.hasArc(9)) m *= 1 + this.armorStat * 0.06;
     if (this.hasArc(20)) m *= 1 + 0.2 * this.emptyWeaponSlots;
@@ -579,13 +739,18 @@ export class Run {
   }
 
   get moveSpeedStat(): number {
+    const windMult =
+      this.hero.id === "windWalker"
+        ? 1.1 + min(0.25, floor(this.lv / 12) * 0.05)
+        : 1;
     return (
-      this.hero.speed *
+      (this.hero.speed + this.eggs.speed) *
       (1 +
         0.08 * this.n("swift") +
         (this.save.bought[2] || 0) * 0.05 +
         (this.save.legacy[2] || 0) * 0.05) *
-      (this.hero.id === "windWalker" ? 1.1 : 1) *
+      windMult *
+      this.stage.pace *
       (this.has(1) ? 1.2 : 1) *
       (this.goldFinger > 0 ? 1.35 : 1) *
       this.all *
@@ -595,9 +760,20 @@ export class Run {
 
   get magnetRange(): number {
     return (
-      (3.2 + this.n("magnet") * 1.3) *
-      (1 + (this.save.bought[15] || 0) * 0.15 + (this.save.legacy[3] || 0) * 0.18) *
+      (3.2 + this.n("magnet") * 1.3 + this.eggs.magnet) *
+      (1 +
+        (this.save.bought[15] || 0) * 0.15 +
+        (this.save.legacy[3] || 0) * 0.18) *
       this.all
+    );
+  }
+
+  get naturalRecovery(): number {
+    return (
+      0.6 * this.n("regen") +
+      0.4 * this.n("metaglioL") +
+      (this.save.bought[8] || 0) * 0.3 +
+      (this.hero.id === "monk" ? 0.4 + min(1.6, floor(this.lv / 15) * 0.4) : 0)
     );
   }
 
@@ -612,17 +788,11 @@ export class Run {
       magnet: Number(this.magnetRange.toFixed(1)),
       luck: Math.round(this.luck * 100),
       maxHp: Math.round(this.max),
-      recovery: Number(
-        (
-          0.6 * this.n("regen") +
-          0.4 * this.n("metaglioL") +
-          (this.save.bought[8] || 0) * 0.3 +
-          (this.hero.id === "monk" ? 0.4 : 0)
-        ).toFixed(1),
-      ),
+      recovery: Number(this.naturalRecovery.toFixed(1)),
       armor: this.armorStat,
       retaliatory: Math.round(
-        (0.2 * this.n("reflect") + (this.hero.id === "paladin" ? 0.3 : 0)) * 100,
+        (0.2 * this.n("reflect") + (this.hero.id === "paladin" ? 0.3 : 0)) *
+          100,
       ),
       moveSpeed: Number(this.moveSpeedStat.toFixed(1)),
       growth: Math.round(this.growthMult * 100),
@@ -634,6 +804,25 @@ export class Run {
 
   get radius() {
     return this.map.mapRadius;
+  }
+
+  get mapShape(): string {
+    return (this.map as { shape?: string }).shape || "circle";
+  }
+
+  get halfW(): number {
+    return (this.map as { halfW?: number }).halfW || this.map.mapRadius;
+  }
+
+  get halfH(): number {
+    return (this.map as { halfH?: number }).halfH || this.map.mapRadius;
+  }
+
+  get pillars(): [number, number][] {
+    return ((this.map as { pillars?: number[][] }).pillars || []) as [
+      number,
+      number,
+    ][];
   }
 
   get main() {
@@ -661,11 +850,59 @@ export class Run {
     this.notice = 2.8;
   }
 
-  effect(p: V, type: string, r: number, a = 0, span = 0) {
-    this.fx.push({ x: p.x, z: p.z, type, r, a, span, life: 0.25 });
+  effect(p: V, type: string, r: number, a = 0, span = 0, primary = false) {
+    this.fx.push({ x: p.x, z: p.z, type, r, a, span, primary, life: 0.25 });
+  }
+
+  private isOutOfBounds(p: V): boolean {
+    if (this.mapShape === "open") return false;
+    const sh = this.mapShape,
+      hw = this.halfW,
+      hh = this.halfH;
+    if (sh === "hallH" || sh === "hallV") {
+      return abs(p.x) > hw || abs(p.z) > hh;
+    }
+    if (sh === "oval") {
+      return (p.x / hw) ** 2 + (p.z / hh) ** 2 > 1;
+    }
+    if (sh === "octagon") {
+      const r = this.radius;
+      return abs(p.x) > r || abs(p.z) > r || abs(p.x) + abs(p.z) > r * 1.42;
+    }
+    return p.x * p.x + p.z * p.z > this.radius * this.radius;
   }
 
   bound(p: V) {
+    if (this.mapShape === "open") return;
+    const sh = this.mapShape,
+      hw = this.halfW,
+      hh = this.halfH;
+    if (sh === "hallH" || sh === "hallV") {
+      p.x = max(-hw, min(hw, p.x));
+      p.z = max(-hh, min(hh, p.z));
+      return;
+    }
+    if (sh === "oval") {
+      const q = sqrt((p.x / hw) ** 2 + (p.z / hh) ** 2);
+      if (q > 1) {
+        p.x /= q;
+        p.z /= q;
+      }
+      return;
+    }
+    if (sh === "octagon") {
+      const r = this.radius;
+      p.x = max(-r, min(r, p.x));
+      p.z = max(-r, min(r, p.z));
+      const sum = abs(p.x) + abs(p.z),
+        cap = r * 1.42;
+      if (sum > cap) {
+        const over = (sum - cap) * 0.5;
+        p.x -= Math.sign(p.x) * over;
+        p.z -= Math.sign(p.z) * over;
+      }
+      return;
+    }
     const d = sqrt(p.x * p.x + p.z * p.z);
     if (d > this.radius) {
       p.x *= this.radius / d;
@@ -673,13 +910,34 @@ export class Run {
     }
   }
 
+  pushFromPillars(p: V, entityR = 0.45) {
+    const pr = 1.1 + entityR;
+    for (const [px, pz] of this.pillars) {
+      const dx = p.x - px,
+        dz = p.z - pz,
+        d2 = dx * dx + dz * dz;
+      if (d2 < pr * pr) {
+        const d = sqrt(d2) || 0.01;
+        p.x = px + (dx / d) * pr;
+        p.z = pz + (dz / d) * pr;
+      }
+    }
+  }
+
   point(d: number, a = this.rng() * TAU, p: V = this) {
     const v = { x: p.x + d * cos(a), z: p.z + d * sin(a) };
-    if (dist(v, { x: 0, z: 0 }) > this.radius && d > 6) {
+    if (this.isOutOfBounds(v) && d > 6) {
       v.x = p.x - d * cos(a);
       v.z = p.z - d * sin(a);
     }
     this.bound(v);
+    // At a corner both antipodal candidates can project onto the player.
+    if (d >= 10 && dist(v, p) < 7) {
+      const toward = atan2(-p.z, -p.x) + sin(a) * 0.3;
+      v.x = p.x + cos(toward) * d;
+      v.z = p.z + sin(toward) * d;
+      this.bound(v);
+    }
     return v;
   }
 
@@ -723,16 +981,134 @@ export class Run {
     this.stats.heal += h;
     // Arcana VI Sarabande of Healing: healing damages nearby foes!
     if (this.hasArc(6) && amount >= 1 && this.en.length) {
-      this.effect(this, "ring", 4.5);
+      this.effect(this, "healWave", 4.5);
       this.near(this, 4.5, (e) => this.hit(e, amount, "aura"));
     }
   }
 
+  private trackWeapon(id: string) {
+    return (this.weaponStats[id] ??= {
+      dmg: 0,
+      kills: 0,
+      acquiredAt: this.time,
+    });
+  }
+
+  getWeaponReport() {
+    const entries = Object.entries(this.weaponStats).filter(
+      ([, v]) => v.dmg > 0 || v.kills > 0,
+    );
+    const totalDmg = max(
+      1,
+      entries.reduce((s, [, v]) => s + v.dmg, 0),
+    );
+    const specialLabels: Record<string, [string, number]> = {
+      burn: ["炽焰灼烧", 2],
+      reflect: ["荆棘反伤", 111],
+      corridor: ["时空裂隙（双环）", 119],
+      shroud: ["猩红圣幕（双圣徽）", 121],
+    };
+    return entries
+      .map(([id, v]) => {
+        const isUnion = this.unions.has(id) || !!U[id];
+        const isEvo = this.evo.has(id);
+        const sp = specialLabels[id];
+        const name = sp
+          ? sp[0]
+          : isUnion && U[id]
+            ? U[id].name
+            : isEvo && W[id]
+              ? W[id].evolveInto
+              : skillName(id);
+        const icon = sp ? sp[1] : skillIconIndex(id, isEvo || isUnion);
+        const activeSecs = max(1, this.time - v.acquiredAt);
+        return {
+          id,
+          name,
+          icon,
+          dmg: Math.round(v.dmg),
+          kills: v.kills,
+          dps: Math.round(v.dmg / activeSecs),
+          share: Math.min(100, Math.round((v.dmg / totalDmg) * 100)),
+        };
+      })
+      .sort((a, b) => b.dmg - a.dmg);
+  }
+
+  describeUpgrade(id: string): string {
+    const w = W[id];
+    if (w) {
+      const lv = this.n(id);
+      if (lv <= 0)
+        return (
+          w.formula + " · " + (1 / this.attackPeriod(id)).toFixed(2) + " 次/秒"
+        );
+      const nl = lv + 1;
+      const [base, inc, interval, short] = w.stats;
+      const parts: string[] = [
+        `伤害 ${base + inc * lv} → ${base + inc * nl} (+${inc})`,
+      ];
+      if (short > 0) {
+        const curCd = this.attackPeriod(id);
+        const nextCd = this.attackPeriod(
+          id,
+          undefined,
+          undefined,
+          undefined,
+          nl,
+        );
+        if (curCd > nextCd)
+          parts.push(
+            `攻速 ${(1 / curCd).toFixed(2)} → ${(1 / nextCd).toFixed(2)} 次/秒`,
+          );
+      }
+      if (id === "bow") {
+        if (nl === 3 || nl === 5) parts.push("✦ 齐射箭矢 +1");
+        if (nl % 2 === 0) parts.push("穿透 +1");
+      } else if (id === "fireball") {
+        if (nl === 4) parts.push("✦ 爆炸半径 ×1.45 质变");
+        if (nl === 5 || nl === 8) parts.push("✦ 齐射火球 +1");
+      } else if (id === "frostStaff") {
+        if (nl === 5 || nl === 8) parts.push("✦ 齐射冰锥 +1");
+        if (nl % 3 === 0) parts.push("穿透 +1");
+      } else if (id === "dagger") {
+        if (nl === 4 || nl === 7) parts.push("✦ 连刺段数 +1");
+        else parts.push("刺击距离 +0.14");
+      } else if (id === "scythe") {
+        if (nl === 4) parts.push("✦ 环绕旋镰 +1");
+        else parts.push("旋镰半径与转速提升");
+      } else if (id === "axe") {
+        if (nl === 4) parts.push("✦ 回旋战斧 +1");
+        if (nl % 3 === 0) parts.push("穿透 +1");
+      } else if (id === "spear") {
+        if (nl % 3 === 0) parts.push("✦ 贯穿次数 +1");
+      } else if (id === "sword") {
+        if (nl === 6) parts.push("✦ 击退力度强化");
+        parts.push("斩弧与距离扩大");
+      } else if (id === "hammer" || id === "bloodBlade") {
+        parts.push("挥击覆盖范围扩大");
+      } else if (id === "bolt" || id === "curseBrand") {
+        parts.push("✦ 打击目标 +1");
+      } else if (id === "aura" || id === "thornRing" || id === "martyrHeart") {
+        parts.push("光环覆盖半径扩大");
+      }
+      if (nl === 8) parts.push("★ 满级就绪");
+      return parts.join(" · ");
+    }
+    const p = P[id];
+    if (p) return p.perLevel;
+    return "即时恢复生命或获取金币。";
+  }
+
   raise(id: string) {
     const prev = this.n(id);
+    if (prev >= (P[id]?.maxLevel ?? 8)) return;
     this.level[id] = prev + 1;
     // VS rule: upgrading an existing weapon resets its cooldown for immediate satisfaction
-    if (W[id]) this.cd[id] = 0;
+    if (W[id]) {
+      this.cd[id] = 0;
+      this.trackWeapon(id);
+    }
     if (id === "armor") {
       this.max += 20;
       this.heal(35);
@@ -800,7 +1176,12 @@ export class Run {
 
     const pool: Array<{ id: string; rarity: number }> = [];
     for (const w of weapons) {
-      if (this.banished.has(w.id) || this.merged.has(w.id) || this.evo.has(w.id))
+      if (
+        this.save.sealed.includes(w.id) ||
+        this.banished.has(w.id) ||
+        this.merged.has(w.id) ||
+        this.evo.has(w.id)
+      )
         continue;
       const lv = this.n(w.id);
       if (lv > 0 && lv < 8) pool.push({ id: w.id, rarity: w.rarity * 1.4 });
@@ -812,7 +1193,12 @@ export class Run {
       const lv = this.n(p.id);
       if (lv > 0 && lv < p.maxLevel)
         pool.push({ id: p.id, rarity: max(40, p.rarity) * 1.35 });
-      else if (lv === 0 && p.rarity > 0 && canTakeNewP && allowed(this.save, p.id))
+      else if (
+        lv === 0 &&
+        p.rarity > 0 &&
+        canTakeNewP &&
+        allowed(this.save, p.id)
+      )
         pool.push({ id: p.id, rarity: p.rarity });
     }
 
@@ -828,13 +1214,13 @@ export class Run {
     if (
       this.lv <= 3 &&
       out.length > 0 &&
-      !out.some((k) => W[k] && (k === this.mainWeapon || k === "aura" || k === "bolt"))
+      !out.some(
+        (k) => W[k] && (k === this.mainWeapon || k === "aura" || k === "bolt"),
+      )
     ) {
       const fallback = this.lv === 2 ? this.mainWeapon : "aura";
       if (
-        !this.banished.has(fallback) &&
-        !this.evo.has(fallback) &&
-        this.n(fallback) < 8 &&
+        pool.some((item) => item.id === fallback) &&
         !out.includes(fallback)
       ) {
         out[0] = fallback;
@@ -848,14 +1234,20 @@ export class Run {
       const lbPool = [
         ...Array.from(this.unions),
         ...Object.keys(this.level).filter(
-          (id) => W[id] && !this.merged.has(id) && (this.evo.has(id) || this.n(id) >= 8),
+          (id) =>
+            W[id] &&
+            !this.merged.has(id) &&
+            (this.evo.has(id) || this.n(id) >= 8),
         ),
       ];
       if (lbPool.length > 0) {
         const shuffled = [...lbPool];
         const lbOut: string[] = [];
         while (lbOut.length < 3 && shuffled.length > 0) {
-          const picked = shuffled.splice(floor(this.rng() * shuffled.length), 1)[0];
+          const picked = shuffled.splice(
+            floor(this.rng() * shuffled.length),
+            1,
+          )[0];
           lbOut.push("lb:" + picked);
         }
         return lbOut;
@@ -863,6 +1255,43 @@ export class Run {
     }
 
     return ["heal", "gold"];
+  }
+
+  // Return the preview and the actual award from the same rule.
+  nextBreak(id: string) {
+    const st = this.lbBonus[id];
+    const roll = ((st?.lv ?? 0) + 1) % 4;
+    const single = [
+      "sword",
+      "bloodBlade",
+      "hammer",
+      "unionForge",
+      "aura",
+      "thornRing",
+      "martyrHeart",
+      "unionCrown",
+    ].includes(id);
+    if (roll === 0 && !single && (st?.amount ?? 0) < 8) return "数量 +1";
+    if (roll === 2 && (st?.area ?? 0) < 1.49) return "范围 +10%";
+    if (
+      roll === 3 &&
+      (st?.cd ?? 0) < 0.59 &&
+      this.attackPeriod(id, (st?.cd ?? 0) + 0.06) < this.attackPeriod(id)
+    )
+      return "冷却 −6%";
+    return "伤害 +15%";
+  }
+  autoBreak = false;
+  randomBreak(always = false): boolean {
+    if (
+      this.state !== "upgrade" ||
+      !this.choices.length ||
+      !this.choices.every((id) => id.startsWith("lb:"))
+    )
+      return false;
+    this.autoBreak = always;
+    this.choose(this.pick(this.choices));
+    return true;
   }
 
   rerollChoices(): boolean {
@@ -886,6 +1315,7 @@ export class Run {
       this.state !== "upgrade" ||
       this.banishes <= 0 ||
       !this.choices.includes(id) ||
+      id.startsWith("lb:") ||
       id === "heal" ||
       id === "gold"
     )
@@ -909,14 +1339,14 @@ export class Run {
         cd: 0,
         amount: 0,
       });
+      const reward = this.nextBreak(wid);
       st.lv++;
-      const roll = st.lv % 4;
-      if (roll === 1) st.might += 0.15;
-      else if (roll === 2) st.area += 0.1;
-      else if (roll === 3) st.cd += 0.06;
+      if (reward === "伤害 +15%") st.might += 0.15;
+      else if (reward === "范围 +10%") st.area += 0.1;
+      else if (reward === "冷却 −6%") st.cd += 0.06;
       else st.amount += 1;
       this.cd[wid] = 0;
-      this.msg(`极限突破 · ${skillName(wid)} +${st.lv}`);
+      this.msg(`极限突破 · ${skillName(wid)} +${st.lv} · ${reward}`);
     } else if (id === "heal") this.heal(60);
     else if (id === "gold") this.gold(25);
     else this.raise(id);
@@ -931,7 +1361,9 @@ export class Run {
       .filter(
         (i) =>
           !this.arcanas.includes(i) &&
-          (i === 6 || this.save.done.includes("arc" + i) || this.arcanas.length < 3),
+          (i === 6 ||
+            this.save.done.includes("arc" + i) ||
+            this.arcanas.length < 3),
       );
     // Prioritize actually unlocked arcanas first, fallback to pool if < 4 unlocked
     const strictlyUnlocked = unlocked.filter(
@@ -1012,6 +1444,7 @@ export class Run {
         this.merged.add(readyUnion.b);
         this.level[readyUnion.id] = 1;
         this.cd[readyUnion.id] = 0;
+        this.trackWeapon(readyUnion.id);
         this.chestRewards.push({
           kind: "union",
           id: readyUnion.id,
@@ -1046,6 +1479,7 @@ export class Run {
         const unowned = weapons.filter(
           (w) =>
             this.n(w.id) === 0 &&
+            !this.banished.has(w.id) &&
             !this.merged.has(w.id) &&
             allowed(this.save, w.id),
         );
@@ -1078,7 +1512,9 @@ export class Run {
         ...passives
           .filter((p) => this.n(p.id) > 0 && this.n(p.id) < p.maxLevel)
           .map((p) => p.id),
-      ];
+      ].filter(
+        (id) => !this.banished.has(id) && !this.save.sealed.includes(id),
+      );
       if (upgradable.length > 0) {
         const pickId = this.pick(upgradable);
         this.raise(pickId);
@@ -1104,6 +1540,7 @@ export class Run {
       });
     }
 
+    this.events.chestSlots = this.chestRewards.length;
     this.title = this.chestRewards[0]?.name || "秘宝宝箱";
     this.state = "chest";
   }
@@ -1117,24 +1554,45 @@ export class Run {
     pos?: V,
   ) {
     const def = F[id] || F.servant,
-      elite = tag === "elite" || tag === "guard" || tag === "coffinGuard" || tag === "named",
-      major = tag === "mini" || tag === "boss" || tag === "arcanaBoss";
+      elite =
+        tag === "elite" ||
+        tag === "sentinel" ||
+        tag === "guard" ||
+        tag === "coffinGuard" ||
+        tag === "named",
+      major =
+        tag === "mini" ||
+        tag === "boss" ||
+        tag === "arcanaBoss" ||
+        tag === "reaper";
     const m = elite
       ? [tag === "named" ? names[skill].mod : this.pick(mods)]
       : [];
     if (elite && this.rng() < min(0.7, 0.15 + 0.025 * this.T))
       m.push(this.pick(mods.filter((k) => !m.includes(k))));
+    // P0-1: enemy toughness grows sublinearly and caps near 5× (was `1 + time/145`,
+    // linear & unbounded — it outran player DPS and turned late game into a wall).
+    const hpMult = 1 + 4 * (1 - Math.exp(-this.time / 600));
+    // P0-2: XP tracks toughness at half strength so leveling keeps flowing instead
+    // of stalling late (spawn density already supplies the rest of the compensation).
+    const xpMult = 1 + 2 * (1 - Math.exp(-this.time / 600));
     let hp =
       def.hp *
-      (1 + this.time / 145) *
+      hpMult *
       this.curseMult *
       (this.cfg.inverse ? 2 * (1 + 0.05 * this.T) : 1) *
       (elite ? 3 : 1) *
       (m.includes("巨型") ? 2 : 1);
+    if (tag === "sentinel") hp *= 3;
     if (tag === "named") hp *= skill === 0 ? 4.5 : 3;
     if (tag === "boss") hp = this.map.hp * (this.cfg.inverse ? 2 : 1);
     if (tag === "mini") hp = db.mini[skill].hp * (this.cfg.inverse ? 1.8 : 1);
-    if (tag === "arcanaBoss") hp = (1200 + this.T * 240) * (this.cfg.inverse ? 1.6 : 1);
+    if (tag === "arcanaBoss")
+      hp = (1200 + this.T * 240) * (this.cfg.inverse ? 1.6 : 1);
+    if (tag === "reaper")
+      hp = (26000 + this.T * 1400) * (this.cfg.inverse ? 1.7 : 1);
+    if (tag === "swarm") hp *= 0.52;
+    if (tag === "ring") hp *= 0.85;
     if (tag === "goblin") hp = 100;
     if (tag === "gold") hp = 480;
     if (tag === "relic") hp = 50;
@@ -1144,21 +1602,25 @@ export class Run {
     const name =
       tag === "boss"
         ? this.map.boss
-        : tag === "arcanaBoss"
-          ? "奥术守卫"
-          : tag === "mini"
-            ? db.mini[skill].name
-            : tag === "named"
-              ? names[skill].name
-              : tag === "goblin"
-                ? "宝藏哥布林"
-                : tag === "gold"
-                  ? "金怪"
-                  : tag === "relic"
-                    ? "圣物"
-                    : tag === "light"
-                      ? "烛台光源"
-                      : def.name;
+        : tag === "reaper"
+          ? "烬夜死神"
+          : tag === "arcanaBoss"
+            ? "奥术守卫"
+            : tag === "mini"
+              ? db.mini[skill].name
+              : tag === "named"
+                ? names[skill].name
+                : tag === "sentinel"
+                  ? "黄印守望者"
+                  : tag === "goblin"
+                    ? "宝藏哥布林"
+                    : tag === "gold"
+                      ? "金怪"
+                      : tag === "relic"
+                        ? "圣物"
+                        : tag === "light"
+                          ? "烛台光源"
+                          : def.name;
 
     const isSpirit = /wraith|ghost|spirit|frostsprite/.test(id);
     const e: Mob = {
@@ -1171,17 +1633,22 @@ export class Run {
       phase: a,
       hp,
       maxHp: hp,
-      speed: major
-        ? 3.7
-        : tag === "gold"
-          ? 0.65
-          : tag === "goblin"
-            ? 4
-            : def.speed * (1 + (this.curseMult - 1) * 0.35),
+      speed:
+        tag === "reaper"
+          ? 5.2
+          : major
+            ? 3.7
+            : tag === "gold"
+              ? 0.65
+              : tag === "goblin"
+                ? 4
+                : tag === "ring"
+                  ? def.speed * 0.56
+                  : def.speed * (1 + (this.curseMult - 1) * 0.35),
       r: major
         ? 1.22
         : def.r * (elite ? 1.25 : 1) * (m.includes("巨型") ? 1.55 : 1),
-      xp: def.xp,
+      xp: Math.round(def.xp * xpMult),
       kind: major
         ? 3
         : elite
@@ -1197,6 +1664,8 @@ export class Run {
       age: 0,
       cd: 1.5,
       cast: 2,
+      recovery: 0,
+      releaseAngle: 0,
       hit: 0,
       frozen: 0,
       slow: 0,
@@ -1216,10 +1685,15 @@ export class Run {
     };
 
     if (this.en.length >= this.map.entityCap) {
-      if (!tag || tag === "elite") return e;
-      let idx = this.en.findIndex((q) => !q.tag || q.tag === "elite");
+      if (!tag || tag === "elite" || tag === "swarm" || tag === "ring")
+        return e;
+      let idx = this.en.findIndex(
+        (q) =>
+          !q.tag || q.tag === "elite" || q.tag === "swarm" || q.tag === "ring",
+      );
       if (idx < 0) {
-        if (tag !== "boss" && tag !== "arcanaBoss") return e;
+        if (tag !== "boss" && tag !== "arcanaBoss" && tag !== "reaper")
+          return e;
         idx = 0;
       }
       this.en[idx] = e;
@@ -1287,6 +1761,7 @@ export class Run {
 
     this.score++;
     this.stats.kill++;
+    if (k) this.trackWeapon(k).kills++;
     this.combo++;
     this.comboTimer = 2;
     this.maxCombo = max(this.maxCombo, this.combo);
@@ -1314,6 +1789,13 @@ export class Run {
     if (e.tag === "boss") {
       this.won = true;
       this.gold(220);
+      return;
+    }
+    if (e.tag === "reaper") {
+      this.reaperKills++;
+      this.gold(666);
+      this.drop(e, -11);
+      this.msg("🏆 弑神壮举 · 击败烬夜死神！结算获赠余烬金蛋 +1");
       return;
     }
     if (e.tag === "arcanaBoss") {
@@ -1360,9 +1842,11 @@ export class Run {
       this.zone(e, 2.4, e.id === "ghost" ? "ice" : "lava");
 
     const dropBonus =
-      1 + this.luck + (e.vulnEnd > 0 ? 0.25 : 0) + (this.hero.id === "cursedChild" ? 0.1 : 0);
-    const roll =
-      this.rng() / dropBonus - (e.mods.includes("精英") ? 0.04 : 0);
+      1 +
+      this.luck +
+      (e.vulnEnd > 0 ? 0.25 : 0) +
+      (this.hero.id === "cursedChild" ? 0.1 : 0);
+    const roll = this.rng() / dropBonus - (e.mods.includes("精英") ? 0.04 : 0);
     const n =
       roll < 0.032
         ? -1 // Bloodstone
@@ -1395,13 +1879,28 @@ export class Run {
       this.dodge = 5;
       return;
     }
-    const reduced = max(1, n - this.armorStat);
+    let reduced = max(1, n - this.armorStat);
+    if (this.hasShroud) {
+      const fullShroud = this.n("metaglioL") >= 9 && this.n("metaglioR") >= 9;
+      reduced = min(fullShroud ? 10 : 14, reduced);
+    }
     this.hits++;
     this.hp = max(0, this.hp - reduced);
-    this.inv = 0.72;
+    this.inv = this.hasShroud ? 0.95 : 0.72;
     this.shake = 0.22;
     this.hurtFlash = 0.3;
+    this.effect(this, "wound", 1);
     this.events.hit = true;
+    if (this.hasShroud && this.shroudCd <= 0) {
+      this.shroudCd = 1.2;
+      const sr = 6.8 * this.areaMult;
+      this.effect(this, "shroud", sr);
+      const shroudDmg = 85 + this.armorStat * 16 + this.max * 0.3;
+      this.near(this, sr, (q) => {
+        if (q.tag !== "relic" && q.tag !== "light")
+          this.hit(q, shroudDmg, "shroud");
+      });
+    }
     if (e) {
       if (e.mods.includes("吸血")) e.hp = min(e.maxHp, e.hp + 2);
       const ref =
@@ -1409,7 +1908,11 @@ export class Run {
         (this.hero.id === "paladin" ? 0.3 : 0) +
         (this.hasArc(9) ? 0.35 : 0);
       if (ref > 0) {
-        this.hit(e, reduced * ref + (this.hasArc(9) ? this.armorStat * 4 : 0), "reflect");
+        this.hit(
+          e,
+          reduced * ref + (this.hasArc(9) ? this.armorStat * 4 : 0),
+          "reflect",
+        );
         if (this.hasArc(9)) this.max += 0.5;
       }
     }
@@ -1441,6 +1944,7 @@ export class Run {
     if (e.hp <= 0 || e.hidden > 0) return;
     if (e.mods.includes("护盾") && e.shield <= 0) {
       e.shield = 3;
+      this.effect(e, "block", 1, atan2(this.z - e.z, this.x - e.x));
       return;
     }
     const ult = this.evo.has(k) || this.unions.has(k);
@@ -1467,14 +1971,18 @@ export class Run {
     }
 
     let critMult = ult && k === "dagger" ? 2.5 : 2;
+    if (this.hero.id === "assassin")
+      critMult += max(0, this.moveSpeedStat / this.hero.speed - 1) * 0.4;
     if (this.hasArc(16)) critMult *= 1.5;
     let dmg = v * (crit ? critMult : 1);
 
-    if (k !== "burn" && k !== "reflect") {
+    if (k !== "burn" && k !== "reflect" && k !== "corridor") {
       dmg *= this.mightMult;
       if (
         this.has(6) &&
-        ["aura", "thornRing", "fireball", "martyrHeart", "unionCrown"].includes(k)
+        ["aura", "thornRing", "fireball", "martyrHeart", "unionCrown"].includes(
+          k,
+        )
       )
         dmg *= 1.3;
       if (melee && this.has(0)) dmg *= 1.25;
@@ -1489,6 +1997,9 @@ export class Run {
 
     // Elemental weakness / resistance (ENRICHMENT.md §2.4)
     const elem = this.getWeaponElement(k);
+    if (this.hero.id === "ashPriest" && elem === "fire" && k !== "burn") {
+      dmg *= 1 + min(0.25, floor(this.lv / 10) * 0.05);
+    }
     const def = F[e.id];
     let isWeak = false;
     if (elem && def) {
@@ -1513,7 +2024,12 @@ export class Run {
       e.burn = 3;
 
     // Arcana XIX Heart of Fire: fire hits trigger secondary lava splash
-    if (this.hasArc(19) && elem === "fire" && k !== "burn" && this.rng() < 0.25) {
+    if (
+      this.hasArc(19) &&
+      elem === "fire" &&
+      k !== "burn" &&
+      this.rng() < 0.25
+    ) {
       this.effect(e, "ring", 2.2);
       this.near(e, 2.2, (q) => {
         if (q !== e && q.hp > 0) q.hp -= dmg * 0.35;
@@ -1521,7 +2037,44 @@ export class Run {
     }
 
     if (e.ai.includes("高防") || e.id === "mammoth") dmg *= 0.78;
+    if (k && e.tag !== "light" && e.tag !== "relic") {
+      this.trackWeapon(k).dmg += max(0, dmg);
+    }
     e.hp -= dmg;
+    if (e.hit <= 0 && this.fx.length < 90 && e.tag !== "light") {
+      const heavy = k === "hammer" || k === "axe";
+      const row = crit
+        ? 2
+        : k === "frostStaff"
+          ? 4
+          : k === "fireball"
+            ? 8
+            : heavy
+              ? 1
+              : k === "curseBrand"
+                ? 5
+                : k === "goldTome"
+                  ? 7
+                  : 0;
+      if (crit || heavy) this.shake = max(this.shake, heavy ? 0.095 : 0.06);
+      if (k === "sword" || k === "bloodBlade")
+        this.effect(e, "bladeHit", crit ? 2 : 1);
+      else if (
+        e.hp > 0 ||
+        crit ||
+        heavy ||
+        k === this.mainWeapon ||
+        this.unions.has(k)
+      )
+        this.effect(
+          e,
+          "contact",
+          row,
+          Math.atan2(e.z - this.z, e.x - this.x),
+          0,
+          k === this.activeMain,
+        );
+    }
     e.hit = 0.09;
     e.heal = 0;
 
@@ -1532,6 +2085,7 @@ export class Run {
         value: Math.ceil(dmg),
         crit,
         weak: isWeak,
+        blade: k === "sword" || k === "bloodBlade",
         life: 0.46,
       });
 
@@ -1573,7 +2127,12 @@ export class Run {
         a + (bad && n > 3 ? (TAU * j) / n : (j - (n - 1) * 0.5) * 0.14);
       const life = bad
         ? 4
-        : (id === "axe" ? 1.4 : 1.05) * this.durationMult;
+        : id === "axe"
+          ? min(1.7, 1.25 * this.durationMult)
+          : min(
+              0.8 * this.durationMult,
+              (u ? 23 : 15 + 0.72 * l) / (22 * this.projSpeedMult),
+            );
       const left =
         id === "bow" || id === "unionEquinox"
           ? 2 +
@@ -1591,7 +2150,10 @@ export class Run {
       const bounces =
         !bad &&
         (this.hasArc(7) ||
-          (this.hasArc(11) && (id === "fireball" || id === "frostStaff" || id === "unionEquinox")))
+          (this.hasArc(11) &&
+            (id === "fireball" ||
+              id === "frostStaff" ||
+              id === "unionEquinox")))
           ? 3
           : 0;
       if (!bad) this.shots++;
@@ -1614,11 +2176,38 @@ export class Run {
   }
 
   // STRICT MANUAL FACING DIRECTIONAL COMBAT (NO AUTO-AIM / NO AUTO-TURN!)
+  get attackSpeed() {
+    return 1 + 0.08 * this.n("cooldown");
+  }
+  get activeMain() {
+    return (
+      [...this.unions].find(
+        (id) => U[id].a === this.mainWeapon || U[id].b === this.mainWeapon,
+      ) ?? this.mainWeapon
+    );
+  }
+  // Quantize the full cycle once. Wind-up is part of the interval.
+  attackPeriod(
+    id: string,
+    bonus = this.lbBonus[id]?.cd ?? 0,
+    mult = this.cooldownMult,
+    speed = this.attackSpeed,
+    n = this.evo.has(id) || U[id] ? 8 : max(1, this.n(id)),
+  ) {
+    const stats = W[id]?.stats;
+    const base = stats ? stats[2] - stats[3] * n : (unionPeriod[id] ?? 0.5);
+    const ticks = Math.max(
+      minCycle[id] ?? 15,
+      Math.round((60 * base * mult * max(0.4, 1 - bonus)) / speed),
+    );
+    return ticks / 60;
+  }
   private weapons(dt: number) {
     this.orbs = [];
     const area = this.areaMult;
     const extra = this.amountBonus;
-    const cdMult = this.cooldownMult;
+    const cdMult = this.cooldownMult,
+      speed = this.attackSpeed;
     const face = this.facingAngle;
 
     // Build list of active weapons (unmerged base/evolved weapons + active unions)
@@ -1633,24 +2222,20 @@ export class Run {
       const u = this.evo.has(id) || isUnion;
       const n = u ? 8 : this.n(id);
 
-      let base = 24,
-        inc = 8,
-        interval = 0.65,
-        short = 0.04;
-      if (w) [base, inc, interval, short] = w.stats;
-      else if (id === "unionForge") [base, inc, interval, short] = [38, 10, 0.44, 0.03];
-      else if (id === "unionEquinox") [base, inc, interval, short] = [26, 7, 0.36, 0.025];
-      else if (id === "unionCrown") [base, inc, interval, short] = [24, 9, 0.45, 0];
-      else if (id === "unionSamsara") [base, inc, interval, short] = [26, 8, 0.18, 0];
-
+      const [base, inc] = w
+        ? w.stats
+        : id === "unionForge"
+          ? [38, 10]
+          : id === "unionEquinox"
+            ? [26, 7]
+            : id === "unionCrown"
+              ? [24, 9]
+              : [26, 8];
       const lb = this.lbBonus[id];
-      const wArea = area * (1 + (lb?.area || 0));
+      const wArea = min(1.95, area * (1 + (lb?.area || 0)));
       const wExtra = extra + (lb?.amount || 0);
       const dmg = (base + inc * n) * (1 + (lb?.might || 0));
-      const cooldown = max(
-        0.1,
-        (interval - short * n) * cdMult * max(0.35, 1 - (lb?.cd || 0)),
-      );
+      const cooldown = this.attackPeriod(id, lb?.cd ?? 0, cdMult, speed);
 
       // Orbit weapons update every frame
       if (id === "scythe" || id === "goldTome" || id === "unionSamsara") {
@@ -1662,8 +2247,7 @@ export class Run {
               Number(this.hero.id === "summoner") +
               (u ? 2 : 0)) + wExtra;
         const speedMul = id === "goldTome" ? 0.72 : 0.92;
-        const r =
-          (id === "goldTome" ? 3.2 : 2.6 + 0.18 * n) * wArea;
+        const r = (id === "goldTome" ? 3.2 : 2.6 + 0.18 * n) * wArea;
         for (let j = 0; j < count; j++) {
           const ang =
             this.time * (speedMul + 0.05 * n) * TAU + (TAU * j) / count;
@@ -1689,26 +2273,43 @@ export class Run {
       }
 
       this.cd[id] = (this.cd[id] || 0) - dt;
-      if (this.cd[id] > 0) continue;
+      if (this.cd[id] > 1e-8) continue;
 
-      const isMain = id === this.mainWeapon || (isUnion && (U[id].a === this.mainWeapon || U[id].b === this.mainWeapon));
+      const isMain =
+        id === this.mainWeapon ||
+        (isUnion &&
+          (U[id].a === this.mainWeapon || U[id].b === this.mainWeapon));
       if (isMain) {
         if (this.wind <= 0) {
-          this.wind = min(0.11, cooldown * 0.3);
+          this.windDuration = this.wind = min(
+            motions[this.cfg.role].wind / 1000,
+            cooldown * 0.36,
+          );
           this.a = face;
         }
         this.wind = max(0, this.wind - dt);
-        if (this.wind > 0) continue;
-        this.cd[id] = max(0.05, cooldown - min(0.11, cooldown * 0.3));
-        this.impact = min(0.13, cooldown * 0.48);
+        if (this.wind > 1e-8) continue;
+        this.wind = 0;
+        this.cd[id] = max(
+          dt,
+          cooldown - (Math.ceil(this.windDuration / dt - 1e-8) - 1) * dt,
+        );
+        this.impactDuration = this.impact = min(
+          motions[this.cfg.role].recover / 1000,
+          cooldown * 0.57,
+        );
         this.a = face;
         // NEVER overwrite this.facingLeft toward a monster!
         this.events.fire = true;
+        this.events.weapon = id;
       } else {
         this.cd[id] = cooldown;
+        if (!this.events.weapon) this.events.weapon = id;
       }
 
-      const dirs = this.hasArc(1) ? [face, face + PI] : [face];
+      const dirs =
+        this.hasArc(1) && id !== "unionForge" ? [face, face + PI] : [face];
+      const swept = dirs.length > 1 ? new Set<Mob>() : null;
       let count = 0;
 
       switch (id) {
@@ -1716,25 +2317,44 @@ export class Run {
         case "bloodBlade":
         case "unionForge": {
           const range =
-            (id === "unionForge" ? 9.6 : 7.8 + 0.2 * n + 0.35 * this.n("edge")) *
-            wArea;
+            id === "unionForge"
+              ? min(10, 7.1 * wArea)
+              : min(
+                  9.2,
+                  ((id === "bloodBlade" ? 4.55 : 5.25) +
+                    0.19 * n +
+                    0.18 * this.n("edge")) *
+                    wArea,
+                );
           const span =
             id === "unionForge"
               ? PI
-              : (id === "bloodBlade" ? 1.15 : 1.32) +
-                0.14 * n +
-                (this.hasArc(10) && isMain ? 0.35 : 0);
+              : (id === "bloodBlade" ? 0.71 : 0.83) +
+                0.06 * n +
+                (this.hasArc(10) && isMain ? 0.23 : 0);
           for (const dir of dirs) {
-            this.effect(this, id === "unionForge" ? "evoSlash" : "slash", range, dir, span);
+            this.effect(
+              this,
+              id === "unionForge"
+                ? "evoSlash"
+                : id === "sword"
+                  ? "swordTrail"
+                  : "bloodTrail",
+              range,
+              dir,
+              span,
+              isMain,
+            );
             this.near(this, range + 1.6, (e) => {
               const b = atan2(e.z - this.z, e.x - this.x),
                 d = dist(e, this);
-              if (d <= range + e.r && (d < 1.1 || cos(b - dir) >= cos(span))) {
-                this.hit(
-                  e,
-                  (dmg + 5 * this.n("edge")) * (u ? 1.4 : 1),
-                  id,
-                );
+              if (
+                !swept?.has(e) &&
+                d <= range + e.r &&
+                (d < 1.1 || cos(b - dir) >= cos(span))
+              ) {
+                swept?.add(e);
+                this.hit(e, (dmg + 5 * this.n("edge")) * (u ? 1.4 : 1), id);
                 if (id === "unionForge") {
                   e.vuln = max(e.vuln, 0.25);
                   e.vulnEnd = 4;
@@ -1742,7 +2362,8 @@ export class Run {
                 count++;
                 if (e.kind !== 3 && e.tag !== "relic" && e.speed) {
                   const kb =
-                    (n >= 6 ? 1.35 : 0.95) * (this.hero.id === "knight" ? 1.5 : 1);
+                    (n >= 6 ? 1.35 : 0.95) *
+                    (this.hero.id === "knight" ? 1.5 : 1);
                   e.x += cos(b) * kb;
                   e.z += sin(b) * kb;
                   this.bound(e);
@@ -1753,19 +2374,27 @@ export class Run {
           break;
         }
         case "hammer": {
-          const range = (5.4 + 0.22 * n + 0.25 * this.n("edge")) * area;
-          const span = 1.05 + 0.08 * n;
+          const range = min(
+            8,
+            (4.2 + 0.18 * n + 0.17 * this.n("edge")) * wArea,
+          );
+          const span = 0.86 + 0.055 * n;
           for (const dir of dirs) {
             const impactPt = {
               x: this.x + cos(dir) * (range * 0.58),
               z: this.z + sin(dir) * (range * 0.58),
             };
-            this.effect(impactPt, "ring", range * 0.65);
-            this.effect(this, "slash", range, dir, span);
+            this.effect(impactPt, "slam", range * 0.42);
+            this.effect(this, "slash", range, dir, span, isMain);
             this.near(this, range + 1.4, (e) => {
               const b = atan2(e.z - this.z, e.x - this.x),
                 d = dist(e, this);
-              if (d <= range + e.r && (d < 1.2 || cos(b - dir) >= cos(span))) {
+              if (
+                !swept?.has(e) &&
+                d <= range + e.r &&
+                (d < 1.2 || cos(b - dir) >= cos(span))
+              ) {
+                swept?.add(e);
                 this.hit(e, dmg * (u ? 1.35 : 1), id);
                 if (u) {
                   e.vuln = max(e.vuln, 0.25);
@@ -1784,16 +2413,25 @@ export class Run {
           break;
         }
         case "dagger": {
-          const range = (4.4 + 0.2 * n + 0.3 * this.n("edge")) * area;
-          const strikes = (n >= 7 ? 3 : n >= 4 ? 2 : 1) + extra;
+          const range = min(
+            6,
+            (3.12 + 0.14 * n + 0.14 * this.n("edge")) * wArea,
+          );
+          const strikes = (n >= 7 ? 3 : n >= 4 ? 2 : 1) + wExtra;
           for (const dir of dirs) {
-            this.effect(this, "slash", range, dir, 0.55);
+            this.effect(this, "slash", range, dir, 0.55, isMain);
             const hits: Mob[] = [];
             this.near(this, range + 1.0, (e) => {
               const b = atan2(e.z - this.z, e.x - this.x),
                 d = dist(e, this);
-              if (d <= range + e.r && (d < 1.1 || cos(b - dir) >= cos(0.65)))
+              if (
+                !swept?.has(e) &&
+                d <= range + e.r &&
+                (d < 1.1 || cos(b - dir) >= cos(0.55))
+              ) {
+                swept?.add(e);
                 hits.push(e);
+              }
             });
             hits.sort((p, q) => dist(p, this) - dist(q, this));
             for (let j = 0; j < strikes; j++) {
@@ -1810,13 +2448,26 @@ export class Run {
         case "thornRing":
         case "martyrHeart":
         case "unionCrown": {
-          const range =
+          const range = min(
+            id === "unionCrown" ? 9 : 7.8,
             (id === "aura" || id === "unionCrown"
-              ? 3.8 + 0.72 * n
+              ? 3.05 + 0.39 * n
               : id === "martyrHeart"
-                ? 3.4 + 0.35 * n
-                : 2.5 + 0.18 * n) * area;
-          this.effect(this, id === "thornRing" ? "frost" : "ring", range);
+                ? 2.88 + 0.26 * n
+                : 2.38 + 0.16 * n) * wArea,
+          );
+          this.effect(
+            this,
+            id === "thornRing" || id === "unionCrown"
+              ? "thorns"
+              : id === "martyrHeart"
+                ? "soulWave"
+                : "holyWave",
+            range,
+            face,
+            0,
+            isMain,
+          );
           const missingRatio = max(0, 1 - this.hp / max(1, this.max));
           const martyrBonus = id === "martyrHeart" ? 1 + missingRatio * 1.2 : 1;
           this.near(this, range, (e) => {
@@ -1832,7 +2483,9 @@ export class Run {
             }
             this.hit(
               e,
-              dmg * martyrBonus * ((id === "aura" && u) || id === "unionCrown" ? 1.5 : 1),
+              dmg *
+                martyrBonus *
+                ((id === "aura" && u) || id === "unionCrown" ? 1.5 : 1),
               id,
             );
             count++;
@@ -1841,15 +2494,23 @@ export class Run {
         }
         case "bolt":
         case "curseBrand": {
-          const range = 12 * area;
+          const range = min(15, (8.6 + 0.42 * n) * wArea);
           const targets: Mob[] = [];
           this.near(this, range, (e) => targets.push(e));
           const maxTargets =
-            n + 1 + extra + (u ? 2 : 0) + (id === "bolt" && this.has(4) ? 1 : 0);
+            n +
+            1 +
+            wExtra +
+            (u ? 2 : 0) +
+            (id === "bolt" && this.has(4) ? 1 : 0);
           for (const e of targets
             .sort((p, q) => dist(p, this) - dist(q, this))
             .slice(0, maxTargets)) {
-            this.effect(e, id === "bolt" ? "bolt" : "ring", id === "bolt" ? 0.6 : 1.4);
+            this.effect(
+              e,
+              id === "bolt" ? "bolt" : "curseMark",
+              id === "bolt" ? 0.6 : 1.4,
+            );
             if (id === "bolt" && u) this.freezeMob(e, 0.5);
             if (id === "curseBrand") {
               e.vuln = max(e.vuln, u ? 0.4 : 0.25);
@@ -1865,7 +2526,17 @@ export class Run {
         case "unionSamsara": {
           for (const v of this.orbs) {
             if (v.kind !== id) continue;
-            this.near(v, 1.35 * area, (e) => {
+            const radius = 1.12 * wArea;
+            if (isMain)
+              this.effect(
+                v,
+                "orbitPulse",
+                radius,
+                atan2(v.z - this.z, v.x - this.x),
+                0,
+                true,
+              );
+            this.near(v, radius, (e) => {
               this.hit(e, dmg, id);
               count++;
               if (id === "goldTome" && e.kind !== 3 && e.speed) {
@@ -1883,7 +2554,10 @@ export class Run {
           const mainExtra = this.hasArc(10) && isMain ? 2 : 0;
           const num =
             (id === "bow" || id === "unionEquinox"
-              ? 1 + Number(n >= 3) + Number(n >= 5) + (id === "unionEquinox" ? 2 : 0)
+              ? 1 +
+                Number(n >= 3) +
+                Number(n >= 5) +
+                (id === "unionEquinox" ? 2 : 0)
               : id === "fireball" || id === "frostStaff"
                 ? 1 + Number(n >= 5) + Number(n >= 8)
                 : id === "axe"
@@ -1900,7 +2574,10 @@ export class Run {
               id,
               dir,
               num,
-              dmg + (id === "bow" || id === "unionEquinox" ? 4 * this.n("edge") : 0),
+              dmg +
+                (id === "bow" || id === "unionEquinox"
+                  ? 4 * this.n("edge")
+                  : 0),
             );
           }
         }
@@ -1913,7 +2590,11 @@ export class Run {
       const r = min(8.5, this.magnetRange * 0.85);
       this.effect(this, "ring", r);
       this.near(this, r, (e) =>
-        this.hit(e, 14 + this.amountBonus * 6 + this.n("magnet") * 4, "curseBrand"),
+        this.hit(
+          e,
+          14 + this.amountBonus * 6 + this.n("magnet") * 4,
+          "curseBrand",
+        ),
       );
     }
   }
@@ -1934,19 +2615,22 @@ export class Run {
         b.a = atan2(this.z - b.z, this.x - b.x);
         if (dist(this, b) < 0.65) b.life = 0;
       }
-      const baseSpeed = b.bad
-        ? 5.2
-        : id === "axe"
-          ? b.back
-            ? 24
-            : 14
-          : 22;
-      const step = dt * baseSpeed * (b.bad ? 1 : pSpd);
+      const baseSpeed = b.bad ? 5.2 : id === "axe" ? (b.back ? 24 : 14) : 22;
+      const step = dt * baseSpeed * (b.bad ? (this.cfg.siege ? 0.8 : 1) : pSpd);
       b.x += step * cos(b.a);
       b.z += step * sin(b.a);
       b.life -= dt;
 
       if (b.bad) {
+        let hitPillar = false;
+        for (const [px, pz] of this.pillars) {
+          if ((b.x - px) ** 2 + (b.z - pz) ** 2 < 1.35) {
+            b.life = 0;
+            hitPillar = true;
+            break;
+          }
+        }
+        if (hitPillar) continue;
         if (dist(b, this) < 0.62) {
           this.hurt(b.damage);
           b.life = 0;
@@ -1957,7 +2641,12 @@ export class Run {
       }
 
       this.near(b, 2.5, (e) => {
-        if (b.life <= 0 || b.left <= 0 || dist(e, b) > e.r + 0.28) return;
+        if (
+          b.life <= 0 ||
+          b.left <= 0 ||
+          dist(e, b) > e.r + 0.28 * (1 + (this.lbBonus[id]?.area ?? 0))
+        )
+          return;
         const last = b.hit.get(e);
         if (
           last !== undefined &&
@@ -1975,8 +2664,8 @@ export class Run {
               (1.1 + 0.12 * n) *
               (n >= 4 ? 1.45 : 1) *
               (u ? 1.75 : 1) *
-              this.areaMult;
-          this.effect(b, "ring", r);
+              min(1.65, this.areaMult * (1 + (this.lbBonus[id]?.area ?? 0)));
+          this.effect(b, "fireWave", r);
           let hits = 0;
           this.near(b, r, (q) => {
             this.hit(q, b.damage, id);
@@ -1985,7 +2674,8 @@ export class Run {
           this.peak = max(this.peak, hits);
           if (u) this.zone(b, r, "fire", 3 * this.durationMult);
         } else {
-          const bossBow = e.kind === 3 && (id === "bow" || id === "unionEquinox");
+          const bossBow =
+            e.kind === 3 && (id === "bow" || id === "unionEquinox");
           this.hit(
             e,
             b.damage * (bossBow ? (b.volley.has(e) ? 0.34 : 0.66) : 1),
@@ -2028,33 +2718,133 @@ export class Run {
     this.ammo = this.ammo.filter((b) => b.life > 0);
   }
 
+  get stage() {
+    return stages[this.cfg.map];
+  }
+  get enemyPace() {
+    return this.stage.foe * (this.cfg.siege ? 0.8 : 1);
+  }
+  getWaveSpec(t = this.time) {
+    const base = this.getSpawnSpec(t);
+    const minute = Math.min(17, floor(max(t, 0) / 60));
+    const pressure = t >= 1080 ? 1 : this.stage.pressure[minute] / 100;
+    const scale =
+      this.stage.density * pressure * (this.cfg.siege && t < 120 ? 2 : 1);
+    const cap = min(this.map.entityCap - 26, Math.ceil(base.cap * scale));
+    return {
+      cap,
+      interval: max(0.16, base.interval / sqrt(pressure)),
+      batch: max(1, Math.round((base.batch * scale) / sqrt(pressure))),
+      mobs: this.stage.mobs[t >= 1080 ? 16 : minute],
+    };
+  }
+
+  private assault(idx: number) {
+    const map = this.cfg.map,
+      alt = idx % 2,
+      n = min(20, 10 + this.T * 2);
+    const id =
+      this.map.enemies[
+        [
+          [0, 3],
+          [1, 0],
+          [0, 4],
+          [4, 0],
+          [0, 4],
+        ][map][alt]
+      ];
+    this.msg(
+      this.stage.attacks[alt] +
+        " · " +
+        [
+          ["侧移避开", "突破缺口"],
+          ["贴轨变线", "沿缺口穿行"],
+          ["寻找生路", "避开交点"],
+          ["横移躲闪", "穿过裂隙"],
+          ["切出夹角", "冲出包围"],
+        ][map][alt],
+    );
+    const axis = map === 1 ? 0 : map === 3 ? PI / 2 : this.rng() * TAU;
+    for (let j = 0; j < n && this.en.length < this.map.entityCap - 4; j++) {
+      const ring = map === 2 ? !alt : alt && map !== 1 && map !== 3;
+      if (ring) {
+        // Leave a navigable sector.
+        const a = axis + ((j + 1) * TAU) / (n + 2);
+        this.spawn(id, a, map === 2 ? 11 : 13.5, "ring");
+        continue;
+      }
+      const split = map === 1 || map === 2 || map === 4;
+      const row = split ? floor(j / 2) : j;
+      const a =
+        axis +
+        (split
+          ? (j % 2) * (map === 2 ? PI / 2 : map === 4 ? PI * 0.65 : PI)
+          : 0);
+      const front = this.point(17, a);
+      const dir = atan2(this.z - front.z, this.x - front.x);
+      const wall = alt && (map === 1 || map === 3);
+      const off = wall
+        ? (row - (split ? n / 2 : n) / 2) * (split ? 2.6 : 1.45)
+        : (row - (split ? n / 2 : n) / 2) * 0.86;
+      if (wall && abs(off) < 1.6) continue;
+      const depth = wall ? 0 : (row % 3) * 1.25;
+      const pos = {
+        x: front.x - sin(dir) * off - cos(dir) * depth,
+        z: front.z + cos(dir) * off - sin(dir) * depth,
+      };
+      this.bound(pos);
+      if (dist(pos, this) < 7) continue;
+      const e = this.spawn(id, dir, 0, wall ? "ring" : "swarm", -1, pos);
+      const speed = wall ? 2.35 : 6.4;
+      e.dash = (wall ? 20 : 34) / speed / this.enemyPace;
+      e.dx = cos(dir) * speed;
+      e.dz = sin(dir) * speed;
+    }
+  }
+
   timeline() {
     const t = this.time,
       T = this.T;
-
-    // Progressive / Escalating Spawn Curve
     if (t >= this.nextSpawn) {
-      const spec = this.getSpawnSpec(t);
+      const spec = this.getWaveSpec(t);
       this.nextSpawn = t + spec.interval;
       this.refresh();
+      const local = this.pool.filter((f) =>
+        spec.mobs.includes(String(this.map.enemies.indexOf(f.id))),
+      );
+      const lane = this.cfg.map === 1 || this.cfg.map === 3;
       for (let j = 0; j < spec.batch && this.en.length < spec.cap; j++) {
-        const mobId =
-          this.cfg.map === 0 && t < 35 && this.rng() < 0.65
-            ? "wastelandbat"
-            : this.pick(this.pool).id;
+        const mob = this.pick(
+          local.length && this.rng() < 0.78 ? local : this.pool,
+        );
+        const a = lane
+          ? (this.cfg.map === 3 ? PI / 2 : 0) +
+            (this.rng() < 0.5 ? PI : 0) +
+            (this.rng() - 0.5) * 1.15
+          : this.rng() * TAU;
         this.spawn(
-          mobId,
-          this.rng() * TAU,
+          mob.id,
+          a,
           19 + this.rng() * 7,
           t >= 45 && this.rng() < min(0.08, 0.015 + 0.005 * T) ? "elite" : "",
         );
       }
     }
+    if (t >= this.nextEvent - 4 && t < this.nextEvent && !this.eventWarn) {
+      this.eventWarn = true;
+      this.msg(this.stage.attacks[this.eventIdx % 2] + " · 4 秒后突袭");
+    }
+    if (t >= this.nextEvent) {
+      this.assault(this.eventIdx++);
+      this.eventWarn = false;
+      this.nextEvent = this.stage.events[this.eventIdx] ?? this.nextEvent + 125;
+    }
 
     // Arcana VIII Mad Groove: periodically pull all gems & coins on map
     if (this.hasArc(8) && t >= this.nextGroove) {
       this.nextGroove += 60;
-      for (const p of this.drops) if (p.n > 0 || p.n === -2 || p.n === -3) p.pull = true;
+      for (const p of this.drops)
+        if (p.n > 0 || p.n === -2 || p.n === -3) p.pull = true;
       this.msg("狂乱律动 · 牵引全场秘宝");
     }
 
@@ -2069,14 +2859,25 @@ export class Run {
       this.arcanas.length < maxArcanas
     ) {
       this.arcanaBossIdx++;
-      this.spawn("armor", this.rng() * TAU, 15, "arcanaBoss", this.arcanaBossIdx);
+      this.spawn(
+        "armor",
+        this.rng() * TAU,
+        15,
+        "arcanaBoss",
+        this.arcanaBossIdx,
+      );
       this.msg("奥术守卫降临 · 击败获取奥术宝箱");
     }
 
     if (t >= this.nextLight) {
       this.nextLight = t + max(7, 14 / (1 + this.luck * 0.35));
       if (this.en.filter((e) => e.tag === "light").length < 4) {
-        const l = this.spawn("servant", this.rng() * TAU, 11 + this.rng() * 8, "light");
+        const l = this.spawn(
+          "servant",
+          this.rng() * TAU,
+          11 + this.rng() * 8,
+          "light",
+        );
         l.speed = 0;
         l.r = 0.55;
       }
@@ -2099,7 +2900,8 @@ export class Run {
     }
 
     if (t >= this.nextNamed) {
-      this.nextNamed += 150;
+      this.nextNamed =
+        this.stage.elites[++this.namedIdx] ?? this.nextNamed + 150;
       for (let j = 0; j < (this.rng() < min(0.45, T * 0.025) ? 2 : 1); j++) {
         const k = this.cfg.map * 4 + floor(this.rng() * 4);
         this.spawn(names[k].base, this.rng() * TAU, 16, "named", k);
@@ -2153,6 +2955,18 @@ export class Run {
       );
       this.msg(this.map.boss + " · 可选征服");
     }
+
+    // 18:00+ Endless Endgame Reaper Challenge (VS Red Death counterpart!)
+    if (!this.reaperWarn && t >= this.nextReaper - 10) {
+      this.reaperWarn = true;
+      this.msg("☠ 终焉钟声 · 十秒后【烬夜死神】降临！");
+    }
+    if (t >= this.nextReaper) {
+      this.reaperWarn = false;
+      this.nextReaper += 180;
+      this.spawn("wraith", this.rng() * TAU, 14, "reaper", 0);
+      this.msg("☠ 烬夜死神降临 · 双环与双圣徽共鸣可破不灭神躯！");
+    }
   }
 
   private special(e: Mob, a: number, d: number, x: number, z: number) {
@@ -2184,6 +2998,14 @@ export class Run {
     };
 
     e.cast = 4;
+    if (e.tag === "reaper") {
+      this.effect(e, "evoSlash", 7.5, a, PI);
+      if (d < 7.5) this.hurt(36, e);
+      ring("shot", 16);
+      rush(16);
+      e.cast = 2.8;
+      return;
+    }
     if (e.tag === "arcanaBoss") {
       ring("shot", 12);
       strike(false, 2);
@@ -2338,7 +3160,12 @@ export class Run {
     let a = atan2(this.z - e.z, this.x - e.x);
     const q = e.ai;
 
-    if (e.skill >= 0 && (e.cast -= dt) <= 0) this.special(e, a, d, x, z);
+    e.recovery = max(0, e.recovery - dt);
+    if (e.skill >= 0 && (e.cast -= dt) <= 0) {
+      e.releaseAngle = a;
+      this.special(e, a, d, x, z);
+      e.recovery = 0.36;
+    }
     if (e.hidden > 0) return;
 
     let speed =
@@ -2347,6 +3174,7 @@ export class Run {
           ? 7.8
           : 3.6
         : e.speed + (e.speed ? this.time * 0.007 : 0);
+    speed *= this.enemyPace;
     if (this.cfg.inverse) speed *= 1 + 0.005 * this.T;
     if (e.mods.includes("迅捷")) speed *= 1.35;
     if (e.boost > 0) speed *= 1.2;
@@ -2395,13 +3223,18 @@ export class Run {
 
     if (e.dash > 0) {
       e.dash -= dt;
-      e.x += e.dx * dt;
-      e.z += e.dz * dt;
+      e.x += e.dx * dt * this.enemyPace;
+      e.z += e.dz * dt * this.enemyPace;
+      if (e.tag === "swarm") e.heading = atan2(e.dz, e.dx);
       if (this.tick % 7 === 0 && (e.skill === 15 || e.tag === "boss"))
         this.zone(e, 1.8, "lava");
     } else if (d > e.r + 0.22) {
+      e.heading = speed < 0 ? a + PI : a;
       e.x += speed * cos(a) * dt;
       e.z += speed * sin(a) * dt;
+    }
+    if (e.kind !== 1 && e.kind !== 5 && e.tag !== "swarm") {
+      this.pushFromPillars(e, min(0.55, e.r * 0.65));
     }
     this.bound(e);
 
@@ -2459,7 +3292,7 @@ export class Run {
         if (n === -4) {
           for (const p of this.drops)
             if (p.n > 0 || p.n === -2 || p.n === -3) p.pull = true;
-          this.msg("贪婪之戒 · 吸附全图晶石");
+          this.msg("聚魂磁铁 · 吸附全图晶石与金币");
         }
         if (n === -5) {
           for (const e of this.en) this.freezeMob(e, 3.5);
@@ -2562,7 +3395,27 @@ export class Run {
 
     // Fixed stage ground passives (VS rule: can exceed 6-passive limit!)
     for (const si of this.stageItems) {
-      if (!si.taken && dist(this, si) < 1.25) {
+      if (si.taken) continue;
+      const distance = dist(this, si);
+      if (si.sentinel === "sleeping" && distance < 6) {
+        si.sentinel = "awake";
+        this.spawn(
+          "armor",
+          0,
+          0,
+          "sentinel",
+          -1,
+          this.point(2.8, Math.atan2(si.z - this.z, si.x - this.x), si),
+        );
+        this.msg("黄印守望者苏醒 · 拾取后仍会追击");
+      }
+      if (distance < 1.25) {
+        if (this.n(si.id) >= P[si.id].maxLevel) {
+          si.taken = true;
+          this.gold(25);
+          this.msg("秘宝已满级 · 转化为金币");
+          continue;
+        }
         si.taken = true;
         this.raise(si.id);
         this.events.pickup++;
@@ -2573,7 +3426,8 @@ export class Run {
     this.drops = this.drops.filter(
       (f) =>
         f.n !== 0 &&
-        (f.n === -8 ||
+        (f.n > 0 ||
+          f.n === -8 ||
           f.n === -11 ||
           f.n === -12 ||
           f.red ||
@@ -2620,7 +3474,12 @@ export class Run {
       let remove = this.drops.length - 900;
       this.drops = this.drops.filter(
         (f) =>
-          f.n === -8 || f.n === -11 || f.n === -12 || f.red || remove-- <= 0,
+          f.n > 0 ||
+          f.n === -8 ||
+          f.n === -11 ||
+          f.n === -12 ||
+          f.red ||
+          remove-- <= 0,
       );
     }
 
@@ -2641,7 +3500,14 @@ export class Run {
     if (this.state !== "play") return;
     this.tick++;
     this.time += dt;
-    this.events = { hit: false, fire: false, pickup: 0, chest: false };
+    this.events = {
+      hit: false,
+      fire: false,
+      weapon: "",
+      pickup: 0,
+      chest: false,
+      chestSlots: 0,
+    };
     this.inv -= dt;
     this.dodge -= dt;
     this.chill -= dt;
@@ -2650,11 +3516,47 @@ export class Run {
     this.goldFinger = max(0, this.goldFinger - dt);
     this.morphActive = max(0, this.morphActive - dt);
     this.morphCd = max(0, this.morphCd - dt);
+    this.corridorCd = max(0, this.corridorCd - dt);
+    this.shroudCd = max(0, this.shroudCd - dt);
     this.notice -= dt;
+
+    // Yellow Sign Endgame Resonances (Infinite Corridor & Crimson Shroud counterparts)
+    if (this.hasCorridor && !this.corridorAwake) {
+      this.corridorAwake = true;
+      this.corridorCd = 0.5;
+      this.msg("✦ 双环共鸣觉醒 · 【时空裂隙】周期冻结并斩削生命！");
+    }
+    if (this.hasShroud && !this.shroudAwake) {
+      this.shroudAwake = true;
+      this.msg("✦ 双圣徽共鸣觉醒 · 【猩红圣幕】承伤封顶并复仇爆裂！");
+    }
+    if (this.hasCorridor && this.corridorCd <= 0) {
+      this.corridorCd = max(2.8, 8.5 * this.cooldownMult);
+      const cr = 13.5 * this.areaMult;
+      const fullCorridor = this.n("silverRing") >= 9 && this.n("goldRing") >= 9;
+      this.effect(this, "corridor", cr);
+      this.near(this, cr, (e) => {
+        if (e.tag === "relic" || e.tag === "light") return;
+        this.freezeMob(e, 1.8);
+        const cut =
+          e.tag === "reaper"
+            ? e.hp * (fullCorridor ? 0.16 : 0.1)
+            : e.kind === 3
+              ? min(1400, e.hp * (fullCorridor ? 0.1 : 0.07))
+              : e.hp * (fullCorridor ? 0.5 : 0.38);
+        this.hit(e, max(12, cut), "corridor");
+      });
+    }
 
     // Nduja Chili directional flamethrower along manual facingAngle!
     if (this.chiliTimer > 0 && this.tick % 6 === 0) {
-      this.fire(this, "fireball", this.facingAngle + (this.rng() - 0.5) * 0.25, 1, 24);
+      this.fire(
+        this,
+        "fireball",
+        this.facingAngle + (this.rng() - 0.5) * 0.25,
+        1,
+        24,
+      );
     }
 
     // Ash Ascension Morph (Union + AshBox Lv.9 OR AllKing Lv.25)
@@ -2702,6 +3604,7 @@ export class Run {
     const old = { x: this.x, z: this.z };
     this.x += x * delta;
     this.z += z * delta;
+    this.pushFromPillars(this, 0.45);
     this.bound(this);
     const moved = dist(this, old);
     this.stats.move += moved;
@@ -2709,10 +3612,8 @@ export class Run {
 
     if (this.tick % 60 === 0 && this.hp > 0) {
       const rec =
-        0.6 * this.n("regen") +
-        0.4 * this.n("metaglioL") +
-        (this.save.bought[8] || 0) * 0.3 +
-        (this.hero.id === "monk" && this.tick % 300 === 0 ? 2 : 0);
+        this.naturalRecovery +
+        (this.hero.id === "monk" && this.tick % 300 === 0 ? 1.6 : 0);
       if (rec > 0) this.heal(rec);
     }
 
@@ -2756,7 +3657,7 @@ export class Run {
         this.hurt(24);
         if (m.ice) this.chill = 2;
       }
-      this.effect(m, "ring", m.r);
+      this.effect(m, m.ice ? "iceFall" : "fireFall", m.r);
       return false;
     });
 
@@ -2772,7 +3673,14 @@ export class Run {
     });
 
     this.bound(this);
-    this.en = this.en.filter((e) => e.hp > 0);
+    this.en = this.en.filter(
+      (e) =>
+        e.hp > 0 &&
+        (this.mapShape !== "open" ||
+          (e.tag &&
+            !["swarm", "ring", "elite", "light", "relic"].includes(e.tag)) ||
+          dist(this, e) < 54),
+    );
     if (this.hp <= 0) {
       this.state = "lost";
       return;
@@ -2789,8 +3697,19 @@ export class Run {
 
     if (this.state === "play" && this.xp >= this.need) {
       this.xp -= this.need;
-      this.need += 4;
       this.lv++;
+      // VS 3-tier escalating XP curve: snappy early game, solid midgame, prevents Lv.200 popup flood late!
+      this.need +=
+        (this.lv <= 20 ? 5 : this.lv <= 45 ? 9 : 16) +
+        (this.lv === 21 ? 10 : this.lv === 46 ? 20 : 0);
+      if (
+        this.hero.id === "flameKnight" &&
+        this.lv <= 61 &&
+        (this.lv - 1) % 12 === 0
+      ) {
+        this.max += 12;
+        this.heal(12);
+      }
       this.choices = this.candidates();
       if (this.choices[0] === "heal") {
         if (this.hp < this.max * 0.65) this.heal(60);
@@ -2798,6 +3717,7 @@ export class Run {
         this.choices = [];
       } else {
         this.state = "upgrade";
+        if (this.autoBreak) this.randomBreak(true);
       }
     }
   }
@@ -2830,6 +3750,24 @@ export class Run {
     s.coins += this.stats.gold;
     s.stones = this.stones;
     for (const k of Object.keys(m) as (keyof typeof m)[]) m[k] += this.stats[k];
+
+    // Record discovered Collection entries (evolutions, unions, gear, hidden relics)
+    const markSeen = (key: string) => {
+      if (!s.done.includes(key)) s.done.push(key);
+    };
+    for (const wid of this.evo) markSeen("evo:" + wid);
+    for (const uid of this.unions) markSeen("union:" + uid);
+    for (const gid of this.items) markSeen("gear:" + gid);
+    for (const pid of ["silverRing", "goldRing", "metaglioL", "metaglioR"]) {
+      if (this.n(pid) > 0) markSeen("found:" + pid);
+    }
+    if (this.reaperKills > 0) {
+      s.eggs ??= Array(roles.length).fill(0);
+      s.eggs[this.cfg.role] = min(
+        9999,
+        (s.eggs[this.cfg.role] || 0) + this.reaperKills,
+      );
+    }
 
     const add = (id: string, name: string, g = 0) => {
       if (!s.done.includes(id)) {
@@ -2915,10 +3853,13 @@ export class Run {
         add(
           "medal" + j,
           db.medals[j][0],
-          [100, 0, 0, 200, 0, 300, 0, 500, 400, 0][j],
+          [100, 0, 0, 200, 600, 300, 350, 500, 400, 0][j],
         );
       }
     });
+    if (this.reaperKills > 0) {
+      add("reaperSlayer", "弑神者 · 斩落烬夜死神", 500);
+    }
 
     // 22 Arcana unlocks (hero Lv.20 or 15-min stage clear)
     const hid = this.hero.id;

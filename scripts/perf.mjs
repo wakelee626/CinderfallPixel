@@ -46,6 +46,7 @@ try {
     );
     await p.addScriptTag({ content: script });
     console.log(width, await p.evaluate(() => window.go()));
+    if(width===1280)await p.screenshot({path:"screenshots/stress.png"});
     await p.close();
   }
 } finally {

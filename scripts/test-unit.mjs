@@ -19,6 +19,9 @@ const {
   readSave,
   persist,
   buy,
+  buyEgg,
+  eggBonus,
+  getCollectionProgress,
   refundPowerups,
   powerupPrice,
   toggleSeal,
@@ -48,9 +51,19 @@ const run = (role = 0, map = 0, diff = 0, arc = -1) =>
 
 // 1. Data scale aligned to ENRICHMENT.md V2.0 FULL (23 passives, 18 PowerUps)
 assert.deepEqual(
-  [roles, maps, names, foes, weapons, unions, passives, arcs, powerups, gear, mods].map(
-    (a) => a.length,
-  ),
+  [
+    roles,
+    maps,
+    names,
+    foes,
+    weapons,
+    unions,
+    passives,
+    arcs,
+    powerups,
+    gear,
+    mods,
+  ].map((a) => a.length),
   [22, 5, 20, 38, 16, 4, 23, 22, 18, 8, 7],
 );
 
@@ -63,9 +76,17 @@ assert.deepEqual(
   const leftMob = k.spawn("servant", Math.PI, 3, "", -1, { x: -3, z: 0 });
   const initHp = leftMob.hp;
   for (let i = 0; i < 40; i++) k.step(1 / 60, 0, 0);
-  assert.equal(k.facingAngle, 0, "Knight must not auto-turn toward monster behind");
+  assert.equal(
+    k.facingAngle,
+    0,
+    "Knight must not auto-turn toward monster behind",
+  );
   assert.equal(k.facingLeft, false, "Knight sprite must not auto-flip");
-  assert.equal(leftMob.hp, initHp, "Knight slash facing right must NOT hit enemy on left");
+  assert.equal(
+    leftMob.hp,
+    initHp,
+    "Knight slash facing right must NOT hit enemy on left",
+  );
 
   // Move left -> facingAngle flips to PI, facingLeft becomes true, slash hits left enemy!
   k.step(1 / 60, -1, 0);
@@ -80,21 +101,38 @@ assert.deepEqual(
   rg.nextSpawn = 999;
   rg.spawn("servant", Math.PI, 4, "", -1, { x: -4, z: 0 });
   for (let i = 0; i < 40 && rg.ammo.length === 0; i++) rg.step(1 / 60, 0, 0);
-  assert(rg.ammo.length >= 1, "Ranger must fire on cooldown without target lock");
+  assert(
+    rg.ammo.length >= 1,
+    "Ranger must fire on cooldown without target lock",
+  );
   assert.equal(rg.facingLeft, false, "Ranger must not auto-turn left");
-  assert(Math.cos(rg.ammo[0].a) > 0.99, "Ranger arrow must travel strictly along facingAngle (right)");
+  assert(
+    Math.cos(rg.ammo[0].a) > 0.99,
+    "Ranger arrow must travel strictly along facingAngle (right)",
+  );
 }
 
 // 3. Progressive / escalating monster spawn curve (no 345-bat flood at t=0!)
 {
   const r0 = run(0, 0);
-  assert(r0.en.length <= 22, `Initial enemies should be light, got ${r0.en.length}`);
+  assert(
+    r0.en.length <= 22,
+    `Initial enemies should be light, got ${r0.en.length}`,
+  );
   const s0 = r0.getSpawnSpec(0);
   const s90 = r0.getSpawnSpec(90);
   const s240 = r0.getSpawnSpec(240);
   const s600 = r0.getSpawnSpec(600);
-  assert(s0.interval > s90.interval && s90.interval > s240.interval && s240.interval >= s600.interval);
-  assert(s0.batch <= s90.batch && s90.batch <= s240.batch && s240.batch <= s600.batch);
+  assert(
+    s0.interval > s90.interval &&
+      s90.interval > s240.interval &&
+      s240.interval >= s600.interval,
+  );
+  assert(
+    s0.batch <= s90.batch &&
+      s90.batch <= s240.batch &&
+      s240.batch <= s600.batch,
+  );
   assert(s0.cap < s90.cap && s90.cap < s240.cap && s240.cap <= s600.cap);
 }
 
@@ -103,11 +141,18 @@ for (const w of weapons) {
   const r = run();
   r.level = { [w.id]: 8, [w.evolveWith]: 1 };
   r.cd[w.id] = 5;
-  assert(r.can(w.id), `Weapon ${w.id} should be evolvable with Lv.1 ${w.evolveWith}`);
+  assert(
+    r.can(w.id),
+    `Weapon ${w.id} should be evolvable with Lv.1 ${w.evolveWith}`,
+  );
   r.openChest();
   assert(r.evo.has(w.id), `Chest should evolve ${w.id}`);
   assert.equal(r.n(w.id), 1);
-  assert.equal(r.cd[w.id], 0, "Evolution should immediately reset weapon cooldown");
+  assert.equal(
+    r.cd[w.id],
+    0,
+    "Evolution should immediately reset weapon cooldown",
+  );
   r.state = "play";
   for (let i = 0; i < 60; i++) r.step(1 / 60, 1, 0);
   assert(Number.isFinite(r.hp));
@@ -124,7 +169,11 @@ for (const u of unions) {
   r.openChest();
   assert(r.unions.has(u.id), `Chest should forge union ${u.id}`);
   assert(r.merged.has(u.a) && r.merged.has(u.b));
-  assert.equal(r.owned(false, true), 1, "Union must merge into 1 slot and free 1 slot");
+  assert.equal(
+    r.owned(false, true),
+    1,
+    "Union must merge into 1 slot and free 1 slot",
+  );
   r.state = "play";
   for (let i = 0; i < 60; i++) r.step(1 / 60, 1, 0);
   assert(Number.isFinite(r.hp));
@@ -177,7 +226,10 @@ for (const u of unions) {
   const hpFire = fire.hp;
   r.hit(ice, 10, "fireball");
   r.hit(fire, 10, "fireball");
-  assert(hpIce - ice.hp > hpFire - fire.hp, "Fire must deal bonus damage vs ice-weak foe");
+  assert(
+    hpIce - ice.hp > hpFire - fire.hp,
+    "Fire must deal bonus damage vs ice-weak foe",
+  );
 }
 
 // 8. Five Maps Conquest, Guarded Chests, Boss, Evacuation & Settlement
@@ -302,7 +354,9 @@ for (let map = 0; map < 5; map++) {
   m = readSave();
   assert.equal(m.best[0], 500);
   persist(m);
-  assert(Object.keys(localStorage).some((k) => k.startsWith("pixelSave.backup")));
+  assert(
+    Object.keys(localStorage).some((k) => k.startsWith("pixelSave.backup")),
+  );
 }
 
 // 11. V1.1 Stage Ground Passives (>6 passives), Red Mega Gem (>400), Limit Break & Inverse Mode
@@ -336,12 +390,29 @@ for (let map = 0; map < 5; map++) {
   }
   rg.pickups(0.01);
   const redGem = rg.drops.find((d) => d.red);
-  assert(redGem && redGem.n >= 180, "Excess XP gems over 400 must merge into Red Mega Gem");
-  const totalXpAfter = rg.drops.reduce((acc, d) => acc + (d.n > 0 ? d.n : 0), 0);
-  assert.equal(totalXpAfter, 900, "Red Gem consolidation must lose ZERO experience");
+  assert(
+    redGem && redGem.n >= 180,
+    "Excess XP gems over 400 must merge into Red Mega Gem",
+  );
+  const totalXpAfter = rg.drops.reduce(
+    (acc, d) => acc + (d.n > 0 ? d.n : 0),
+    0,
+  );
+  assert.equal(
+    totalXpAfter,
+    900,
+    "Red Gem consolidation must lose ZERO experience",
+  );
 
   // Limit Break (Great Gospel)
-  const lb = new Run({ role: 0, map: 0, arc: -1, diff: 0, salt: "17", limitBreak: true });
+  const lb = new Run({
+    role: 0,
+    map: 0,
+    arc: -1,
+    diff: 0,
+    salt: "17",
+    limitBreak: true,
+  });
   lb.level = {
     sword: 1,
     bow: 1,
@@ -356,25 +427,72 @@ for (let map = 0; map < 5; map++) {
     haste: 5,
     cooldown: 5,
   };
-  for (const w of ["sword", "bow", "aura", "bolt", "fireball", "dagger"]) lb.evo.add(w);
+  for (const w of ["sword", "bow", "aura", "bolt", "fireball", "dagger"])
+    lb.evo.add(w);
   lb.state = "upgrade";
   lb.choices = lb.candidates();
-  assert(lb.choices.length > 0 && lb.choices[0].startsWith("lb:"), "Limit Break must offer lb: weapon upgrades");
+  assert(
+    lb.choices.length > 0 && lb.choices[0].startsWith("lb:"),
+    "Limit Break must offer lb: weapon upgrades",
+  );
   const targetWid = lb.choices[0].slice(3);
   lb.cd[targetWid] = 3;
   lb.choose(lb.choices[0]);
   assert.equal(lb.lbBonus[targetWid].lv, 1);
   assert.equal(lb.cd[targetWid], 0);
+  lb.state = "upgrade";
+  lb.choices = lb.candidates();
+  lb.banishes = 1;
+  assert(!lb.banishChoice(lb.choices[0]));
+  lb.lbBonus.sword = { lv: 3, might: 0, area: 0, cd: 0, amount: 0 };
+  assert.equal(lb.nextBreak("sword"), "伤害 +15%");
+  lb.lbBonus.bow = { ...lb.lbBonus.sword };
+  assert.equal(lb.nextBreak("bow"), "数量 +1");
+  lb.lbBonus = {
+    [targetWid]: { lv: 1, might: 0.15, area: 0, cd: 0, amount: 0 },
+  };
+  assert(lb.randomBreak(true));
+  lb.xp = lb.need;
+  lb.step(1 / 60, 0, 0);
+  assert.equal(lb.state, "play");
+  assert.equal(
+    Object.values(lb.lbBonus).reduce((s, b) => s + b.lv, 0),
+    3,
+  );
 
   // Inverse Mode (Gracia's Mirror) & Yellow Sign hidden endgame relics
-  const norm = new Run({ role: 0, map: 0, arc: -1, diff: 0, salt: "17", inverse: false });
-  const inv = new Run({ role: 0, map: 0, arc: -1, diff: 0, salt: "17", inverse: true });
-  assert(inv.greedMult >= norm.greedMult + 1.9, "Inverse mode must grant +200% Greed");
+  const norm = new Run({
+    role: 0,
+    map: 0,
+    arc: -1,
+    diff: 0,
+    salt: "17",
+    inverse: false,
+  });
+  const inv = new Run({
+    role: 0,
+    map: 0,
+    arc: -1,
+    diff: 0,
+    salt: "17",
+    inverse: true,
+  });
+  assert(
+    inv.greedMult >= norm.greedMult + 1.9,
+    "Inverse mode must grant +200% Greed",
+  );
   assert(inv.luck >= norm.luck + 0.09, "Inverse mode must grant +10% Luck");
   const mNorm = norm.spawn("servant", 0, 5);
   const mInv = inv.spawn("servant", 0, 5);
-  assert(mInv.maxHp >= mNorm.maxHp * 1.99, "Inverse mode must double enemy base HP");
-  assert(inv.stageItems.some((s) => s.id === "silverRing") && inv.stageItems.some((s) => s.id === "metaglioR"), "Yellow Sign hidden relics must spawn");
+  assert(
+    mInv.maxHp >= mNorm.maxHp * 1.99,
+    "Inverse mode must double enemy base HP",
+  );
+  assert(
+    inv.stageItems.some((s) => s.id === "silverRing") &&
+      inv.stageItems.some((s) => s.id === "metaglioR"),
+    "Yellow Sign hidden relics must spawn",
+  );
 
   // Guarded Character Coffin unlocks map character
   const cof = run(0, 0);
@@ -387,14 +505,20 @@ for (let map = 0; map < 5; map++) {
   cof.en = cof.en.filter((e) => e.tag !== "coffinGuard");
   cof.pickups(0.01);
   assert.equal(cof.coffin.opened, true);
-  assert(cof.save.done.includes(roles[cof.coffin.roleIdx].unlock), "Opening coffin must unlock hero");
+  assert(
+    cof.save.done.includes(roles[cof.coffin.roleIdx].unlock),
+    "Opening coffin must unlock hero",
+  );
 
   // Destructible Light Source + Little Clover / Nduja Chili / Gold Finger
   const ls = run(0, 0);
   ls.time = 20;
   ls.timeline();
   const lightObj = ls.en.find((e) => e.tag === "light");
-  assert(lightObj && lightObj.hp === 1, "Destructible light source should spawn");
+  assert(
+    lightObj && lightObj.hp === 1,
+    "Destructible light source should spawn",
+  );
   ls.hit(lightObj, 5, "sword");
   assert(ls.drops.length >= 1, "Breaking light source must drop pickup");
   ls.drop(ls, -13);
@@ -408,16 +532,32 @@ for (let map = 0; map < 5; map++) {
   mr.unions.add("unionForge");
   mr.level.ashBox = 9;
   mr.step(1 / 60, 0, 0);
-  assert.equal(mr.morphed, true, "Union + AshBox Lv.9 must trigger Ash Ascension Morph");
+  assert.equal(
+    mr.morphed,
+    true,
+    "Union + AshBox Lv.9 must trigger Ash Ascension Morph",
+  );
   assert(mr.morphActive > 0);
 
   const ss = fresh();
   assert(toggleSeal(ss, "bolt"));
-  assert.equal(allowed(ss, "bolt"), false, "Sealed weapon must be excluded by allowed()");
+  assert.equal(
+    allowed(ss, "bolt"),
+    false,
+    "Sealed weapon must be excluded by allowed()",
+  );
   assert(toggleSeal(ss, "bolt"));
-  assert.equal(allowed(ss, "bolt"), true, "Unsealed weapon must be allowed again");
+  assert.equal(
+    allowed(ss, "bolt"),
+    true,
+    "Unsealed weapon must be allowed again",
+  );
   for (let i = 0; i < MAX_SEALS; i++) assert(toggleSeal(ss, weapons[i].id));
-  assert.equal(toggleSeal(ss, weapons[MAX_SEALS].id), false, "Cannot exceed MAX_SEALS");
+  assert.equal(
+    toggleSeal(ss, weapons[MAX_SEALS].id),
+    false,
+    "Cannot exceed MAX_SEALS",
+  );
 }
 
 // 12. Deterministic Fixed-Salt Replay
@@ -434,6 +574,342 @@ for (let map = 0; map < 5; map++) {
   assert.deepEqual(a.drops, b.drops);
 }
 
+{
+  for (let map = 0; map < 5; map++) {
+    const r = new Run({
+      role: 0,
+      map,
+      arc: -1,
+      diff: 0,
+      salt: "17",
+      inverse: true,
+    });
+    const relics = r.stageItems.filter((i) => i.sentinel);
+    assert.equal(relics.length, 4);
+    for (const item of relics) {
+      r.x = item.x;
+      r.z = item.z;
+      r.pickups(0);
+      r.pickups(0);
+      assert.equal(r.n(item.id), 1);
+    }
+    assert.equal(r.en.filter((e) => e.tag === "sentinel").length, 4);
+  }
+  const r = run();
+  r.drops = Array.from({ length: 450 }, (_, i) => ({
+    x: 70 + (i % 10),
+    z: 0,
+    n: 2,
+    item: 0,
+    pull: false,
+  }));
+  r.pickups(0.01);
+  assert.equal(
+    r.drops.reduce((s, d) => s + d.n, 0),
+    900,
+  );
+  r.level = { sword: 1 };
+  r.banished.add("sword");
+  r.save.sealed = ["aura"];
+  r.lv = 3;
+  for (let i = 0; i < 100; i++) assert(!r.candidates().includes("aura"));
+  r.rng = () => 0.99;
+  r.openChest();
+  assert.equal(r.n("sword"), 1);
+  const item = r.stageItems[0];
+  r.level[item.id] = P[item.id].maxLevel;
+  r.x = item.x;
+  r.z = item.z;
+  r.state = "play";
+  r.pickups(0);
+  assert.equal(r.n(item.id), P[item.id].maxLevel);
+}
+
+// 13. V2.4 Enhancements: Weapon DPS Report, Upgrade Deltas, Golden Eggs, Collection, Distinct Maps, Waves, Resonances & Reaper
+{
+  // Weapon Damage & DPS Breakdown + Upgrade Delta Preview
+  const r = run(0, 0);
+  r.en = [];
+  const mob = r.spawn("servant", 0, 2);
+  r.time = 5;
+  r.hit(mob, 50, "sword");
+  const rep = r.getWeaponReport();
+  assert(
+    rep.length >= 1 &&
+      rep[0].id === "sword" &&
+      rep[0].dmg > 0 &&
+      rep[0].kills === 1,
+    "Weapon report must track damage, kills, DPS and share",
+  );
+  const upgPreview = r.describeUpgrade("sword");
+  assert(
+    upgPreview.includes("→") && upgPreview.includes("(+7)"),
+    "Weapon upgrade preview must show exact per-level delta",
+  );
+
+  // Golden Eggs purchase, stat bonus & disable toggle
+  const es = fresh();
+  es.coins = 20000;
+  assert.equal(buyEgg(es, 0, 2), 2);
+  assert.equal(es.coins, 10000);
+  assert.equal(es.eggs[0], 2);
+  assert(eggBonus(es, 0).hp > 0 && eggBonus(es, 0).might > 0);
+  const rWithEggs = new Run(
+    { role: 0, map: 0, arc: -1, diff: 0, salt: "17" },
+    es,
+  );
+  const mightWith = rWithEggs.mightMult;
+  es.eggsOff = true;
+  assert.equal(eggBonus(es, 0).hp, 0);
+  const rNoEggs = new Run(
+    { role: 0, map: 0, arc: -1, diff: 0, salt: "17" },
+    es,
+  );
+  assert(rWithEggs.max > rNoEggs.max && mightWith > rNoEggs.mightMult);
+
+  // 5 Distinct Map Geometries & Pillar Collision
+  const abyssRun = run(0, 1); // hallH: halfW=82, halfH=15
+  const testPt = { x: 50, z: 40 };
+  abyssRun.bound(testPt);
+  assert.equal(
+    testPt.x,
+    50,
+    "Abyss horizontal hall must allow x=50 (halfW=82)",
+  );
+  assert.equal(testPt.z, 15, "Abyss horizontal hall must clamp z to halfH=15");
+  const [px0, pz0] = abyssRun.pillars[0];
+  const nearPillar = { x: px0 + 0.1, z: pz0 };
+  abyssRun.pushFromPillars(nearPillar, 0.45);
+  assert(
+    Math.hypot(nearPillar.x - px0, nearPillar.z - pz0) >= 1.54,
+    "Pillar collision must smoothly push entity outside radius",
+  );
+
+  // Swarm & Encircling Wave Events
+  const wr = run(0, 0);
+  wr.time = 135;
+  wr.timeline();
+  assert(
+    wr.en.some((e) => e.tag === "swarm"),
+    "135s timeline must trigger Swarm Sweep wave event",
+  );
+  wr.time = 260;
+  wr.timeline();
+  assert(
+    wr.en.some((e) => e.tag === "ring"),
+    "260s timeline must trigger Encircling Ring wave event",
+  );
+
+  // Yellow Sign Resonances (Infinite Corridor & Crimson Shroud) + 18:00 Ashen Reaper
+  const yr = run(0, 0);
+  yr.en = [];
+  yr.level.silverRing = 9;
+  yr.level.goldRing = 9;
+  yr.level.metaglioL = 9;
+  yr.level.metaglioR = 9;
+  assert(yr.hasCorridor && yr.hasShroud);
+  yr.time = 1080;
+  yr.timeline();
+  const reaper = yr.en.find((e) => e.tag === "reaper");
+  assert(reaper && reaper.hp > 20000, "18:00 Endless must spawn Ashen Reaper");
+  reaper.x = yr.x + 2;
+  reaper.z = yr.z;
+  const rHpBefore = reaper.hp;
+  yr.step(1 / 60, 0, 0); // Triggers Corridor resonance pulse!
+  yr.corridorCd = 0;
+  yr.step(1 / 60, 0, 0);
+  assert(reaper.hp < rHpBefore, "Corridor resonance must cut Reaper HP");
+  const pHpBefore = yr.hp;
+  yr.inv = 0;
+  yr.hurt(500, reaper);
+  assert(
+    pHpBefore - yr.hp <= 10,
+    "Crimson Shroud resonance must cap incoming hit damage to <= 10",
+  );
+  yr.hit(reaper, 9999999, "corridor");
+  assert.equal(yr.reaperKills, 1);
+
+  // Medal reward fixes (#4 clean 10m -> 600g, #6 blood 50 -> 350g) & Collection Progress
+  yr.clean = true;
+  yr.save.stats.blood = 50;
+  yr.evo.add("sword");
+  yr.unions.add("unionForge");
+  yr.items.push(0);
+  const preProg = getCollectionProgress(yr.save);
+  yr.settle();
+  const postProg = getCollectionProgress(yr.save);
+  assert(
+    postProg.unlocked > preProg.unlocked,
+    "Collection progress must record evos/unions/gear",
+  );
+  assert.equal(
+    yr.save.eggs[0],
+    1,
+    "Killing Reaper must award +1 Golden Egg on settle",
+  );
+  assert(yr.save.done.includes("medal4") && yr.save.done.includes("medal6"));
+}
 console.log(
-  "OK: V2.0 FULL — 22 roles / 16 weapons+evos / 4 unions / 23 passives / 18 powerups / 22 arcanas / 5 coffins / light sources / gift / morph / seal / red gem / limit break / inverse / directional no-auto-turn",
+  "OK: V2.4 FULL — P0/P1/P2 + 4 fixes verified (DPS report / chest spectacle / 16-bit BGM / 22 dynamic roles / 5 arena shapes+pillars / swarm+ring waves / 3-tier XP / Corridor+Shroud+Reaper / Golden Eggs / Collection)",
 );
+
+// Compare measured main-weapon release intervals at 60Hz with pause panel.
+for (let role = 0; role < 22; role++) {
+  const r = run(role);
+  r.en = [];
+  const id = r.mainWeapon;
+  const start = r.attackPeriod(id);
+  for (const lv of [1, 8]) {
+    r.level[id] = lv;
+    r.level.cooldown = lv === 8 ? 5 : 0;
+    if (lv === 8) assert(r.attackPeriod(id) < start, id);
+    r.cd[id] = r.wind = 0;
+    const fire = [];
+    for (let i = 0; i < 360; i++) {
+      r.events.fire = false;
+      r.weapons(1 / 60);
+      if (r.events.fire) fire.push(i);
+    }
+    assert(fire.length >= 3);
+    for (let j = 1; j < fire.length; j++)
+      assert.equal(
+        fire[j] - fire[j - 1],
+        Math.round(60 * r.attackPeriod(id)),
+        id,
+      );
+  }
+}
+{
+  const r = run();
+  r.en = [];
+  const targets = [
+    [5, 0],
+    [6.7, 0],
+    [0, 3],
+    [-3, 0],
+  ].map(([x, z]) => r.spawn("armor", 0, 0, "", -1, { x: r.x + x, z: r.z + z }));
+  const before = targets.map((e) => e.hp);
+  r.index();
+  for (let i = 0; i < 16; i++) r.weapons(1 / 60);
+  assert.deepEqual(
+    targets.map((e, i) => e.hp < before[i]),
+    [true, false, false, false],
+  );
+  const cut = r.fx.find((f) => f.type === "swordTrail");
+  assert(Math.abs(cut.r - 5.44) < 0.001 && Math.abs(cut.span - 0.89) < 0.001);
+  r.level.cooldown = 5;
+  r.level.sword = 8;
+  r.level.area = 5;
+  r.level.ashBox = 8;
+  r.level.silverRing = 9;
+  r.lbBonus.sword = { cd: 0.6, area: 1.5 };
+  assert.equal(r.attackPeriod("sword"), 16 / 60);
+  assert.equal(r.areaMult, 1.8);
+}
+console.log(
+  "22 roles x 2 attack speeds, frontal cone, range and speed caps passed",
+);
+
+// Strike on release, projectile damage on arrival, orbit damage at the sampled orb position.
+for (let role = 0; role < 22; role++)
+  for (let d = 0; d < 8; d++) {
+    const r = run(role),
+      a = (d * Math.PI) / 4,
+      w = r.mainWeapon;
+    r.en = [];
+    r.facingAngle = a;
+    const orbit = ["scythe", "goldTome"].includes(w),
+      radial = ["aura", "martyrHeart", "thornRing"].includes(w);
+    const dist = orbit
+      ? w === "goldTome"
+        ? 3.2
+        : 2.78
+      : radial
+        ? 2
+        : w === "dagger"
+          ? 2.8
+          : 4;
+    const theta = orbit ? 0 : a;
+    const target = r.spawn("servant", 0, 0, "", -1, {
+      x: r.x + Math.cos(theta) * dist,
+      z: r.z + Math.sin(theta) * dist,
+    });
+    target.hp = target.maxHp = 1000;
+    r.index();
+    for (let t = 0; t < 25 && !r.events.fire; t++) {
+      assert.equal(target.hp, 1000);
+      r.weapons(1 / 60);
+      if (!r.events.fire) {
+        assert.equal(target.hp, 1000);
+        assert.equal(r.ammo.length, 0);
+      }
+    }
+    assert(r.events.fire);
+    assert.equal(r.impact, r.impactDuration);
+    if (r.ammo.length) {
+      assert.equal(target.hp, 1000);
+      for (let t = 0; t < 32 && target.hp === 1000; t++) r.bullets(1 / 60);
+    } else if (orbit) {
+      const event = r.fx.find((f) => f.type === "orbitPulse");
+      assert.equal(event.x, r.orbs[0].x);
+      assert.equal(event.z, r.orbs[0].z);
+    }
+    assert(target.hp < 1000, w + " " + role + " " + d);
+    assert(
+      r.fx.some((f) => f.type === "contact" || f.type === "bladeHit"),
+      w,
+    );
+  }
+console.log("176 attack timing and hit samples passed");
+
+for (let i = 0; i < 5; i++) {
+  const r = run(0, i);
+  const p = { x: 1000, z: 2000 };
+  r.bound(p);
+  if (!i) assert.equal(p.z, 2000);
+  else assert(Math.abs(p.x) <= r.halfW && Math.abs(p.z) <= r.halfH);
+  for (const v of [...r.stageItems, r.coffin]) {
+    const pos = { ...v };
+    r.bound(pos);
+    assert.deepEqual(pos, v);
+    assert(r.pillars.every(([x, z]) => Math.hypot(x - v.x, z - v.z) > 1.6));
+  }
+  assert.equal(r.stage.pressure.length, 18);
+  assert.equal(r.stage.mobs.length, 18);
+  for (let j = 0; j < 18; j++) {
+    const w = r.getWaveSpec(j * 60);
+    assert(w.cap < r.map.entityCap && w.interval > 0 && w.batch > 0);
+    assert([...w.mobs].every((d) => r.map.enemies[+d]));
+  }
+  for (const t of r.stage.events) {
+    r.en = [];
+    r.time = t;
+    r.timeline();
+    const formation = r.en.filter((e) => ["ring", "swarm"].includes(e.tag));
+    assert(formation.length >= 5);
+    assert(
+      formation.every(
+        (e) => r.map.enemies.includes(e.id) && Math.hypot(e.x, e.z) >= 7,
+      ),
+    );
+  }
+  const siege = new Run({ ...r.cfg, siege: true });
+  assert.equal(siege.greedMult, r.greedMult / 2);
+  assert(siege.getWaveSpec(0).cap >= r.getWaveSpec(0).cap * 2 - 1);
+  assert.deepEqual(siege.getWaveSpec(120), r.getWaveSpec(120));
+}
+const wild = run();
+assert(wild.getWaveSpec(660).cap > 2 * wild.getWaveSpec(600).cap);
+assert(wild.getWaveSpec(660).interval < wild.getWaveSpec(720).interval);
+console.log("Stage schedules and landmarks passed");
+
+for (let i = 1; i < 5; i++) {
+  const r = run(0, i);
+  r.x = r.halfW;
+  r.z = r.halfH;
+  r.bound(r);
+  for (let angle = 0; angle < 6.28; angle += 0.035) {
+    const v = r.point(19, angle);
+    assert(Math.hypot(v.x - r.x, v.z - r.z) >= 7);
+  }
+}

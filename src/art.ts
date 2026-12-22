@@ -1,13 +1,19 @@
+import contactUrl from "./assets/contact.png";
+import signatures from "./data/weapon-fx.json";
+import weaponAtlas from "./assets/weapon-fx.png";
+const weaponFX = new Image();
+weaponFX.dataset.weaponFx = "true";
+weaponFX.src = weaponAtlas;
+import actorUrls from "./sprites/sheets";
+import frames from "./sprites/index.json";
 import { Run } from "./game";
 import { W, P, arcs, skillIconIndex } from "./data";
-import portraitURL from "./assets/portraits.png";
-import heroURL from "./assets/heroes.png";
-import enemyURL from "./assets/enemies.png";
-import enemyExtraURL from "./assets/enemies-extra.png";
-import weaponsIconsURL from "./assets/weapons-icons.png";
-import passivesIconsURL from "./assets/passives-icons.png";
-import monstersPixelURL from "./assets/monsters-pixel.png";
-import itemsPixelURL from "./assets/items-pixel.png";
+import court0 from "./assets/court-0.png";
+import court1 from "./assets/court-1.png";
+import spellsURL from "./assets/spells.png";
+import weaponsIconsURL from "./assets/arms.png";
+import passivesIconsURL from "./assets/charms.png";
+import itemsPixelURL from "./assets/spoils.png";
 import worldPixelURL from "./assets/world-pixel.png";
 import tilesPixelURL from "./assets/tiles-pixel.png";
 
@@ -58,24 +64,20 @@ const light = "#ffe3a0",
   ink = "#100c0f";
 
 const [
-  portraits,
-  hero,
-  enemies,
-  enemiesExtra,
+  portraitA,
+  portraitB,
+  spells,
   weaponsIconsImg,
   passivesIconsImg,
-  monstersPixelImg,
   itemsPixelImg,
   worldPixelImg,
   tilesPixelImg,
 ] = [
-  portraitURL,
-  heroURL,
-  enemyURL,
-  enemyExtraURL,
+  court0,
+  court1,
+  spellsURL,
   weaponsIconsURL,
   passivesIconsURL,
-  monstersPixelURL,
   itemsPixelURL,
   worldPixelURL,
   tilesPixelURL,
@@ -85,15 +87,127 @@ const [
   return image;
 });
 
+const actors = actorUrls.map((src, index) => {
+  const img = new Image();
+  img.dataset.actor = String(index);
+  img.src = src;
+  return img;
+});
+const impacts = new Image();
+impacts.src = contactUrl;
+function burst(
+  row: number,
+  x: number,
+  y: number,
+  t: number,
+  size: number,
+  alpha = 1,
+  a = 0,
+) {
+  ctx.save();
+  ctx.translate(Math.round(x), Math.round(y));
+  ctx.rotate(a);
+  ctx.globalAlpha *= alpha;
+  ctx.drawImage(
+    impacts,
+    Math.min(7, Math.max(0, floor(t * 8))) * 96,
+    row * 96,
+    96,
+    96,
+    -size / 2,
+    -size / 2,
+    size,
+    size,
+  );
+  ctx.restore();
+}
+const skillFx = [
+  3, 5, 9, 8, 4, 6, 5, 3, 8, 1, 3, 9, 7, 6, 0, 6, 5, 3, 9, 5, 4, 9, 8, 8, 8, 3,
+  4, 4, 4, 4, 2, 1, 5, 7,
+];
+function castFx(
+  row: number,
+  x: number,
+  y: number,
+  a: number,
+  wind: number,
+  recovery: number,
+  r: number,
+) {
+  const fx = skillFx[row],
+    color = [
+      "#ffd686",
+      "#f0bb83",
+      "#ff7766",
+      "#ff7144",
+      "#92edff",
+      "#d482ff",
+      "#ae9dff",
+      "#ffe783",
+      "#ff6430",
+      "#bd9cff",
+    ][fx];
+  if (wind > 0) {
+    const t = 1 - wind / 0.36;
+    // Converging motes and a directional warning for lunges.
+    for (let n = 0; n < 12; n++) {
+      const theta = (n * PI) / 6 + t,
+        radius = r * (1.6 - t);
+      rect(
+        x + cos(theta) * radius,
+        y + sin(theta) * radius * 0.62 - t * 10,
+        2,
+        2,
+        color,
+      );
+    }
+    if ([0, 7, 16, 17, 25, 28, 30].includes(row)) {
+      for (let k = 1; k < 9; k++)
+        rect(x + cos(a) * k * 9, y + sin(a) * k * 9, 2 + t * 2, 2, color);
+    }
+    if ([2, 4, 5, 8, 15, 19, 24, 27, 33].includes(row))
+      burst(
+        18,
+        x,
+        y + r * 0.25,
+        t,
+        r * 2.4,
+        vfxPrefs.opacity * (0.36 + t * 0.42),
+      );
+    glow(x, y - 10, r * 0.7, color + "55");
+  } else if (recovery > 0) {
+    const t = 1 - recovery / 0.36;
+    if (row === 18 || row === 20) {
+      burst(
+        19,
+        x + cos(a) * r,
+        y + sin(a) * r - r * 0.4,
+        t,
+        r * 3,
+        vfxPrefs.opacity,
+      );
+      return;
+    }
+    burst(
+      fx,
+      x + cos(a) * r * 0.32,
+      y + sin(a) * r * 0.32 - (fx === 3 || fx === 8 ? r * 0.7 : r * 0.22),
+      t,
+      r * 3.2,
+      vfxPrefs.opacity * (1 - 0.65 * t),
+    );
+  }
+}
 export const readyAssets = Promise.all(
   [
-    portraits,
-    hero,
-    enemies,
-    enemiesExtra,
+    impacts,
+    weaponFX,
+    ...actors,
+    portraitA,
+    portraitB,
+    spells,
     weaponsIconsImg,
     passivesIconsImg,
-    monstersPixelImg,
     itemsPixelImg,
     worldPixelImg,
     tilesPixelImg,
@@ -159,7 +273,7 @@ export function skillIconUrl(index: number): string {
 
 const itemUrlCache = new Map<number, string>();
 export function itemIconUrl(slot: number): string {
-  const idx = Math.max(0, Math.min(15, slot));
+  const idx = Math.max(0, Math.min(23, slot));
   const hit = itemUrlCache.get(idx);
   if (hit) return hit;
   const c = document.createElement("canvas");
@@ -196,218 +310,86 @@ export function getChestImageUrl(): string {
   return chestUrlMemo;
 }
 
-type Frame = [number, number, number, number, number];
-const poses: Frame[][] = [
-  [
-    [18, 10, 292, 300, 178],
-    [330, 10, 601, 300, 488],
-    [633, 10, 922, 300, 795],
-    [959, 10, 1230, 300, 1101],
-    [26, 316, 263, 622, 166],
-    [311, 302, 582, 620, 470],
-    [615, 334, 1003, 618, 769],
-    [970, 340, 1238, 619, 1096],
-  ],
-  [
-    [20, 640, 295, 929, 165],
-    [325, 640, 591, 929, 483],
-    [640, 640, 927, 929, 790],
-    [964, 641, 1220, 929, 1090],
-    [30, 942, 274, 1250, 155],
-    [333, 938, 592, 1250, 449],
-    [632, 930, 924, 1250, 754],
-    [942, 931, 1228, 1250, 1064],
-  ],
-];
-
-const rows = [
-  [0, 334],
-  [336, 631],
-  [631, 1001],
-  [1001, 1448],
-];
-
-const extraEnemyFrames: Record<number, [Frame, Frame]> = {
-  4: [
-    [41, 85, 437, 465, 239],
-    [538, 110, 987, 463, 762],
-  ],
-  5: [
-    [77, 609, 420, 958, 248],
-    [611, 532, 941, 957, 776],
-  ],
-};
-
-const ramps = [
-  "100f19 1c1a26 302e3b 494955 737684 9b9da1 c4c3b5 f3edcb",
-  "160f17 291820 44222a 6b2828 9e3826 cc5330 f68a45 ffd798",
-  "150f16 251923 3e292a 5b3a30 84503a af7450 e1a365 ffe2a2",
-  "10161c 192023 293436 3e514c 617063 889179 bbb993 f2dca7",
-  "12121a 211c24 382f31 564643 776357 9a856e c5ac88 f9dea7",
-].map((s) => s.split(" ").map((hex) => parseInt(hex, 16)));
-
-let classId = 0;
-let bossDye = 0;
-const dyes = [
-  0, 0, 0x9971ec, 0x6887b7, 0xf6c760, 0xb84a2e, 0x56c6a7, 0xc48e4c, 0xe46132,
-  0x74b447, 0xf2522e, 0x58c4f6, 0xe8b938, 0xd84654, 0x8f56d4, 0x67d2b4,
-  0x8e9bb0, 0x5cd88d, 0xffaa44, 0x4f5f8c, 0x9c6cf0, 0xffdf78,
-];
-// Distinct pixel dyes for the 5 Map Final Bosses + Violet Arcana Boss
-const bossDyes = [0, 0x9a5ef2, 0x4ca864, 0xff5424, 0x66ccff, 0xc470ff];
-
-const cache = new Map<string, HTMLCanvasElement>();
-
-function indexed(
-  img: HTMLImageElement,
-  l: number,
-  t: number,
-  width: number,
-  height: number,
-  w: number,
-  h: number,
-) {
-  const dyeVal =
-    img === hero || img === portraits ? dyes[classId] || 0 : img === enemies ? bossDye : 0;
-  const id = [
-    dyeVal,
-    img.naturalWidth,
-    img.naturalHeight,
-    l,
-    t,
-    w,
-    h,
-  ].join("/");
-  const cached = cache.get(id);
-  if (cached) return cached;
-  const out = document.createElement("canvas");
-  out.width = w;
-  out.height = h;
-  const c = out.getContext("2d")!;
-  c.imageSmoothingQuality = "high";
-  c.drawImage(img, l, t, width, height, 0, 0, w, h);
-  const pixels = c.getImageData(0, 0, w, h),
-    data = pixels.data;
-  const Y = new Float32Array(w * h),
-    isActor = img === hero || img === enemies || img === enemiesExtra;
-  for (let i = 0; i < Y.length; i++)
-    Y[i] = 0.3 * data[4 * i] + 0.57 * data[4 * i + 1] + 0.13 * data[4 * i + 2];
-  for (let i = 0; i < Y.length; i++) {
-    const j = 4 * i,
-      r = data[j],
-      gCh = data[j + 1],
-      b = data[j + 2],
-      v = Y[i];
-    if (data[j + 3] < 92) {
-      data[j + 3] = 0;
-      continue;
-    }
-    const contrast =
-      v -
-      ((Y[i - 1] ?? v) + (Y[i + 1] ?? v) + (Y[i - w] ?? v) + (Y[i + w] ?? v)) *
-        0.25;
-    let tone =
-      r > gCh * 1.6 && r > 40
-        ? 1
-        : r > b * 1.48 && r > gCh * 1.12
-          ? 2
-          : gCh > b * 1.12 && r < gCh * 1.12
-            ? 3
-            : r > b * 1.16
-              ? 4
-              : 0;
-    if (img === hero && t >= 640 && gCh > b * 1.16 && r < gCh * 1.21) tone = 3;
-    if (isActor && v > 68 && r - b < 30) tone = 0;
-    const val = isActor ? v * 1.27 + contrast * 0.84 : v * 1.04 + contrast * 0.52;
-    const k =
-      val < 20
-        ? 0
-        : val < 34
-          ? 1
-          : val < 51
-            ? 2
-            : val < 73
-              ? 3
-              : val < 99
-                ? 4
-                : val < 132
-                  ? 5
-                  : val < 176
-                    ? 6
-                    : 7;
-    let color = ramps[tone][k];
-    if (
-      dyeVal &&
-      (tone === 1 || tone === 3 || (tone === 2 && (img === enemies || classId % 2 === 1)))
-    ) {
-      const m = 0.14 + 0.145 * k;
-      color =
-        (Math.min(255, Math.round((dyeVal >> 16) * m)) << 16) |
-        (Math.min(255, Math.round(((dyeVal >> 8) & 255) * m)) << 8) |
-        Math.min(255, Math.round((dyeVal & 255) * m));
-    }
-    data[j] = color >> 16;
-    data[j + 1] = (color >> 8) & 255;
-    data[j + 2] = color & 255;
-    data[j + 3] = 255;
-  }
-  c.putImageData(pixels, 0, 0);
-  cache.set(id, out);
-  return out;
-}
-
-function drawPose(
-  sheet: HTMLImageElement,
-  f: Frame,
-  x: number,
-  y: number,
-  scale: number,
-  left: boolean,
-  mask = 0,
-) {
-  const [l, t, r, b, anchor] = f;
-  ctx.save();
-  ctx.translate(Math.round(x), Math.round(y));
-  if (left) ctx.scale(-1, 1);
-  if (mask) {
-    ctx.beginPath();
-    const edge =
-      mask === 1
-        ? [
-            [615, 334],
-            [1003, 334],
-            [1003, 455],
-            [940, 455],
-            [940, 618],
-            [615, 618],
-          ]
-        : [
-            [970, 340],
-            [1238, 340],
-            [1238, 619],
-            [970, 619],
-            [970, 452],
-            [1020, 452],
-            [1020, 340],
-          ];
-    for (const [px, py] of edge)
-      ctx.lineTo((px - anchor) * scale, (py - b) * scale);
-    ctx.clip();
-  }
-  const w = Math.max(1, Math.round(((r - l) * scale) / 2)),
-    h = Math.max(1, Math.round(((b - t) * scale) / 2));
-  const tileImg = indexed(sheet, l, t, r - l, b - t, w, h);
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(
-    tileImg,
-    2 * Math.round(((l - anchor) * scale) / 2),
-    -h * 2,
-    w * 2,
-    h * 2,
+const worldPropCache = new Map<number, string>();
+export function worldPropUrl(slot: number): string {
+  const idx = Math.max(0, Math.min(7, slot));
+  const hit = worldPropCache.get(idx);
+  if (hit) return hit;
+  const c = document.createElement("canvas");
+  c.width = 72;
+  c.height = 72;
+  const cc = c.getContext("2d")!;
+  cc.imageSmoothingEnabled = false;
+  cc.drawImage(
+    worldPixelImg,
+    (idx % 4) * 72,
+    Math.floor(idx / 4) * 72,
+    72,
+    72,
+    0,
+    0,
+    72,
+    72,
   );
-  ctx.restore();
+  const url = c.toDataURL("image/png");
+  worldPropCache.set(idx, url);
+  return url;
 }
 
+export const vfxPrefs = {
+  opacity: 1,
+  dmgMode: 2 as 0 | 1 | 2, // 2: all, 1: crits/weakness only, 0: off
+};
+try {
+  const raw = localStorage.getItem("pixelPrefs");
+  if (raw) {
+    const p = JSON.parse(raw);
+    if ([1, 0.6, 0.3].includes(p?.opacity)) vfxPrefs.opacity = p.opacity;
+    if ([0, 1, 2].includes(p?.dmgMode)) vfxPrefs.dmgMode = p.dmgMode;
+  }
+} catch {}
+
+export function saveVfxPrefs() {
+  try {
+    localStorage.setItem("pixelPrefs", JSON.stringify(vfxPrefs));
+  } catch {}
+}
+
+const portraits = new Map<number, HTMLCanvasElement>();
+function face(id: number) {
+  let pic = portraits.get(id);
+  if (!pic) {
+    const img = id < 12 ? portraitA : portraitB,
+      w = img.naturalWidth / 4,
+      h = img.naturalHeight / 3;
+    pic = tile(240, 320, () =>
+      ctx.drawImage(
+        img,
+        Math.round((id % 4) * w) + 3,
+        Math.round(Math.floor((id % 12) / 4) * h) + 4,
+        Math.floor(w) - 6,
+        Math.floor(h) - 8,
+        0,
+        0,
+        240,
+        320,
+      ),
+    );
+    portraits.set(id, pic);
+  }
+  return pic;
+}
+const thumbCache = new Map<number, string>();
+export function portraitUrl(id: number) {
+  let url = thumbCache.get(id);
+  if (!url) {
+    url = tile(84, 112, () =>
+      ctx.drawImage(face(id), 0, 0, 84, 112),
+    ).toDataURL();
+    thumbCache.set(id, url);
+  }
+  return url;
+}
 function shadow(x: number, y: number, w: number) {
   ctx.fillStyle = "#08060db0";
   ctx.beginPath();
@@ -415,9 +397,14 @@ function shadow(x: number, y: number, w: number) {
   ctx.fill();
 }
 
-function drawFacingReticle(x: number, y: number, angle: number, evolved: boolean) {
-  const rx = 20;
-  const ry = 13;
+function drawFacingReticle(
+  x: number,
+  y: number,
+  angle: number,
+  evolved: boolean,
+) {
+  const rx = 15;
+  const ry = 10;
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y));
 
@@ -453,30 +440,51 @@ function drawFacingReticle(x: number, y: number, angle: number, evolved: boolean
 }
 
 function player(r: Run, x: number, y: number, moving: boolean) {
-  const { role, wind, impact } = r;
-  let pose = moving ? floor(r.stride * 2.25) % 4 : 4;
-  if (wind > 0) pose = role && wind < 0.06 ? 6 : 5;
-  else if (impact > 0) pose = role ? 7 : impact > 0.06 ? 6 : 7;
-  shadow(x, y + 40, 31);
-  if (r.morphActive > 0) {
-    glow(x, y + 12, 68, "#ff552288");
-    glow(x, y + 12, 46, "#ffe86977");
-  } else if (r.goldFinger > 0) {
-    glow(x, y + 12, 54, "#ffd94a77");
-  } else if (r.evo.size > 0 || r.unions.size > 0) {
-    glow(x, y + 12, 46, r.unions.size > 0 ? "#ff683055" : "#ffbe3b44");
-  }
-  ctx.globalAlpha = r.cloak ? 0.32 : r.inv > 0.55 ? 0.65 : 1;
-  drawPose(
-    hero,
-    poses[role][pose],
+  const facing = r.impact > 0 && r.wind <= 0 ? r.a : r.facingAngle;
+  const frame =
+    r.wind > 0
+      ? 8 + Math.min(2, Math.floor((1 - r.wind / r.windDuration) * 3))
+      : r.impact > 0
+        ? 11 + Math.min(4, Math.floor((1 - r.impact / r.impactDuration) * 5))
+        : moving
+          ? floor(r.stride * 4.5) % 8
+          : 16 + (floor(time * 2) % 2);
+  shadow(x, y + 12, 10);
+  if (r.morphActive > 0 || r.goldFinger > 0 || r.evo.size || r.unions.size)
+    glow(x, y, 26, r.morphActive > 0 ? "#ff652899" : "#feca5544");
+  ctx.save();
+
+  ctx.globalAlpha =
+    r.hurtFlash > 0.215 ? 1 : r.cloak ? 0.36 : r.inv > 0.55 ? 0.68 : 1;
+  paintActor(
+    r.cfg.role,
+    facing,
+    frame,
     x,
-    y + 43 + (pose === 4 ? Math.round(sin(time * 3)) : 0),
-    0.327,
-    r.facingLeft,
-    role === 0 && pose >= 6 ? pose - 5 : 0,
+    y + 12,
+    W_PX < H_PX ? 0.35 : 0.41,
+    r.hurtFlash > 0.215 ? "hurt" : "",
   );
-  ctx.globalAlpha = 1;
+  ctx.restore();
+  if (frame >= 8 && frame < 16) {
+    const id = r.cfg.role,
+      dir = octant(facing);
+    const k = (W_PX < H_PX ? 0.35 : 0.41) / 0.45;
+    ctx.save();
+    ctx.globalAlpha = vfxPrefs.opacity;
+    ctx.drawImage(
+      weaponFX,
+      ((id % 5) * 8 + frame - 8) * 80,
+      (floor(id / 5) * 8 + dir) * 80,
+      80,
+      80,
+      Math.round(x - 40 * k),
+      Math.round(y + 12 - 58 * k),
+      Math.round(80 * k),
+      Math.round(80 * k),
+    );
+    ctx.restore();
+  }
 }
 
 function tile(w: number, h: number, paint: () => void) {
@@ -501,12 +509,125 @@ function getBiomeSkin(mapIdx: number): HTMLCanvasElement {
         ctx.drawImage(tilesPixelImg, mapIdx * 64, 0, 64, 64, x, y, 64, 64);
       }
     }
-    // Subtle crossroad cobble accent for spatial navigation cue
-    const roadCol =
-      ["#4f463088", "#3d2f5c77", "#2b382888", "#57281e88", "#c2d8e877"][mapIdx] ||
-      "#4f463088";
-    rect(180, 0, 24, 384, roadCol);
-    rect(0, 180, 384, 24, roadCol);
+    // Seeded material variation, baked only once per biome.
+    let seed = 39481 + mapIdx;
+    const rand = (n: number) => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return floor((n * seed) / 4294967296);
+    };
+    for (let i = 0; i < 115; i++) {
+      const x = rand(384),
+        y = rand(384);
+      const shade =
+        i % 3
+          ? "#08071119"
+          : ["#95853f18", "#78649019", "#66803a18", "#ca5c3012", "#8fb8c21a"][
+              mapIdx
+            ];
+      for (let j = 0; j < 15; j++)
+        rect(
+          x + rand(23) - 11,
+          y + rand(14) - 7,
+          rand(18) + 3,
+          rand(5) + 2,
+          shade,
+        );
+    }
+    if (mapIdx === 0) {
+      for (let i = 0; i < 740; i++) {
+        const x = rand(384),
+          y = rand(384);
+        rect(x - 2, y, 6, 1, "#14140c6f");
+        for (let b = -1; b <= 1; b++)
+          line(
+            x + b,
+            y - 1,
+            x + b * 2 + 1,
+            y - 2 - rand(4),
+            rand(3) ? "#87834255" : "#b9aa5759",
+          );
+      }
+      for (let x = 0; x < 384; x++) {
+        const y = 186 + Math.round(8 * sin((2 * PI * x) / 384)) + rand(4);
+        rect(x, y - 11, 1, 22 + rand(5), "#69503594");
+        for (let j = 0; j < 5; j++)
+          rect(
+            x,
+            y + rand(31) - 15,
+            rand(3) + 1,
+            1,
+            j % 2 ? "#a68e6352" : "#24191155",
+          );
+      }
+    } else if (mapIdx === 1) {
+      for (let x = 0; x < 384; x += 16) {
+        rect(x, 174, 7, 37, "#120e19");
+        rect(x + 1, 175, 5, 34, "#4e3e35");
+        rect(x + 1, 175, 1, 32, "#79604a");
+        rect(x + 3, 180 + rand(5), 1, 17, "#211a20");
+      }
+      for (const y of [181, 201]) {
+        rect(0, y, 384, 5, "#141220");
+        rect(0, y, 384, 3, "#524e57");
+        rect(0, y, 384, 1, "#908b89");
+        for (let x = 3; x < 384; x += 16) rect(x, y, 2, 2, "#282635");
+      }
+    } else if (mapIdx === 3) {
+      for (let y = 0; y < 384; y += 24) {
+        for (let x = 151; x < 231; x += 40) {
+          rect(x, y, 40, 24, "#120e15a8");
+          rect(x + 1, y + 1, 38, 22, rand(2) ? "#54332d88" : "#61423a77");
+          rect(x + 2, y + 1, 34, 1, "#a678535d");
+          for (let j = 0; j < 24; j++)
+            rect(x + rand(36), y + rand(22), 2, 1, "#14101656");
+        }
+      }
+      for (const x of [147, 233]) rect(x, 0, 2, 384, "#c3844466");
+    }
+    for (let i = 0; i < 34; i++) {
+      let x = rand(330) + 27,
+        y = rand(340) + 22;
+      if (
+        (mapIdx === 3 && abs(x - 192) < 63) ||
+        (mapIdx === 1 && abs(y - 192) < 34)
+      )
+        continue;
+      if (mapIdx === 1 || mapIdx === 0) {
+        for (let k = 0; k < 4; k++) {
+          const u = x + rand(10),
+            v = y + rand(5),
+            h = mapIdx === 1 ? 3 + rand(7) : 1 + rand(2);
+          rect(u, v, 6, 2, "#0b0c1799");
+          rect(u + 1, v - h, 4, h, mapIdx ? "#493859" : "#504634");
+          rect(u + 2, v - h - 1, 2, h, mapIdx ? "#73568a" : "#89734e");
+          rect(u + 2, v - h - 1, 1, 2, mapIdx ? "#ae93be" : "#ab925f");
+        }
+        continue;
+      }
+      const root = mapIdx === 2,
+        ice = mapIdx === 4;
+      const drift = rand(9) - 4;
+      const edge = root ? "#81644371" : ice ? "#d6f4ff9a" : "#f45122ac";
+      for (let j = 0; j < 9; j++) {
+        const u = x + drift + rand(7) - 3,
+          v = y + 1 + rand(3);
+        line(
+          x - 1,
+          y,
+          u - 1,
+          v,
+          ice ? "#30506b48" : root ? "#120f124f" : "#18080c7d",
+          ice ? 2 : 3,
+        );
+        line(x, y, u, v, edge);
+        if (j % 3 === 1) line(x, y, x + rand(17) - 8, y - 4, edge);
+        if (root) rect(x + rand(9) - 4, y, 3, 2, "#59683182");
+        if (!root && rand(4) === 0)
+          rect(x, y, 2, 1, ice ? "#eeeefaab" : "#ffb044bf");
+        x = u;
+        y = v;
+      }
+    }
   });
   biomeSkinsCache[mapIdx] = skin;
   return skin;
@@ -601,7 +722,9 @@ function drawDamageNumbers(
   s: number,
   scaleSize: number,
 ) {
+  if (vfxPrefs.dmgMode === 0) return;
   for (const n of r.numbers) {
+    if (vfxPrefs.dmgMode === 1 && !n.crit && !n.weak) continue;
     if (
       ox + n.x * s < -50 ||
       oy + n.z * s < -30 ||
@@ -616,7 +739,7 @@ function drawDamageNumbers(
     digits(
       String(n.value),
       ox + n.x * s - String(n.value).length * sz * 2,
-      oy + n.z * s - 12 - rise,
+      oy + n.z * s - (n.blade ? 28 : 12) - rise,
       col,
       sz,
     );
@@ -684,14 +807,7 @@ function drawVsSlotBar(r: Run, x0: number, y0: number, slotSize: number) {
     );
     if (!id) return;
     const iconIdx = skillIconIndex(id, isEvo || isUnion);
-    drawSkillAtlasIcon(
-      ctx,
-      iconIdx,
-      x + 1,
-      y + 1,
-      slotSize - 2,
-      slotSize - 2,
-    );
+    drawSkillAtlasIcon(ctx, iconIdx, x + 1, y + 1, slotSize - 2, slotSize - 2);
     const lbLv = r.lbBonus[id]?.lv || 0;
     const badge = isUnion ? "U" : isEvo ? "★" : String(r.n(id));
     if (lbLv > 0) {
@@ -738,10 +854,16 @@ function drawVsSlotBar(r: Run, x0: number, y0: number, slotSize: number) {
   }
 }
 
-// Map biome creature IDs to pixel rows in monsters-pixel.png (ZERO polygon fallback!)
+// Map biome creatures to the corresponding foe sprite sheets.
 function biomeMonsterRow(id: string): number {
+  if (id === "archer") return 0;
+  if (/bat|bloodwing/.test(id)) return 1;
+  if (id === "vulture") return 2;
+  if (id === "embermoth") return 4;
+  if (/golem|troll/.test(id)) return 11;
   if (/wolf|hound|predator|rat/.test(id)) return 3;
-  if (/viper|worm|burrow|serpent|lizard|salamander|strangler/.test(id)) return 5;
+  if (/viper|worm|burrow|serpent|lizard|salamander|strangler/.test(id))
+    return 5;
   if (/crab|beetle|bug|spore/.test(id)) return 6;
   if (/treant/.test(id)) return 7;
   if (/lavaslime|flameimp/.test(id)) return 8;
@@ -750,61 +872,108 @@ function biomeMonsterRow(id: string): number {
   return -1;
 }
 
-const posesCache = new Map<string, HTMLCanvasElement>();
-const biomeMonsterCache = new Map<string, HTMLCanvasElement>();
-
-function biomeTintMode(id: string): string {
+// Atlas rows follow clockwise screen directions, east first. All draws use the feet anchor.
+export function octant(angle: number) {
+  return Math.round((angle * 4) / PI) & 7;
+}
+type Stamp = { image: HTMLCanvasElement; left: number; top: number };
+const stamps = new Map<number, Stamp>();
+function paintActor(
+  id: number,
+  angle: number,
+  f: number,
+  x: number,
+  y: number,
+  scale: number,
+  tint = "",
+) {
+  const frame = (id < 22 ? 18 : 16) * octant(angle) + f;
+  const tone =
+    tint === "hurt"
+      ? 6
+      : tint === "ice"
+        ? 1
+        : tint === "fire"
+          ? 2
+          : tint === "abyss"
+            ? 3
+            : tint === "flash"
+              ? 4
+              : tint === "reaper"
+                ? 5
+                : 0;
+  const key = ((id * 144 + frame) * 128 + Math.round(scale * 100)) * 7 + tone;
+  let entry = stamps.get(key);
+  if (!entry) {
+    const [u, v, w, h, dx, dy] = frames[id][frame];
+    const width = Math.max(1, Math.round(w * scale)),
+      height = Math.max(1, Math.round(h * scale));
+    const image = tile(width, height, () => {
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(actors[id], u, v, w, h, 0, 0, width, height);
+      if (tone) {
+        ctx.globalCompositeOperation = "source-atop";
+        rect(
+          0,
+          0,
+          width,
+          height,
+          [
+            "",
+            "#609aca44",
+            "#ed591c38",
+            "#7741be40",
+            "#fff6e0c8",
+            "#dc143c5c",
+            "#ff0808ea",
+          ][tone],
+        );
+      }
+    });
+    entry = {
+      image,
+      left: Math.round(dx * scale),
+      top: Math.round(dy * scale),
+    };
+    // Bound the cache during endless runs.
+    if (stamps.size >= 2304) stamps.delete(stamps.keys().next().value!);
+    stamps.set(key, entry);
+  }
+  ctx.drawImage(
+    entry.image,
+    Math.round(x) + entry.left,
+    Math.round(y) + entry.top,
+  );
+}
+function biomeTintMode(id: string) {
   if (/ice|frost|snow/i.test(id)) return "ice";
   if (/molten|lava|flame|ember/i.test(id)) return "fire";
   if (/abyss|shadow|void/i.test(id)) return "abyss";
   return "";
 }
-
-function getBiomeMonsterStamp(
-  bRow: number,
-  alt: number,
-  tint: string,
-): HTMLCanvasElement {
-  const key = `${bRow}_${alt}_${tint}`;
-  const hit = biomeMonsterCache.get(key);
-  if (hit) return hit;
-  const c = document.createElement("canvas");
-  c.width = 72;
-  c.height = 72;
-  const cc = c.getContext("2d")!;
-  cc.imageSmoothingEnabled = false;
-  cc.drawImage(monstersPixelImg, alt * 72, bRow * 72, 72, 72, 0, 0, 72, 72);
-  if (tint) {
-    const imgData = cc.getImageData(0, 0, 72, 72);
-    const d = imgData.data;
-    for (let i = 0; i < d.length; i += 4) {
-      if (d[i + 3] < 64) continue;
-      const r = d[i],
-        gCh = d[i + 1],
-        b = d[i + 2];
-      // Keep crisp 1px dark ink outlines intact
-      if (r + gCh + b < 72) continue;
-      const lum = (0.3 * r + 0.57 * gCh + 0.13 * b) / 255;
-      if (tint === "ice") {
-        d[i] = Math.min(255, Math.round(r * 0.25 + (115 + 135 * lum) * 0.75));
-        d[i + 1] = Math.min(255, Math.round(gCh * 0.25 + (175 + 80 * lum) * 0.75));
-        d[i + 2] = Math.min(255, Math.round(b * 0.2 + (220 + 35 * lum) * 0.8));
-      } else if (tint === "fire") {
-        d[i] = Math.min(255, Math.round(r * 0.3 + (195 + 60 * lum) * 0.7));
-        d[i + 1] = Math.min(255, Math.round(gCh * 0.25 + (68 + 135 * lum) * 0.75));
-        d[i + 2] = Math.min(255, Math.round(b * 0.2 + (24 + 48 * lum) * 0.8));
-      } else if (tint === "abyss") {
-        d[i] = Math.min(255, Math.round(r * 0.3 + (125 + 100 * lum) * 0.7));
-        d[i + 1] = Math.min(255, Math.round(gCh * 0.25 + (65 + 75 * lum) * 0.75));
-        d[i + 2] = Math.min(255, Math.round(b * 0.3 + (175 + 80 * lum) * 0.7));
-      }
-    }
-    cc.putImageData(imgData, 0, 0);
-  }
-  biomeMonsterCache.set(key, c);
-  return c;
+function drawSpell(
+  row: number,
+  x: number,
+  y: number,
+  angle: number,
+  size: number,
+) {
+  ctx.save();
+  ctx.translate(Math.round(x), Math.round(y));
+  ctx.rotate(angle);
+  ctx.drawImage(
+    spells,
+    (floor(time * 16) % 8) * 32,
+    row * 32,
+    32,
+    32,
+    -(size >> 1),
+    -(size >> 1),
+    size,
+    size,
+  );
+  ctx.restore();
 }
-
 function drawItemSlot(slot: number, x: number, y: number, size: number) {
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(
@@ -835,8 +1004,80 @@ function drawWorldProp(slot: number, x: number, y: number, size: number) {
   );
 }
 
+// The long edge tracks the attack axis. Mirror the hook for left-facing strikes.
+function bladeTrail(
+  x: number,
+  y: number,
+  a: number,
+  range: number,
+  p: number,
+  fire: boolean,
+  blood: boolean,
+) {
+  ctx.translate(Math.round(x), Math.round(y) - 3);
+  ctx.rotate(a);
+  if (cos(a) < 0) ctx.scale(1, -1);
+  const tip = Math.round(range);
+  const tail = 8 + Math.round((tip - 23) * Math.max(0, (p - 0.33) / 0.67));
+  const len = tip - tail;
+  ctx.translate(tail, 0);
+  ctx.globalAlpha *= Math.min(1, (1 - p) * 1.6);
+  const edge = fire ? "#ffde83" : blood ? "#ffb39d" : "#fffbe5";
+  const body = fire ? "#ff7825ca" : blood ? "#c4454ccc" : "#e4dfcfbf";
+  // Thin at the hand, broad at the point, then curl back under the strike.
+  poly(
+    body,
+    0,
+    -1,
+    len * 0.38,
+    -4,
+    len * 0.76,
+    -4,
+    len - 6,
+    -2,
+    len,
+    2,
+    len - 3,
+    6,
+    len - 14,
+    10,
+    len - 6,
+    5,
+    len - 9,
+    4,
+    len * 0.7,
+    1,
+    len * 0.4,
+    -1,
+    0,
+    1,
+  );
+  poly(
+    edge,
+    0,
+    -1,
+    len * 0.38,
+    -4,
+    len * 0.76,
+    -4,
+    len - 6,
+    -2,
+    len,
+    2,
+    len - 3,
+    3,
+    len - 8,
+    0,
+    len * 0.73,
+    -3,
+    len * 0.4,
+    -3,
+  );
+  poly(edge, len, 2, len - 2, 6, len - 10, 8, len - 5, 5, len - 4, 3);
+  if (p < 0.6) rect(len * 0.45, 0, len * 0.27, 1, "#fff8dc77");
+}
 function fieldScene(r: Run, moving: boolean) {
-  const s = r.map.scale,
+  const s = r.map.scale * (W_PX < H_PX ? 1.16 : 1),
     [sx, sy] = getShakeOffset(r, 12),
     x = (W_PX >> 1) + sx,
     y = (H_PX >> 1) + sy,
@@ -844,33 +1085,159 @@ function fieldScene(r: Run, moving: boolean) {
     oy = Math.round(y - r.z * s);
 
   const skin = getBiomeSkin(r.cfg.map);
-  for (let i = (ox % 384) - 384; i < W_PX; i += 384)
-    for (let j = (oy % 384) - 384; j < H_PX; j += 384)
+  for (let i = ((ox - 192) % 384) - 384; i < W_PX; i += 384)
+    for (let j = ((oy - 192) % 384) - 384; j < H_PX; j += 384)
       ctx.drawImage(skin, i, j);
 
   if (r.cfg.inverse) {
     rect(0, 0, W_PX, H_PX, "#3a0e282e");
   }
 
-  // Stage boundary ring
-  ctx.beginPath();
-  ctx.arc(ox, oy, r.radius * s, 0, 2 * PI);
-  ctx.strokeStyle = r.cfg.inverse ? "#d97cff" : "#f6ca74";
-  ctx.lineWidth = 2;
-  ctx.stroke();
+  // Stage boundary (supports 5 distinct arena geometries!)
+  if (r.mapShape !== "open") {
+    const strokeCol = r.cfg.inverse ? "#d97cff" : "#f6ca74";
+    const outerGlow =
+      r.cfg.map === 3
+        ? "#ff3b1444"
+        : r.cfg.map === 1
+          ? "#6b3fa044"
+          : r.cfg.map === 4
+            ? "#5ec8f844"
+            : "#00000055";
+    ctx.save();
+    ctx.strokeStyle = strokeCol;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    if (r.mapShape === "hallH" || r.mapShape === "hallV") {
+      const rw = r.halfW * s,
+        rh = r.halfH * s;
+      ctx.rect(ox - rw, oy - rh, rw * 2, rh * 2);
+      ctx.stroke();
+      ctx.strokeStyle = outerGlow;
+      ctx.lineWidth = 7;
+      ctx.strokeRect(ox - rw - 4, oy - rh - 4, rw * 2 + 8, rh * 2 + 8);
+    } else if (r.mapShape === "oval") {
+      ctx.ellipse(ox, oy, r.halfW * s, r.halfH * s, 0, 0, 2 * PI);
+      ctx.stroke();
+    } else if (r.mapShape === "octagon") {
+      const R = r.radius * s,
+        C = R * 0.42;
+      ctx.moveTo(ox - C, oy - R);
+      ctx.lineTo(ox + C, oy - R);
+      ctx.lineTo(ox + R, oy - C);
+      ctx.lineTo(ox + R, oy + C);
+      ctx.lineTo(ox + C, oy + R);
+      ctx.lineTo(ox - C, oy + R);
+      ctx.lineTo(ox - R, oy + C);
+      ctx.lineTo(ox - R, oy - C);
+      ctx.closePath();
+      ctx.stroke();
+    } else {
+      ctx.arc(ox, oy, r.radius * s, 0, 2 * PI);
+      ctx.stroke();
+    }
+    ctx.rect(-2, -2, W_PX + 4, H_PX + 4);
+    ctx.fillStyle = "#07060dd9";
+    ctx.fill("evenodd");
+    ctx.restore();
+  }
+
+  // Tactical Gothic Pillars / Biome Obstacles
+  const pillarGlows = [
+    "#f5b04144",
+    "#a855f755",
+    "#4ade8044",
+    "#ff572266",
+    "#38bdf855",
+  ];
+  for (const [px, pz] of r.pillars) {
+    const sxP = Math.round(ox + px * s),
+      syP = Math.round(oy + pz * s);
+    if (sxP < -32 || syP < -32 || sxP > W_PX + 32 || syP > H_PX + 32) continue;
+    shadow(sxP, syP + 10, 14);
+    glow(sxP, syP - 2, 20, pillarGlows[r.cfg.map] || "#f5b04144");
+    const m = r.cfg.map;
+    const u = sxP,
+      v = syP;
+    if (m === 1 || m === 4) {
+      const shades =
+        m === 1
+          ? ["#281837", "#523665", "#9467ae", "#e0b8f0"]
+          : ["#162835", "#365676", "#79a9bd", "#e5f8fa"];
+      for (const [dx, dy, h] of [
+        [-7, 3, 18],
+        [6, 4, 22],
+        [0, 7, 33],
+      ]) {
+        const x = u + dx,
+          y = v + dy;
+        for (let j = 0; j < h; j++) {
+          const w = Math.min(5, 1 + floor((h - j) * 0.32)),
+            a = x + Math.round(((dx * j) / h) * 0.6);
+          rect(a - w - 1, y - j, w * 2 + 2, 1, "#0b0b13");
+          rect(a - w, y - j, w * 2, 1, shades[0]);
+          rect(a - w, y - j, w, 1, shades[1]);
+          rect(a - w, y - j, 2, 1, shades[2]);
+          if (j > h * 0.78) rect(a - w, y - j, w, 1, shades[3]);
+        }
+      }
+    } else if (m === 2) {
+      for (const k of [-1, 1]) {
+        line(u, v, u + k * 12, v + 7, "#100e12", 3);
+        line(u, v - 9, u + k * 10, v - 17, "#130f12", 4);
+        line(u + k * 10, v - 17, u + k * 13, v - 25, "#2e231c", 2);
+      }
+      for (let j = 0; j < 29; j++) {
+        const w = 3 + floor(6 * Math.exp(-j * 0.15)),
+          x = u - w + Math.round(2 * sin(j * 0.28));
+        rect(x - 1, v + 5 - j, w * 2 + 3, 1, "#110f10");
+        rect(x, v + 5 - j, w, 1, "#513b2b");
+        rect(x + 1, v + 5 - j, 2, 1, j % 6 ? "#806447" : "#526038");
+      }
+    } else {
+      drawWorldProp(5, u, v + 3, Math.round(s * 2.2));
+      if (m === 3) drawWorldProp(0, u, v - 8, 22);
+      else {
+        rect(u - 4, v - 21, 8, 23, "#181819");
+        rect(u - 3, v - 20, 5, 20, "#706454");
+        rect(u - 3, v - 20, 1, 19, "#ab936c");
+        rect(u - 8, v - 15, 16, 4, "#242020");
+        rect(u - 7, v - 15, 14, 2, "#a9956e");
+      }
+    }
+  }
 
   // Fixed Stage Ground Passives & Yellow Sign Relics
   for (const si of r.stageItems) {
     if (si.taken) continue;
-    const isYellow = ["silverRing", "goldRing", "metaglioL", "metaglioR"].includes(si.id);
-    drawOffscreenPointer(r.x, r.z, si.x, si.z, s, isYellow ? "#ffe066" : "#5cf29c");
+    const isYellow = [
+      "silverRing",
+      "goldRing",
+      "metaglioL",
+      "metaglioR",
+    ].includes(si.id);
+    drawOffscreenPointer(
+      r.x,
+      r.z,
+      si.x,
+      si.z,
+      s,
+      isYellow ? "#ffe066" : "#5cf29c",
+    );
     const sxP = Math.round(ox + si.x * s);
     const syP = Math.round(oy + si.z * s);
     if (sxP < -28 || syP < -28 || sxP > W_PX + 28 || syP > H_PX + 28) continue;
     const bob = Math.round(sin(time * 3.2 + si.x) * 2.5);
     glow(sxP, syP, 20, isYellow ? "#ffe06655" : "#4ce89055");
     drawWorldProp(5, sxP, syP + 4, 24);
-    drawSkillAtlasIcon(ctx, skillIconIndex(si.id), sxP - 9, syP - 11 + bob, 18, 18);
+    drawSkillAtlasIcon(
+      ctx,
+      skillIconIndex(si.id),
+      sxP - 9,
+      syP - 11 + bob,
+      18,
+      18,
+    );
   }
 
   // Guarded Character Coffin
@@ -888,6 +1255,8 @@ function fieldScene(r: Run, moving: boolean) {
 
   // Hazard / fire / ice zones
   for (const q of r.zones) {
+    ctx.save();
+    if (q.type === "fire") ctx.globalAlpha = vfxPrefs.opacity;
     ctx.beginPath();
     ctx.arc(ox + q.x * s, oy + q.z * s, q.r * s, 0, 2 * PI);
     ctx.fillStyle =
@@ -897,6 +1266,7 @@ function fieldScene(r: Run, moving: boolean) {
           ? "#87bf3a87"
           : "#ff522577";
     ctx.fill();
+    ctx.restore();
   }
 
   // Guarded chests
@@ -977,90 +1347,119 @@ function fieldScene(r: Run, moving: boolean) {
     if (e.burn > 0) rect(X - 4, Y + 5, 8, 2, "#ff6932");
     if (e.vulnEnd > 0) rect(X - 4, Y - 14, 8, 2, "#b56aff");
 
-    const bRow = e.kind < 3 && e.kind !== 1 ? biomeMonsterRow(e.tag === "goblin" ? "goblin" : e.id) : -1;
-    if (bRow >= 0) {
-      const alt = floor(time * 6 + e.phase) % 2;
-      const sz = Math.round(20 + e.r * 20);
-      const tint = bRow === 3 || bRow === 2 || bRow === 1 || bRow === 6 ? biomeTintMode(e.id) : "";
-      ctx.save();
-      ctx.translate(X, Y);
-      if (X < x) ctx.scale(-1, 1);
-      ctx.imageSmoothingEnabled = false;
-      if (tint) {
-        const stamp = getBiomeMonsterStamp(bRow, alt, tint);
-        ctx.drawImage(stamp, 0, 0, 72, 72, -(sz >> 1), -(sz >> 1), sz, sz);
-      } else {
-        ctx.drawImage(
-          monstersPixelImg,
-          alt * 72,
-          bRow * 72,
-          72,
-          72,
-          -(sz >> 1),
-          -(sz >> 1),
-          sz,
-          sz,
+    const major = e.kind === 3,
+      elite = e.kind === 4;
+    const group = biomeMonsterRow(e.tag === "goblin" ? "goblin" : e.id);
+    const row =
+      e.tag === "boss"
+        ? r.cfg.map
+        : e.tag === "reaper"
+          ? 30
+          : e.tag === "mini"
+            ? 6 + e.skill
+            : e.tag === "arcanaBoss"
+              ? 5
+              : e.tag === "named"
+                ? 10 + e.skill
+                : e.tag === "guard"
+                  ? 31
+                  : e.tag === "coffinGuard"
+                    ? 32
+                    : e.tag === "sentinel"
+                      ? 33
+                      : elite
+                        ? 30
+                        : group >= 0
+                          ? 34 + group
+                          : e.kind === 5
+                            ? 48
+                            : e.kind === 2
+                              ? 47
+                              : 46;
+    const isSpecial = e.skill >= 0;
+    const preparing = isSpecial && e.cast >= 0 && e.cast < 0.36;
+    const close = !isSpecial && Math.hypot(e.x - r.x, e.z - r.z) < e.r + 1;
+    const face = atan2(r.z - e.z, r.x - e.x);
+    const facing =
+      e.dash > 0
+        ? atan2(e.dz, e.dx)
+        : e.recovery > 0
+          ? e.releaseAngle
+          : preparing || close
+            ? face
+            : (e.heading ?? face);
+    const frame = preparing
+      ? 8 + Math.min(3, floor((0.36 - e.cast) / 0.09))
+      : e.recovery > 0
+        ? 12 + Math.min(3, floor((0.36 - e.recovery) / 0.09))
+        : e.dash > 0
+          ? 12
+          : close
+            ? 8 + (floor(e.age * 12) % 8)
+            : floor(e.age * (e.kind === 1 ? 13 : 8) + e.phase) % 8;
+    const scale =
+      e.tag === "reaper"
+        ? 0.86
+        : major
+          ? 0.66
+          : elite
+            ? 0.46
+            : group === 1 || group === 2 || group === 4
+              ? 0.24
+              : group === 9
+                ? 0.43
+                : group === 3 || group === 5
+                  ? 0.35
+                  : e.kind === 2
+                    ? 0.38
+                    : 0.32;
+    const base = major ? 24 : elite ? 16 : group === 1 ? 9 : 12;
+    if (e.tag === "reaper") glow(X, Y + 4, 30, "#dc143c66");
+    const actorTint =
+      e.hit > 0.035
+        ? "flash"
+        : e.tag === "reaper"
+          ? "reaper"
+          : major || elite
+            ? ""
+            : biomeTintMode(e.id);
+    if ((major || elite) && row < 34) {
+      if (preparing || e.recovery > 0)
+        castFx(
+          row,
+          X,
+          Y,
+          facing,
+          preparing ? e.cast : 0,
+          e.recovery,
+          major ? 31 : 20,
         );
-      }
-      ctx.restore();
-    } else if (e.kind === 4 || e.kind === 5) {
-      const alt = floor(time * 5 + e.phase) % 2;
-      const flipRight = X < x;
-      const cacheKey = `ex_${e.kind}_${alt}_${Number(flipRight)}`;
-      let stamp = posesCache.get(cacheKey);
-      if (!stamp) {
-        const frame = extraEnemyFrames[e.kind][alt];
-        const targetH = e.kind === 4 ? 44 : 30;
-        stamp = tile(96, 96, () => {
-          if (e.kind === 4) glow(48, 72, 24, "#ffa02966");
-          else glow(48, 72, 16, "#58e8ff33");
-          bossDye = 0;
-          drawPose(
-            enemiesExtra,
-            frame,
-            48,
-            84,
-            targetH / (frame[3] - frame[1]),
-            flipRight,
-          );
-        });
-        posesCache.set(cacheKey, stamp);
-      }
-      ctx.drawImage(stamp, X - 48, Y - 72);
-    } else {
-      const [t, b] = rows[e.kind];
-      const alt = floor(time * (e.kind === 1 ? 8 : 5) + e.phase) % 2;
-      const n = e.kind === 3 ? 554 : 542;
-      const flipRight = X < x;
-      const isArcBoss = e.tag === "arcanaBoss";
-      const dyeIdx = isArcBoss ? 5 : e.tag === "boss" ? r.cfg.map : 0;
-      const cacheKey = `en_${e.kind}_${alt}_${Number(flipRight)}_${dyeIdx}`;
-      let stamp = posesCache.get(cacheKey);
-      if (!stamp) {
-        const targetH =
-          e.kind === 3 ? 66 : e.kind === 2 ? 34 : e.kind === 1 ? 24 : 26;
-        stamp = tile(100, 96, () => {
-          if (isArcBoss) glow(50, 72, 30, "#a855f788");
-          bossDye = e.kind === 3 ? bossDyes[dyeIdx] || 0 : 0;
-          drawPose(
-            enemies,
-            [alt ? n : 0, t, alt ? 1086 : n, b, alt ? 819 : 275],
-            50,
-            84,
-            targetH / (b - t),
-            flipRight,
-          );
-          bossDye = 0;
-        });
-        posesCache.set(cacheKey, stamp);
-      }
-      ctx.drawImage(stamp, X - 50, Y - 74);
+      else if (close && frame >= 11 && frame < 15)
+        burst(
+          skillFx[row],
+          X + cos(face) * 14,
+          Y + sin(face) * 14,
+          (frame - 11) / 4,
+          28,
+          0.7 * vfxPrefs.opacity,
+        );
     }
-
+    const recoil = e.hit > 0 ? (major ? 1 : 3) * sin((e.hit / 0.09) * PI) : 0;
+    paintActor(
+      row + 22,
+      facing,
+      frame,
+      X - cos(face) * recoil,
+      Y + base - sin(face) * recoil,
+      scale,
+      actorTint,
+    );
+    const labelY = Y - (e.kind === 3 ? 60 : 42);
     if (
       e.tag === "named" ||
       e.kind === 3 ||
       e.tag === "guard" ||
+      e.tag === "sentinel" ||
       e.tag === "coffinGuard" ||
       e.tag === "arcanaBoss"
     ) {
@@ -1073,12 +1472,30 @@ function fieldScene(r: Run, moving: boolean) {
           : e.tag === "coffinGuard"
             ? "古棺守卫"
             : e.name;
-      ctx.fillText(tag, X + 1, Y - 30);
-      ctx.fillStyle = e.tag === "arcanaBoss" ? "#dfb2ff" : "#ffd67c";
-      ctx.fillText(tag, X, Y - 31);
+      ctx.fillText(tag, X + 1, labelY + 1);
+      ctx.fillStyle =
+        e.tag === "reaper"
+          ? "#ff4d6d"
+          : e.tag === "arcanaBoss"
+            ? "#dfb2ff"
+            : "#ffd67c";
+      ctx.fillText(tag, X, labelY);
     }
     if (e.frozen > 0) rect(X - 5, Y - 6, 10, 10, "#63e9ff66");
-    if (e.hit > 0) rect(X - 4, Y - 5, 8, 8, "#fffada");
+    if (e.hit > 0) {
+      const k = Math.round((0.09 - e.hit) * 65),
+        c = e.frozen > 0 ? "#aeffff" : "#fff5d5";
+      for (const d of [-1, 1]) {
+        line(X + d * (k + 1), Y - k, X + d * (k + 4), Y - k - 3, c);
+        rect(X + d * (k + 2), Y + k, 2, 1, c);
+      }
+      if (k < 3) rect(X - 1, Y - 3, 3, 6, "#ffffff");
+    }
+    if (e.tag === "sentinel") {
+      line(X - 8, labelY - 13, X, labelY - 16, "#ffe788");
+      line(X, labelY - 16, X + 8, labelY - 13, "#ffe788");
+      rect(X - 1, labelY - 18, 3, 5, "#fffbcd");
+    }
     if (e.tag === "gold" || e.tag === "goblin")
       digits("0", X - 3, Y - 20, "#ffe467", 2);
     if (e.mods.includes("护盾") && e.shield <= 0) {
@@ -1087,11 +1504,11 @@ function fieldScene(r: Run, moving: boolean) {
       ctx.strokeStyle = "#8eceff";
       ctx.stroke();
     }
-    if (e.kind === 4 || e.tag === "arcanaBoss") {
-      rect(X - 14, Y - 24, 28, 4, "#0a0908");
+    if (e.kind === 4 || e.kind === 3) {
+      rect(X - 14, labelY + 2, 28, 4, "#0a0908");
       rect(
         X - 13,
-        Y - 23,
+        labelY + 3,
         Math.ceil((26 * Math.max(0, e.hp)) / e.maxHp),
         2,
         e.tag === "arcanaBoss" ? "#c084fc" : "#ffb336",
@@ -1099,7 +1516,7 @@ function fieldScene(r: Run, moving: boolean) {
     }
   }
 
-  // Drops using unified 16-bit pixel items-pixel.png!
+  // Drops using unified 16-bit pixel spoils.png!
   for (const d of r.drops) {
     const dx = Math.round(ox + d.x * s),
       dy = Math.round(oy + d.z * s);
@@ -1138,14 +1555,13 @@ function fieldScene(r: Run, moving: boolean) {
       glow(dx, dy, 16, "#ffe45e88");
       drawWorldProp(7, dx, dy, 18);
     } else {
-      // -8 Relic Gear
-      rect(dx - 5, dy - 5, 11, 11, "#120d16");
-      rect(dx - 4, dy - 4, 9, 9, "#5ef295");
-      rect(dx - 2, dy - 2, 3, 3, "#ffffff");
+      drawItemSlot(16 + d.item, dx, dy, 18);
     }
   }
 
   // Orbit weapons (Scythes, Gold Tomes, Samsara)
+  ctx.save();
+  ctx.globalAlpha = vfxPrefs.opacity;
   for (const o of r.orbs) {
     const X = ox + o.x * s,
       Y = oy + o.z * s;
@@ -1153,36 +1569,26 @@ function fieldScene(r: Run, moving: boolean) {
       glow(X, Y, 10, "#ffe47a55");
       drawSkillAtlasIcon(ctx, 12, X - 7, Y - 7, 14, 14);
     } else {
-      line(X - 5, Y + 4, X + 4, Y - 5, "#efdbbf", 2);
-      line(
-        X,
-        Y - 5,
-        X + 7,
-        Y - 5,
-        o.kind === "unionSamsara" ? "#ff9854" : "#bcf4ff",
-        3,
-      );
+      drawSpell(o.kind === "unionSamsara" ? 7 : 6, X, Y, time * 3, 18);
     }
   }
-
-  // Player directional facing reticle (strictly manual facingAngle)
-  drawFacingReticle(x, y + 14, r.facingAngle, r.evo.size > 0 || r.unions.size > 0);
-
-  // Player sprite
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(0.41, 0.41);
-  if (r.cloak) ctx.globalAlpha = 0.5;
-  player(r, 0, 0, moving);
   ctx.restore();
+  // Player directional facing reticle (strictly manual facingAngle)
+  drawFacingReticle(
+    x,
+    y + 9,
+    r.facingAngle,
+    r.evo.size > 0 || r.unions.size > 0,
+  );
 
+  player(r, x, y, moving);
   // Player foot HP bar
-  rect(x - 16, y + 21, 32, 5, "#0a0908");
+  rect(x - 14, y + 15, 28, 4, "#0a0908");
   rect(
-    x - 15,
-    y + 22,
-    Math.ceil((30 * Math.max(0, r.hp)) / r.max),
-    3,
+    x - 13,
+    y + 16,
+    Math.ceil((26 * Math.max(0, r.hp)) / r.max),
+    2,
     r.morphActive > 0
       ? "#ff8833"
       : r.goldFinger > 0 || r.fever > 0
@@ -1190,99 +1596,284 @@ function fieldScene(r: Run, moving: boolean) {
         : "#da2222",
   );
 
-  // Projectiles
+  const signature = signatures[r.cfg.role],
+    main = r.activeMain;
+  // Projectiles (enemy bullets always render at 100% visibility!)
   for (const b of r.ammo) {
     const X = ox + b.x * s,
       Y = oy + b.z * s;
-    if (b.id === "fireball" || b.id === "axe") {
-      rect(X - 3, Y - 3, 7, 7, b.id === "axe" ? "#d5c8ba" : "#ff6929");
-      rect(X - 1, Y - 1, 3, 3, light);
-    } else if (b.id === "frostStaff" || b.id === "unionEquinox") {
-      line(
-        X,
-        Y,
-        X - cos(b.a) * 15,
-        Y - sin(b.a) * 15,
-        b.id === "unionEquinox" ? "#ffba5a" : "#80ecff",
-        3,
-      );
-      rect(X - 2, Y - 2, 4, 4, "#ffffff");
-    } else if (b.bad) {
-      rect(X - 4, Y - 4, 8, 8, "#be1f18");
-      rect(X - 2, Y - 2, 4, 4, light);
-    } else {
-      const evo = r.evo.has(b.id) || r.unions.has(b.id);
-      line(
-        X,
-        Y,
-        X - cos(b.a) * (evo ? 17 : 13),
-        Y - sin(b.a) * (evo ? 17 : 13),
-        evo ? "#ffe869" : "#fffdd1",
-        evo ? 3 : 2,
-      );
-    }
-  }
 
-  // Visual effects
+    if (X < -20 || Y < -20 || X > W_PX + 20 || Y > H_PX + 20) continue;
+    const enhanced = r.evo.has(b.id) || r.unions.has(b.id);
+    const row = b.bad
+      ? 8
+      : b.id === "fireball"
+        ? 2
+        : b.id === "axe"
+          ? 3
+          : b.id === "frostStaff"
+            ? 4
+            : b.id === "unionEquinox"
+              ? 5
+              : enhanced || b.id === "spear"
+                ? 1
+                : 0;
+    ctx.globalAlpha = b.bad ? 1 : vfxPrefs.opacity;
+    if (!b.bad && b.id === main) {
+      const size = Math.min(15, (b.total - b.life) * 22 * r.projSpeedMult * s);
+      const dx = cos(b.a),
+        dy = sin(b.a);
+      line(X - dx * size, Y - dy * size, X, Y, signature.color + "ba", 2);
+      line(X - dx * size * 0.56, Y - dy * size * 0.56, X, Y, signature.light);
+    }
+    drawSpell(row, X, Y, row === 3 ? 0 : b.a, b.bad ? 15 : enhanced ? 22 : 18);
+  }
+  ctx.globalAlpha = 1;
+
+  // Visual effects (hardware-accelerated crescent paths — >95% faster under 760-mob load!)
   for (const f of r.fx) {
     const X = ox + f.x * s,
       Y = oy + f.z * s,
       p = 1 - f.life / 0.25;
-    if (f.type === "kill") {
-      if (p < 0.52)
-        for (let j = -2; j <= 2; j++)
-          line(X, Y, X + j * 4, Y - 6 + abs(j) * 4, "#f3ffff", 3);
-      else
-        for (let j = 0; j < 9; j++)
-          rect(
-            X + cos(j * 4) * p * 13,
-            Y + sin(j * 4) * p * 13,
-            2,
-            2,
-            "#80e5fd",
-          );
-    } else if (f.type === "bolt") {
-      line(X, Y, X + 6, Y - 22, "#b3f4ff", 2);
-      line(X + 6, Y - 22, X - 3, Y - 55, "#ffffff", 2);
-    } else if (f.type === "frost") {
+    if (X < -160 || Y < -160 || X > W_PX + 160 || Y > H_PX + 160) continue;
+    ctx.save();
+    ctx.globalAlpha = vfxPrefs.opacity * Math.min(1, 2 - p * 1.85);
+    // Release geometry comes directly from the same world-space test used for damage.
+    if (f.primary && f.span > 0 && p < 0.56) {
+      ctx.save();
+      ctx.globalAlpha *= 0.55 * (1 - p / 0.56);
       ctx.beginPath();
-      ctx.arc(X, Y, f.r * s * (0.4 + 0.6 * p), 0, 2 * PI);
-      ctx.strokeStyle = "#6ceeff";
-      ctx.lineWidth = 3;
+      ctx.moveTo(X, Y);
+      ctx.arc(X, Y, f.r * s, f.a - f.span, f.a + f.span);
+      ctx.closePath();
+      ctx.fillStyle = signature.color + "38";
+      ctx.fill();
+      ctx.setLineDash([2, 5]);
+      ctx.strokeStyle = signature.light;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (f.type === "orbitPulse") {
+      ctx.globalAlpha *= Math.max(0, 1 - p * 1.7);
+      ctx.strokeStyle = signature.light;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(X, Y, f.r * s, 0, 2 * PI);
+      ctx.stroke();
+      burst(
+        r.cfg.role === 15 ? 7 : r.cfg.role === 20 ? 4 : 9,
+        X,
+        Y,
+        p,
+        2 * f.r * s,
+        0.65,
+      );
+    } else if (f.type === "swordTrail" || f.type === "bloodTrail") {
+      const blood = f.type === "bloodTrail";
+      bladeTrail(
+        X,
+        Y,
+        f.a,
+        f.r * s,
+        p,
+        r.evo.has(blood ? "bloodBlade" : "sword") ||
+          (!!f.primary && r.cfg.role === 18),
+        blood,
+      );
+    } else if (f.type === "bladeHit") {
+      burst(10, X, Y, p, f.r === 2 ? 62 : 42, 0.88);
+      const d = Math.round((1 - p) * (f.r === 2 ? 10 : 7));
+      ctx.globalAlpha *= Math.max(0, 1 - p * 1.6);
+      rect(X - 1, Y - d, 2, d * 2, "#feffff");
+      rect(X - d, Y - 1, d * 2, 2, "#e1ffff");
+      for (const sign of [-1, 1])
+        line(
+          X + sign * 2,
+          Y - 2,
+          X + sign * (5 + 7 * p),
+          Y - 6 - 5 * p,
+          "#bcfcff",
+        );
+    } else if (f.type === "contact") {
+      if (f.primary && p < 0.45) glow(X, Y, 10, signature.color + "99");
+      burst(f.r, X, Y, p, f.r === 2 ? 48 : 32, 0.85, f.r < 3 ? f.a : 0);
+    } else if (f.type === "wound" || f.type === "kill") {
+      const wound = f.type === "wound";
+      const count = wound ? 52 : 11;
+      for (let j = 0; j < count; j++) {
+        const a = j * 2.4 + f.x,
+          d = (wound ? 44 : 18) * Math.sqrt(p) * (0.33 + ((j * 17) % 31) / 43);
+        rect(
+          X + cos(a) * d,
+          Y + sin(a) * d * 0.78 + p * p * 12,
+          1 + (j % 2),
+          1 + (j % 2),
+          wound
+            ? j % 2
+              ? "#ec1b12"
+              : "#a00b12"
+            : j % 4
+              ? "#241924"
+              : "#a7c3c6",
+        );
+      }
+    } else if (f.type === "bolt") {
+      burst(11, X, Y - 32, p, 88);
+      burst(20, X, Y, p, 38, 0.84);
+    } else if (f.type === "block") {
+      burst(21, X, Y, p, 44, 1, f.a);
+    } else if (f.type === "curseMark") {
+      burst(9, X, Y - 5, p, 44);
+    } else if (f.type === "iceFall" || f.type === "fireFall") {
+      const radius = f.r * s;
+      if (f.type === "iceFall") burst(16, X, Y - radius * 0.3, p, radius * 2.2);
+      else burst(17, X, Y - radius * 1.14, p, radius * 2.8);
+    } else if (f.type === "slam") {
+      burst(3, X, Y - f.r * s * 0.48, p, f.r * s * 2.3);
+    } else if (
+      [
+        "frost",
+        "thorns",
+        "holyWave",
+        "healWave",
+        "fireWave",
+        "soulWave",
+      ].includes(f.type)
+    ) {
+      const radius = f.r * s;
+      const row =
+        f.type === "frost"
+          ? 12
+          : f.type === "thorns"
+            ? 13
+            : f.type === "holyWave"
+              ? 7
+              : f.type === "healWave"
+                ? 14
+                : f.type === "fireWave"
+                  ? 8
+                  : 15;
+      const color =
+        row === 12
+          ? "#83e5ff"
+          : row === 13
+            ? "#b2c778"
+            : row === 14
+              ? "#a1ffa5"
+              : row === 8
+                ? "#ff6429"
+                : row === 15
+                  ? "#d491ff"
+                  : "#ffe291";
+      // Project the ground element around the caster without covering the whole disk.
+      if (row === 13 || row === 15) {
+        for (let i = 0; i < 6; i++) {
+          const a = f.a + (i * PI) / 3;
+          burst(
+            row,
+            X + cos(a) * radius * 0.68,
+            Y + sin(a) * radius * 0.68 - radius * 0.1,
+            p,
+            radius * 0.86,
+            0.85,
+            a + PI / 2,
+          );
+        }
+      } else
+        burst(
+          row,
+          X,
+          Y - (row === 7 ? 0 : radius * 0.33),
+          p,
+          2.25 * radius,
+          row === 7 ? 0.48 : 0.85,
+        );
+      ctx.globalAlpha *= 0.75 * (1 - p);
+      ctx.strokeStyle = f.primary ? signature.light : color;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(X, Y, radius, 0, 2 * PI);
+      ctx.stroke();
+    } else if (f.type === "corridor") {
+      const rad = f.r * s * (0.35 + 0.65 * p);
+      ctx.beginPath();
+      ctx.arc(X, Y, rad, 0, 2 * PI);
+      ctx.strokeStyle = "#63f5ff";
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(X, Y, rad * 0.78, 0, 2 * PI);
+      ctx.strokeStyle = "#ffe066";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    } else if (f.type === "shroud") {
+      const rad = f.r * s * (0.4 + 0.6 * p);
+      ctx.beginPath();
+      ctx.arc(X, Y, rad, 0, 2 * PI);
+      ctx.fillStyle = "#dc143c38";
+      ctx.fill();
+      ctx.strokeStyle = "#ff4d6d";
+      ctx.lineWidth = 3.5;
       ctx.stroke();
     } else if (f.type === "slash" || f.type === "evoSlash") {
       const isEvo =
         f.type === "evoSlash" ||
         ((r.evo.has("sword") || r.unions.has("unionForge")) && f.span > 1);
-      ctx.save();
       ctx.translate(X, Y);
       ctx.rotate(f.a);
-      const reach = f.r * s * (0.9 + 0.12 * p);
-      ctx.globalAlpha = Math.min(1, 2 - p * 2);
-      const steps = isEvo ? 88 : 68;
-      for (let j = 0; j < steps; j++) {
-        const q = j / steps,
-          a = (q - 0.5) * 2 * f.span;
-        if (!isEvo && q > p * 4 + 0.15) break;
-        const thick = isEvo ? 12 + sin(q * PI) * 16 : 1 + sin(q * PI) * q * 24;
-        line(
-          cos(a) * reach,
-          sin(a) * reach,
-          cos(a) * (reach - thick),
-          sin(a) * (reach - thick),
-          isEvo ? (j % 2 ? "#ffe875" : "#ff6b35") : "#f4fcf1",
-          4,
-        );
-      }
-      ctx.restore();
+      const reach = f.r * s;
+      const sweepEnd =
+        f.primary || isEvo
+          ? f.span
+          : -f.span + Math.min(1, p * 3.6 + 0.25) * (2 * f.span);
+      const innerR = Math.max(4, reach - (isEvo ? 12 : f.span < 0.7 ? 4 : 7));
+      ctx.beginPath();
+      ctx.arc(0, 0, reach, -f.span, sweepEnd);
+      ctx.arc(0, 0, innerR, sweepEnd, -f.span, true);
+      ctx.closePath();
+      ctx.fillStyle = isEvo ? "#ff6b35aa" : "#f4fcf199";
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, 0, reach, -f.span, sweepEnd);
+      ctx.strokeStyle = isEvo ? "#ffe875" : "#ffffff";
+      ctx.lineWidth = isEvo ? 3.5 : 2.5;
+      ctx.stroke();
     } else {
       const isEvoRing = r.evo.has("aura") || r.unions.has("unionCrown");
       ctx.beginPath();
       ctx.arc(X, Y, f.r * s * (0.5 + 0.5 * p), 0, 2 * PI);
       ctx.strokeStyle = isEvoRing ? "#ff6b2b" : "#ffc45f";
-      ctx.lineWidth = isEvoRing ? 4 : 2;
+      ctx.lineWidth = isEvoRing ? 3.5 : 2;
       ctx.stroke();
     }
+    ctx.restore();
+  }
+
+  // Subtle biome ambient particles (embers / spores / wisps / sparks / snowflakes)
+  const ambColors = [
+    "#ff9f4366",
+    "#c084fc66",
+    "#86efac55",
+    "#ff572288",
+    "#e0f2fe88",
+  ];
+  const ambCol = ambColors[r.cfg.map] || "#ff9f4366";
+  const snow = r.cfg.map === 4;
+  for (let i = 0; i < 20; i++) {
+    const px =
+      (((i * 97 + floor(time * (snow ? 22 : 9)) * (snow ? 1 : -1) - ox * 0.3) %
+        W_PX) +
+        W_PX) %
+      W_PX;
+    const py =
+      (((i * 61 +
+        floor(time * (snow ? 28 : -14) * (1 + (i % 3) * 0.3)) -
+        oy * 0.3) %
+        H_PX) +
+        H_PX) %
+      H_PX;
+    rect(px, py, snow ? 2 : 1, snow ? 2 : 1, ambCol);
   }
 
   drawDamageNumbers(r, ox, oy, s, 2);
@@ -1301,17 +1892,20 @@ function fieldScene(r: Run, moving: boolean) {
   );
 
   // Non-overlapping timer + 2-row VS pixel equipment HUD
-  const narrow = W_PX < 410;
+  const narrow = W_PX < 560;
+  if (narrow) rect(0, 15, W_PX, 41, "#08080b94");
   const timeStr =
-    Math.floor(time / 60) + ":" + String(floor(time % 60)).padStart(2, "0");
-  const tSize = narrow ? 2 : 3;
+    String(Math.floor(time / 60)).padStart(2, "0") +
+    ":" +
+    String(floor(time % 60)).padStart(2, "0");
+  const tSize = 3;
   const tWidth = timeStr.length * 4 * tSize;
-  const timerX = narrow ? 6 : Math.round((W_PX - tWidth) * 0.5);
-  const timerY = narrow ? 19 : 21;
+  const timerX = Math.round((W_PX - tWidth) * 0.5);
+  const timerY = narrow ? 27 : 21;
   digits(timeStr, timerX, timerY, "#fffdeb", tSize);
 
   const slotSize = narrow ? 16 : 19;
-  drawVsSlotBar(r, 4, narrow ? 35 : 19, slotSize);
+  drawVsSlotBar(r, 4, narrow ? 18 : 19, slotSize);
 
   if (r.combo >= 12) {
     digits(`x${r.combo}`, 6, H_PX - 22, "#ffe95c", 2);
@@ -1324,16 +1918,10 @@ export function render(
   role: number,
   moving: boolean,
 ) {
-  classId = r ? r.cfg.role : role;
-  const spriteRow = r
-    ? r.role
-    : [1, 2, 5, 6, 9, 10, 11, 15, 17, 20].includes(classId)
-      ? 1
-      : 0;
   time = t;
   const ratio = innerWidth / innerHeight;
   const h = Math.round(
-      r ? Math.max(400, 248 / ratio) : Math.max(720, 512 / ratio),
+      r ? Math.max(478, 426 / ratio) : Math.max(720, 512 / ratio),
     ),
     w = Math.round(h * ratio);
   if (W_PX !== w || H_PX !== h || canvas.width !== w) {
@@ -1356,13 +1944,7 @@ export function render(
     px = (narrow ? 0.5 : 0.73) * W_PX - pw / 2,
     py = narrow ? 0 : (H_PX - ph) / 2;
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(
-    indexed(portraits, spriteRow * 768, 0, 768, 1024, 168, 224),
-    px,
-    py,
-    pw,
-    ph,
-  );
+  ctx.drawImage(face(role), px, py, pw, ph);
   const shade = ctx.createLinearGradient(px, py, px + pw, py);
   shade.addColorStop(0, ink);
   shade.addColorStop(0.18, "transparent");

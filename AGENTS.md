@@ -2,6 +2,8 @@
 
 本文件面向所有接入本仓库的 AI 编程代理（Codex、Claude、Gemini、Antigravity 等）与人类贡献者，说明如何依据 [ENRICHMENT.md](ENRICHMENT.md) 持续演进《烬夜地牢 · Cinderfall》而**不破坏既有玩法、存档兼容与离线构建**。
 
+> For any game-development task, load the `router` skill first and follow the skill it points to.
+
 ---
 
 ## 1. 必读文档顺序
@@ -43,16 +45,12 @@ CinderfallPixel/
     │   ├── balance.json          # 数据表（22职业/16武器/4合成/23被动/18 PowerUp/5地图含棺材/22奥术等）
     │   └── index.ts              # 强类型索引、FNV-1a/Mulberry32、PowerUp 交易退款、Seal 封印、Save v6 迁移
     ├── assets/                   # 10 张 100% 原创 16-bit 像素 PNG 图集（构建时自动内联为 dataurl）
-    │   ├── portraits.png         # 大厅像素化角色立绘（22 职业实时染色）
-    │   ├── heroes.png            # 角色 8 帧动作表（22 职业实时染色）
-    │   ├── enemies.png           # 基础/魔蝠/重甲/6 色首领精灵表
-    │   ├── enemies-extra.png     # 精英烬炎骑士 + 幽冥怨灵透明精灵表
-    │   ├── weapons-icons.png     # 8×6 像素图标集（16 武器 + 16 超武 + 4 合成 + 12 功能）
-    │   ├── passives-icons.png    # 6×4 像素图标集（23 被动 + 重随骰子）
-    │   ├── monsters-pixel.png    # 12 家族 × 2 帧生物怪物像素精灵表
-    │   ├── items-pixel.png       # 8×2 全 16 种掉落物像素图集
+    │   ├── court-0.png / court-1.png  # 职业立绘
+    │   ├── arms.png / charms.png / spoils.png  # 武器、被动与掉落
+    │   ├── spells.png / contact.png / weapon-fx.png  # 战斗特效
     │   ├── world-pixel.png       # 4×2 烛台光源/遗物碑/棺材/石座/主视觉宝箱
     │   └── tiles-pixel.png       # 5 张生物群系无缝像素地砖
+    ├── sprites/              # 22 职业和 49 套敌方动作图集
     ├── game.ts               # 纯逻辑无 DOM 战斗引擎（Run 类，可直接在 Node 跑回归）
     ├── art.ts                # Canvas 2D 像素渲染、角色染色、方向指向标与 VS 双排 HUD
     ├── main.ts               # 输入、Web Audio、维基风 UI 弹窗与帧循环

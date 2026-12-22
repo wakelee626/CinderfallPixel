@@ -47,7 +47,22 @@ try {
     await page.locator("#start").click();
     await page.waitForTimeout(450);
     await page.locator("#pause").click();
-    if (role === 0) await page.screenshot({ path: "screenshots/pause.png" });
+    if (role === 0) {
+      await page.screenshot({ path: "screenshots/pause.png" });
+      assert(
+        await page
+          .locator("#go")
+          .evaluate(
+            (el) =>
+              el.getBoundingClientRect().bottom <=
+              el.closest("section").getBoundingClientRect().bottom,
+          ),
+      );
+      await page.locator("details.pause-meta summary").click();
+      assert(
+        (await page.locator("details.pause-meta").innerText()).includes("/8"),
+      );
+    }
     await page.click("#go");
 
     if (role) {
@@ -124,7 +139,14 @@ try {
     });
   });
   await p.reload();
-  // Buy PowerUp 0 (200g) + Early Unlock Tundra (buy21 = 2000g, since 18 PowerUps are 0..17) -> 1300g left; toggle Inverse mode
+  await p.click("#setup");
+  await p.click("#modeSiege");
+  assert(await p.locator("#modeSiege.selected").count());
+  await p.click("#modeInv");
+  assert(await p.locator("#modeInv.selected").count());
+  assert.equal(await p.locator("#modeSiege.selected").count(), 0);
+  await p.click("#back");
+  // Buy PowerUp 0 (200g) + Early Unlock Tundra (buy21 = 2000g, since 18 PowerUps are 0..17) -> 1300g left; uncleared stage is locked
   for (const id of [
     "shop",
     "buy0",
@@ -135,7 +157,7 @@ try {
     "maps",
     "slot4",
     "setup",
-    "modeInv",
+
     "arc1",
     "d2",
     "back",
@@ -144,8 +166,10 @@ try {
     "book",
     "back",
     "start",
-  ])
+  ]) {
+    if (id === "arc1") assert(await p.locator("#modeInv").isDisabled());
     await p.click("#" + id);
+  }
   assert.equal(
     await p.evaluate(() => JSON.parse(localStorage.pixelSave).coins),
     1300,

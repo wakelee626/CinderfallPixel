@@ -10,7 +10,7 @@
       "startPassive": "might",
       "hp": 165,
       "speed": 5.5,
-      "passive": "近战击退 +50%",
+      "passive": "近战击退 +50%，每 10 级伤害 +6%（上限 +30%）",
       "unlock": "initial"
     },
     {
@@ -21,7 +21,7 @@
       "startPassive": "magnet",
       "hp": 105,
       "speed": 6.3,
-      "passive": "箭矢穿透 +1",
+      "passive": "箭矢穿透 +1，每 12 级弹速 +10%（上限 +40%）",
       "unlock": "initial"
     },
     {
@@ -32,7 +32,7 @@
       "startPassive": "cooldown",
       "hp": 95,
       "speed": 5.8,
-      "passive": "灼烧使敌人减速 12%",
+      "passive": "灼烧减速 12%，每 10 级范围 +6%（上限 +30%）",
       "unlock": "kill500"
     },
     {
@@ -43,7 +43,7 @@
       "startPassive": "haste",
       "hp": 85,
       "speed": 7.4,
-      "passive": "暴击率 +10%",
+      "passive": "暴击率 +10%，移速加成的 40% 转化为额外暴伤",
       "unlock": "move2000"
     },
     {
@@ -54,7 +54,7 @@
       "startPassive": "armor",
       "hp": 210,
       "speed": 4.7,
-      "passive": "反弹接触伤害 30%",
+      "passive": "反弹接触伤害 30%，每 15 级护甲 +1（上限 +3）",
       "unlock": "bloodstone20"
     },
     {
@@ -65,7 +65,7 @@
       "startPassive": "amount",
       "hp": 105,
       "speed": 6.0,
-      "passive": "命中击退 0.4",
+      "passive": "命中击退 0.4，每 20 级全局弹道 +1（上限 +2）",
       "unlock": "firstBoss"
     },
     {
@@ -76,7 +76,7 @@
       "startPassive": "duration",
       "hp": 95,
       "speed": 5.5,
-      "passive": "环绕武器上限 +1",
+      "passive": "环绕上限 +1，每 12 级持续时间 +10%（上限 +40%）",
       "unlock": "kill300"
     },
     {
@@ -87,7 +87,7 @@
       "startPassive": "regen",
       "hp": 130,
       "speed": 5.9,
-      "passive": "每 5s 回复 2 HP",
+      "passive": "每 5s 回复 2 HP，每 15 级自然回血 +0.4/s（上限 +1.6）",
       "unlock": "hurtSurvive10"
     },
     {
@@ -98,7 +98,7 @@
       "startPassive": "area",
       "hp": 150,
       "speed": 5.4,
-      "passive": "回旋弹道 +1",
+      "passive": "回旋弹道 +1，每 25 级全局弹道 +1（上限 +2）",
       "unlock": "gem1000"
     },
     {
@@ -109,7 +109,7 @@
       "startPassive": "area",
       "hp": 120,
       "speed": 5.7,
-      "passive": "荆棘减速 +20%",
+      "passive": "荆棘减速 +20%，每 12 级范围与持续 +5%（上限 +25%）",
       "unlock": "survive15"
     },
     {
@@ -120,7 +120,7 @@
       "startPassive": "area",
       "hp": 105,
       "speed": 5.6,
-      "passive": "灼烧伤害 +15%",
+      "passive": "灼烧伤害 +15%，每 10 级火焰伤害 +5%（上限 +25%）",
       "unlock": "burn200"
     },
     {
@@ -131,7 +131,7 @@
       "startPassive": "swift",
       "hp": 95,
       "speed": 5.9,
-      "passive": "冻结时长 +30%",
+      "passive": "冻结时长 +30%，每 12 级冷却缩减 3%（上限 15%）",
       "unlock": "freeze100"
     },
     {
@@ -142,7 +142,7 @@
       "startPassive": "greed",
       "hp": 115,
       "speed": 6.1,
-      "passive": "金币掉落 +20%",
+      "passive": "金币掉落 +20%，本局每获 60 金伤害 +1%（上限 +35%）",
       "unlock": "gold1000"
     },
     {
@@ -153,7 +153,7 @@
       "startPassive": "revival",
       "hp": 140,
       "speed": 5.4,
-      "passive": "复活后 3s 无敌并爆发圣焰",
+      "passive": "复活后 3s 无敌爆焰，每损 10% 生命伤害额外 +4%",
       "unlock": "death5"
     },
     {
@@ -164,7 +164,7 @@
       "startPassive": "curse",
       "hp": 100,
       "speed": 5.8,
-      "passive": "诅咒额外 +10% 敌人与掉落",
+      "passive": "诅咒额外 +10% 敌与掉落，诅咒加成的 25% 转为伤害",
       "unlock": "survive20"
     },
     {
@@ -175,7 +175,7 @@
       "startPassive": "growth",
       "hp": 100,
       "speed": 5.6,
-      "passive": "经验获取 +15%",
+      "passive": "经验获取 +15%，每 5 级额外成长 +3%（上限 +30%）",
       "unlock": "lv30"
     },
     {
@@ -186,7 +186,7 @@
       "startPassive": "bulwark",
       "hp": 195,
       "speed": 4.9,
-      "passive": "固定减伤 +1",
+      "passive": "固定减伤 +1，每点护甲额外提供 +4% 攻击范围",
       "unlock": "tank50"
     },
     {
@@ -197,7 +197,7 @@
       "startPassive": "swift",
       "hp": 95,
       "speed": 6.7,
-      "passive": "移动速度 +10%",
+      "passive": "移速 +10%，每 12 级移速与弹速 +5%（上限 +25%）",
       "unlock": "move3000"
     },
     {
@@ -205,10 +205,10 @@
       "name": "圣焰骑士",
       "type": "melee",
       "startWeapon": "sword",
-      "startPassive": "armor",
+      "startPassive": "regen",
       "hp": 175,
       "speed": 5.4,
-      "passive": "满血时伤害 +20%",
+      "passive": "满血伤害 +20%，每 12 级生命上限 +12（上限 +60）",
       "unlock": "clean5"
     },
     {
@@ -216,10 +216,10 @@
       "name": "暗夜行者",
       "type": "assassin",
       "startWeapon": "dagger",
-      "startPassive": "haste",
+      "startPassive": "edge",
       "hp": 90,
       "speed": 6.9,
-      "passive": "暴击率 +15%",
+      "passive": "暴击率 +15%，每 20 级连击弹道 +1（上限 +2）",
       "unlock": "crit100"
     },
     {
@@ -227,10 +227,10 @@
       "name": "召魂使",
       "type": "summon",
       "startWeapon": "scythe",
-      "startPassive": "duration",
+      "startPassive": "magnet",
       "hp": 100,
       "speed": 5.6,
-      "passive": "环绕与召唤伤害 +20%",
+      "passive": "环绕伤害 +20%，拾取半径每 +1 额外提供 +3% 伤害",
       "unlock": "orbit500"
     },
     {
@@ -241,7 +241,7 @@
       "startPassive": "random",
       "hp": 145,
       "speed": 6.0,
-      "passive": "隐藏角色 · 随机起始武器与被动，全属性 +5%",
+      "passive": "隐藏角色 · 随机起手，全属性 +5%，每级伤害 +1%（上限 +45%）",
       "unlock": "allFive"
     }
   ],
@@ -258,7 +258,7 @@
       "evolveWith": "might",
       "evolveInto": "裂焰圣剑",
       "evolveEffect": "伤害 +40%，宽幅赤金横斩附加灼烧 DoT（3s）",
-      "stats": [24, 7, 0.52, 0.042]
+      "stats": [24, 7, 0.73, 0.037]
     },
     {
       "id": "bow",
@@ -272,7 +272,7 @@
       "evolveWith": "amount",
       "evolveInto": "逐影神弓",
       "evolveEffect": "穿透 +3，箭雨可连续贯穿同一首领目标",
-      "stats": [16, 5, 0.44, 0.042]
+      "stats": [16, 5, 0.52, 0.032]
     },
     {
       "id": "fireball",
@@ -286,7 +286,7 @@
       "evolveWith": "area",
       "evolveInto": "陨星火雨",
       "evolveEffect": "爆炸半径 +80%，命中留下持续燃烧地面",
-      "stats": [18, 8, 1.08, 0.058]
+      "stats": [18, 8, 1.07, 0.05]
     },
     {
       "id": "dagger",
@@ -300,7 +300,7 @@
       "evolveWith": "haste",
       "evolveInto": "暗影瞬杀",
       "evolveEffect": "暴击率 +20%，暴击伤害 ×2.5，多段影刺",
-      "stats": [12, 4, 0.32, 0.02]
+      "stats": [12, 4, 0.33, 0.017]
     },
     {
       "id": "aura",
@@ -314,7 +314,7 @@
       "evolveWith": "armor",
       "evolveInto": "圣光审判",
       "evolveEffect": "光环伤害 +50%，命中驱散精英词缀",
-      "stats": [18, 10, 2.7, 0.23]
+      "stats": [18, 10, 1.74, 0.112]
     },
     {
       "id": "bolt",
@@ -328,7 +328,7 @@
       "evolveWith": "cooldown",
       "evolveInto": "神雷天罚",
       "evolveEffect": "目标 +2，落雷附带 0.5s 麻痹冻结",
-      "stats": [16, 7, 1.65, 0.12]
+      "stats": [16, 7, 1.53, 0.091]
     },
     {
       "id": "scythe",
@@ -342,7 +342,7 @@
       "evolveWith": "duration",
       "evolveInto": "收割之镰",
       "evolveEffect": "镰刀 +2，击杀敌人恢复 1 HP",
-      "stats": [18, 7, 0.22, 0]
+      "stats": [18, 7, 0.235, 0.006]
     },
     {
       "id": "spear",
@@ -356,7 +356,7 @@
       "evolveWith": "edge",
       "evolveInto": "圣枪贯穿",
       "evolveEffect": "贯穿次数翻倍，并可对同一目标二次穿透",
-      "stats": [14, 5, 0.54, 0.038]
+      "stats": [14, 5, 0.59, 0.03]
     },
     {
       "id": "axe",
@@ -370,7 +370,7 @@
       "evolveWith": "area",
       "evolveInto": "烈焰回旋",
       "evolveEffect": "回旋战斧 +2，去程与返程各独立判伤一次",
-      "stats": [20, 8, 1.25, 0.065]
+      "stats": [20, 8, 1.18, 0.052]
     },
     {
       "id": "thornRing",
@@ -384,7 +384,7 @@
       "evolveWith": "regen",
       "evolveInto": "荆棘地狱",
       "evolveEffect": "减速 +15%，环内敌人附加持续流血灼烧",
-      "stats": [9, 4, 0.42, 0]
+      "stats": [9, 4, 0.52, 0.019]
     },
     {
       "id": "hammer",
@@ -398,7 +398,7 @@
       "evolveWith": "bulwark",
       "evolveInto": "熔核重锤",
       "evolveEffect": "命中破甲（承伤 +25%），震波大范围击飞",
-      "stats": [28, 9, 0.92, 0.055]
+      "stats": [28, 9, 1.01, 0.046]
     },
     {
       "id": "frostStaff",
@@ -412,7 +412,7 @@
       "evolveWith": "swift",
       "evolveInto": "凛冬之息",
       "evolveEffect": "冰锥穿透增强，35% 概率深度冻结目标 1.4s",
-      "stats": [15, 6, 0.68, 0.045]
+      "stats": [15, 6, 0.73, 0.032]
     },
     {
       "id": "goldTome",
@@ -426,7 +426,7 @@
       "evolveWith": "growth",
       "evolveInto": "贤者宝典",
       "evolveEffect": "周期触发圣典净化清屏，击杀转化额外金币",
-      "stats": [15, 6, 0.25, 0]
+      "stats": [15, 6, 0.28, 0.008]
     },
     {
       "id": "bloodBlade",
@@ -440,7 +440,7 @@
       "evolveWith": "greed",
       "evolveInto": "血金收割",
       "evolveEffect": "横斩范围扩大，击杀敌人额外掉落金币",
-      "stats": [20, 7, 0.56, 0.04]
+      "stats": [20, 7, 0.63, 0.028]
     },
     {
       "id": "curseBrand",
@@ -454,7 +454,7 @@
       "evolveWith": "curse",
       "evolveInto": "厄运缠身",
       "evolveEffect": "烙印传染范围扩大，目标承伤 +40% 且提升掉落",
-      "stats": [18, 8, 1.5, 0.1]
+      "stats": [18, 8, 1.36, 0.07]
     },
     {
       "id": "martyrHeart",
@@ -468,7 +468,7 @@
       "evolveWith": "revival",
       "evolveInto": "不朽之焰",
       "evolveEffect": "额外 +1 次复活，复生时释放毁灭全屏烈焰冲击",
-      "stats": [14, 7, 1.15, 0.08]
+      "stats": [14, 7, 1.09, 0.05]
     }
   ],
   "unions": [
@@ -515,7 +515,7 @@
     { "id": "armor", "name": "铸甲", "perLevel": "生命上限 +20，回 35 HP", "maxLevel": 5, "rarity": 95, "icon": 102 },
     { "id": "edge", "name": "锋芒", "perLevel": "暴击率 +4%，武器距离/穿透强化", "maxLevel": 5, "rarity": 85, "icon": 103 },
     { "id": "haste", "name": "迅捷", "perLevel": "投射物弹速 +12%", "maxLevel": 5, "rarity": 85, "icon": 104 },
-    { "id": "cooldown", "name": "冷却", "perLevel": "全武器冷却 −7%", "maxLevel": 5, "rarity": 85, "icon": 105 },
+    { "id": "cooldown", "name": "疾攻", "perLevel": "武器攻速 +8%，每件武器有独立上限", "maxLevel": 5, "rarity": 85, "icon": 105 },
     { "id": "duration", "name": "持续", "perLevel": "效果与弹道持续时间 +12%", "maxLevel": 5, "rarity": 80, "icon": 106 },
     { "id": "area", "name": "范围", "perLevel": "攻击范围与半径 +10%", "maxLevel": 5, "rarity": 90, "icon": 107 },
     { "id": "amount", "name": "射速", "perLevel": "全局弹道/连击数 +1", "maxLevel": 2, "rarity": 55, "icon": 108 },
@@ -529,10 +529,10 @@
     { "id": "curse", "name": "诅咒", "perLevel": "敌群数量/移速/生命 +10%，掉落提升", "maxLevel": 5, "rarity": 60, "icon": 116 },
     { "id": "revival", "name": "复活", "perLevel": "复活次数 +1，复活时恢复 50% 生命并无敌", "maxLevel": 1, "rarity": 45, "icon": 117 },
     { "id": "ashBox", "name": "灰烬魔盒", "perLevel": "L1–8 伤害/范围/弹速/持续 +8%；L9 诅咒 +80% 并触发神化变身", "maxLevel": 9, "rarity": 40, "icon": 118 },
-    { "id": "silverRing", "name": "银环", "perLevel": "黄印秘宝：范围 +5%，持续 +5%，诅咒 +5%", "maxLevel": 9, "rarity": 0, "icon": 119 },
-    { "id": "goldRing", "name": "金环", "perLevel": "黄印秘宝：伤害 +5%，生命上限 +15，诅咒 +5%", "maxLevel": 9, "rarity": 0, "icon": 120 },
-    { "id": "metaglioL", "name": "左圣徽", "perLevel": "黄印秘宝：回复 +0.4/s，诅咒 +5%", "maxLevel": 9, "rarity": 0, "icon": 121 },
-    { "id": "metaglioR", "name": "右圣徽", "perLevel": "黄印秘宝：护甲 +1，诅咒 +5%", "maxLevel": 9, "rarity": 0, "icon": 122 }
+    { "id": "silverRing", "name": "银环", "perLevel": "黄印秘宝：范围/持续/诅咒 +5%；与金环共鸣【时空裂隙】", "maxLevel": 9, "rarity": 0, "icon": 119 },
+    { "id": "goldRing", "name": "金环", "perLevel": "黄印秘宝：伤害 +5%，生命 +15，诅咒 +5%；与银环共鸣【时空裂隙】", "maxLevel": 9, "rarity": 0, "icon": 120 },
+    { "id": "metaglioL", "name": "左圣徽", "perLevel": "黄印秘宝：回复 +0.4/s，诅咒 +5%；与右圣徽共鸣【猩红圣幕】", "maxLevel": 9, "rarity": 0, "icon": 121 },
+    { "id": "metaglioR", "name": "右圣徽", "perLevel": "黄印秘宝：护甲 +1，诅咒 +5%；与左圣徽共鸣【猩红圣幕】", "maxLevel": 9, "rarity": 0, "icon": 122 }
   ],
   "powerups": [
     { "id": "hp", "name": "圣血上限", "perLevel": "生命上限 +10", "basePrice": 200, "max": 5, "icon": 102 },
@@ -581,95 +581,391 @@
       "id": "wasteland",
       "name": "暮色荒原",
       "unlock": "初始",
-      "mapRadius": 40,
+      "shape": "open",
+      "halfW": 46,
+      "halfH": 46,
+      "mapRadius": 46,
       "entityCap": 440,
       "boss": "荒原之王",
-      "enemies": ["wastelandbat", "wastelandwolf", "thornviper", "sandbeetle", "vulture", "burrower"],
-      "elites": ["wastelandTyrant", "venomBatKing", "wastelandWarden", "sandstormGolem"],
+      "enemies": [
+        "wastelandbat",
+        "wastelandwolf",
+        "thornviper",
+        "sandbeetle",
+        "vulture",
+        "burrower"
+      ],
+      "elites": [
+        "wastelandTyrant",
+        "venomBatKing",
+        "wastelandWarden",
+        "sandstormGolem"
+      ],
       "hp": 3600,
       "scale": 13,
-      "arcanaTimes": [300, 600],
-      "stageItems": [
-        ["might", 20, -14],
-        ["armor", -22, 12],
-        ["luck", 0, -26]
+      "arcanaTimes": [
+        300,
+        600
       ],
-      "coffin": [10, 26, 22]
+      "pillars": [
+        [
+          14,
+          14
+        ],
+        [
+          -14,
+          14
+        ],
+        [
+          14,
+          -14
+        ],
+        [
+          -14,
+          -14
+        ]
+      ],
+      "stageItems": [
+        [
+          "might",
+          20,
+          -14
+        ],
+        [
+          "armor",
+          -22,
+          12
+        ],
+        [
+          "luck",
+          0,
+          -26
+        ]
+      ],
+      "coffin": [
+        10,
+        26,
+        22
+      ]
     },
     {
       "id": "abyss",
       "name": "深渊矿坑",
       "unlock": "征服荒原",
-      "mapRadius": 48,
+      "shape": "hallH",
+      "halfW": 82,
+      "halfH": 15,
+      "mapRadius": 82,
       "entityCap": 520,
       "boss": "深渊吞噬者",
-      "enemies": ["crystalcrab", "shadowbat", "veinworm", "abysslizard", "blastbug", "abysspredator"],
-      "elites": ["abyssCrusher", "crystalQueen", "shadowBatMatriarch", "abyssWarden"],
+      "enemies": [
+        "crystalcrab",
+        "shadowbat",
+        "veinworm",
+        "abysslizard",
+        "blastbug",
+        "abysspredator"
+      ],
+      "elites": [
+        "abyssCrusher",
+        "crystalQueen",
+        "shadowBatMatriarch",
+        "abyssWarden"
+      ],
       "hp": 4200,
       "scale": 12.35,
-      "arcanaTimes": [300, 600],
-      "stageItems": [
-        ["cooldown", -28, 0],
-        ["greed", 28, 0]
+      "arcanaTimes": [
+        300,
+        600
       ],
-      "coffin": [11, -30, -24]
+      "pillars": [
+        [
+          -55,
+          -9
+        ],
+        [
+          -55,
+          9
+        ],
+        [
+          -26,
+          -9
+        ],
+        [
+          -26,
+          9
+        ],
+        [
+          26,
+          -9
+        ],
+        [
+          26,
+          9
+        ],
+        [
+          55,
+          -9
+        ],
+        [
+          55,
+          9
+        ]
+      ],
+      "stageItems": [
+        [
+          "cooldown",
+          -28,
+          0
+        ],
+        [
+          "greed",
+          28,
+          0
+        ]
+      ],
+      "coffin": [
+        11,
+        -61,
+        -8
+      ]
     },
     {
       "id": "deadwood",
       "name": "亡者之森",
       "unlock": "征服深渊",
-      "mapRadius": 56,
+      "shape": "octagon",
+      "halfW": 49,
+      "halfH": 49,
+      "mapRadius": 49,
       "entityCap": 600,
       "boss": "亡者祭司",
-      "enemies": ["treant", "rotbeetle", "ghoul", "strangler", "wraith", "mistspirit"],
-      "elites": ["witheredLord", "banshee", "thornAncient", "undeadGeneral"],
+      "enemies": [
+        "treant",
+        "rotbeetle",
+        "ghoul",
+        "strangler",
+        "wraith",
+        "mistspirit"
+      ],
+      "elites": [
+        "witheredLord",
+        "banshee",
+        "thornAncient",
+        "undeadGeneral"
+      ],
       "hp": 3800,
       "scale": 11.7,
-      "arcanaTimes": [300, 600],
-      "stageItems": [
-        ["magnet", 0, -34],
-        ["area", 34, 0],
-        ["swift", 0, 34],
-        ["bulwark", -34, 0]
+      "arcanaTimes": [
+        300,
+        600
       ],
-      "coffin": [12, 36, -28]
+      "pillars": [
+        [
+          -16,
+          -16
+        ],
+        [
+          16,
+          -16
+        ],
+        [
+          -16,
+          16
+        ],
+        [
+          16,
+          16
+        ],
+        [
+          0,
+          -20
+        ],
+        [
+          0,
+          20
+        ]
+      ],
+      "stageItems": [
+        [
+          "magnet",
+          0,
+          -34
+        ],
+        [
+          "area",
+          34,
+          0
+        ],
+        [
+          "swift",
+          0,
+          34
+        ],
+        [
+          "bulwark",
+          -34,
+          0
+        ]
+      ],
+      "coffin": [
+        12,
+        34,
+        -27
+      ]
     },
     {
       "id": "molten",
       "name": "熔火王座",
       "unlock": "征服亡森",
-      "mapRadius": 64,
+      "shape": "hallV",
+      "halfW": 16,
+      "halfH": 88,
+      "mapRadius": 88,
       "entityCap": 680,
       "boss": "熔火之主",
-      "enemies": ["lavaslime", "embermoth", "salamander", "flameimp", "moltenhound", "magmagolem"],
-      "elites": ["lavaGiant", "flameLord", "ashenWitch", "coreGuardian"],
+      "enemies": [
+        "lavaslime",
+        "embermoth",
+        "salamander",
+        "flameimp",
+        "moltenhound",
+        "magmagolem"
+      ],
+      "elites": [
+        "lavaGiant",
+        "flameLord",
+        "ashenWitch",
+        "coreGuardian"
+      ],
       "hp": 5200,
       "scale": 11.05,
-      "arcanaTimes": [300, 600],
-      "stageItems": [
-        ["haste", 0, -38],
-        ["duration", 0, 38]
+      "arcanaTimes": [
+        300,
+        600
       ],
-      "coffin": [13, -40, 32]
+      "pillars": [
+        [
+          -10,
+          -58
+        ],
+        [
+          10,
+          -58
+        ],
+        [
+          -10,
+          -24
+        ],
+        [
+          10,
+          -24
+        ],
+        [
+          -10,
+          24
+        ],
+        [
+          10,
+          24
+        ],
+        [
+          -10,
+          58
+        ],
+        [
+          10,
+          58
+        ]
+      ],
+      "stageItems": [
+        [
+          "haste",
+          0,
+          -38
+        ],
+        [
+          "duration",
+          0,
+          38
+        ]
+      ],
+      "coffin": [
+        13,
+        -9,
+        67
+      ]
     },
     {
       "id": "tundra",
       "name": "凛冬冰原",
       "unlock": "征服熔炉",
-      "mapRadius": 72,
+      "shape": "oval",
+      "halfW": 68,
+      "halfH": 49,
+      "mapRadius": 68,
       "entityCap": 760,
       "boss": "凛冬女皇",
-      "enemies": ["icewolf", "frostsprite", "iceserpent", "blizzardwraith", "snowtroll", "mammoth"],
-      "elites": ["frostGiant", "iceBanshee", "avalancheBehemoth", "winterVanguard"],
+      "enemies": [
+        "icewolf",
+        "frostsprite",
+        "iceserpent",
+        "blizzardwraith",
+        "snowtroll",
+        "mammoth"
+      ],
+      "elites": [
+        "frostGiant",
+        "iceBanshee",
+        "avalancheBehemoth",
+        "winterVanguard"
+      ],
       "hp": 6000,
       "scale": 10.4,
-      "arcanaTimes": [300, 600],
-      "stageItems": [
-        ["growth", -38, -22],
-        ["revival", 38, -22],
-        ["amount", 0, 42]
+      "arcanaTimes": [
+        300,
+        600
       ],
-      "coffin": [14, 44, 34]
+      "pillars": [
+        [
+          -22,
+          -18
+        ],
+        [
+          22,
+          -18
+        ],
+        [
+          -22,
+          18
+        ],
+        [
+          22,
+          18
+        ]
+      ],
+      "stageItems": [
+        [
+          "growth",
+          -38,
+          -22
+        ],
+        [
+          "revival",
+          38,
+          -22
+        ],
+        [
+          "amount",
+          0,
+          42
+        ]
+      ],
+      "coffin": [
+        14,
+        44,
+        28
+      ]
     }
   ],
   "foes": [
@@ -779,9 +1075,9 @@
     ["荒原征服者", "征服暮色荒原", "解锁深渊"],
     ["深渊征服者", "征服深渊矿坑", "解锁亡者之森"],
     ["千魂斩", "单局击杀 1000", "金币 200"],
-    ["无伤之魂", "单局无受伤存活 10 分钟", "奥术「圣洁」"],
+    ["无伤之魂", "单局无受伤存活 10 分钟", "金币 600"],
     ["快枪手", "30s 内击杀一只小 Boss", "金币 300"],
-    ["血石收藏家", "累计拾取血石 50", "解锁壁垒圣骑"],
+    ["血石收藏家", "累计拾取血石 50", "金币 350"],
     ["金币狂热", "累计金币 5000", "金币 500"],
     ["进化初现", "首次宝箱进化武器", "金币 400"],
     ["全图征服", "征服全部 5 张地图", "解锁全境之王"]

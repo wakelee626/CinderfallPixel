@@ -1,0 +1,134 @@
+[
+  {
+    "id": "knight",
+    "name": "银钢刃脊",
+    "color": "#a9d7ed",
+    "light": "#fff4d5"
+  },
+  {
+    "id": "ranger",
+    "name": "羽弦破风",
+    "color": "#97b780",
+    "light": "#fff6c7"
+  },
+  {
+    "id": "mage",
+    "name": "螺旋焰核",
+    "color": "#eb5223",
+    "light": "#ffde81"
+  },
+  {
+    "id": "assassin",
+    "name": "双牙交刺",
+    "color": "#9683bf",
+    "light": "#e9dffc"
+  },
+  {
+    "id": "paladin",
+    "name": "盾徽辉光",
+    "color": "#d3a448",
+    "light": "#fff1b0"
+  },
+  {
+    "id": "crossbow",
+    "name": "弩机迸火",
+    "color": "#cf7441",
+    "light": "#ffe1a2"
+  },
+  {
+    "id": "summoner",
+    "name": "幽镰残月",
+    "color": "#479986",
+    "light": "#adffe4"
+  },
+  {
+    "id": "monk",
+    "name": "掌风震波",
+    "color": "#e09951",
+    "light": "#ffe8ac"
+  },
+  {
+    "id": "smith",
+    "name": "锻斧飞屑",
+    "color": "#c85b2c",
+    "light": "#ffcf78"
+  },
+  {
+    "id": "druid",
+    "name": "棘蔓分枝",
+    "color": "#769c48",
+    "light": "#c6eb8f"
+  },
+  {
+    "id": "ashPriest",
+    "name": "香炉焰链",
+    "color": "#df622b",
+    "light": "#ffba54"
+  },
+  {
+    "id": "frostMage",
+    "name": "六棱冰晶",
+    "color": "#65badd",
+    "light": "#e6ffff"
+  },
+  {
+    "id": "goldHunter",
+    "name": "赤金反刃",
+    "color": "#ae2531",
+    "light": "#ffd275"
+  },
+  {
+    "id": "martyr",
+    "name": "圣心脉动",
+    "color": "#c52d42",
+    "light": "#ffe0b8"
+  },
+  {
+    "id": "cursedChild",
+    "name": "裂瞳咒印",
+    "color": "#a663cb",
+    "light": "#ffcff7"
+  },
+  {
+    "id": "sage",
+    "name": "金页敕令",
+    "color": "#cca341",
+    "light": "#fff0a7"
+  },
+  {
+    "id": "ironGuard",
+    "name": "裂地锤砧",
+    "color": "#889cb5",
+    "light": "#ffcc88"
+  },
+  {
+    "id": "windWalker",
+    "name": "回旋风羽",
+    "color": "#75c4bc",
+    "light": "#d6ffed"
+  },
+  {
+    "id": "flameKnight",
+    "name": "焰舌上挑",
+    "color": "#ef5312",
+    "light": "#ffe486"
+  },
+  {
+    "id": "nightWalker",
+    "name": "鸦翎错刃",
+    "color": "#766bb8",
+    "light": "#cdc0ff"
+  },
+  {
+    "id": "soulCaller",
+    "name": "双螺引魂",
+    "color": "#3abac1",
+    "light": "#b2ffff"
+  },
+  {
+    "id": "allKing",
+    "name": "王冠星芒",
+    "color": "#daa349",
+    "light": "#fff5cc"
+  }
+]

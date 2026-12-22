@@ -79,6 +79,7 @@ export function makeSeed(
 
 export const POWERUP_COUNT = powerups.length;
 export const MAX_SEALS = 5;
+export const EGG_PRICE = 5000;
 
 export function fresh() {
   return {
@@ -95,6 +96,8 @@ export function fresh() {
     wins: [] as number[],
     done: ["initial", "arc6"],
     sealed: [] as string[],
+    eggs: Array(roles.length).fill(0) as number[],
+    eggsOff: false,
     stats: {
       kill: 0,
       move: 0,
@@ -171,6 +174,14 @@ export function readSave(): Save {
               ),
             ).slice(0, MAX_SEALS)
           : [];
+        merged.eggs = Array(roles.length).fill(0);
+        if (Array.isArray(o.eggs)) {
+          for (let i = 0; i < Math.min(o.eggs.length, roles.length); i++) {
+            const n = Number(o.eggs[i]);
+            merged.eggs[i] = Number.isInteger(n) && n >= 0 ? Math.min(9999, n) : 0;
+          }
+        }
+        merged.eggsOff = Boolean(o.eggsOff);
         for (const k of Object.keys(merged.stats) as (keyof typeof merged.stats)[]) {
           const val = Number(o.stats?.[k]);
           merged.stats[k] = Number.isFinite(val) && val >= 0 ? val : 0;
@@ -276,3 +287,94 @@ export const allowed = (s: Save, id: string) => {
   );
   return !a || s.done.includes(a.id);
 };
+
+export function buyEgg(s: Save, roleIdx: number, count = 1): number {
+  if (roleIdx < 0 || roleIdx >= roles.length || count <= 0) return 0;
+  s.eggs ??= Array(roles.length).fill(0);
+  let bought = 0;
+  for (let i = 0; i < count; i++) {
+    if (s.coins < EGG_PRICE || s.eggs[roleIdx] >= 9999) break;
+    s.coins -= EGG_PRICE;
+    s.eggs[roleIdx] = (s.eggs[roleIdx] || 0) + 1;
+    bought++;
+  }
+  return bought;
+}
+
+export function eggBonus(s: Save, roleIdx: number) {
+  const n = s.eggsOff ? 0 : s.eggs?.[roleIdx] || 0;
+  if (n <= 0) {
+    return {
+      count: 0,
+      hp: 0,
+      might: 0,
+      speed: 0,
+      armor: 0,
+      luck: 0,
+      greed: 0,
+      cd: 0,
+      magnet: 0,
+    };
+  }
+  // Soft diminishing scaling so high egg counts remain fun and numerically finite
+  const eff = n <= 50 ? n : 50 + Math.sqrt(n - 50) * 7;
+  return {
+    count: n,
+    hp: Math.round(eff * 2),
+    might: eff * 0.012,
+    speed: Math.min(1.5, eff * 0.006),
+    armor: Math.min(20, Math.floor(eff / 5)),
+    luck: eff * 0.01,
+    greed: eff * 0.015,
+    cd: Math.min(0.25, eff * 0.003),
+    magnet: Math.min(6, eff * 0.04),
+  };
+}
+
+export function getCollectionProgress(s: Save) {
+  const unlockedWeapons = weapons.filter(
+    (w) => !ach.some((a) => a.unlocks.weapon === w.id && !s.done.includes(a.id)),
+  ).length;
+  const discoveredEvos = weapons.filter((w) =>
+    s.done.includes("evo:" + w.id),
+  ).length;
+  const discoveredUnions = unions.filter((u) =>
+    s.done.includes("union:" + u.id),
+  ).length;
+  const unlockedPassives = passives.filter((p) =>
+    p.rarity === 0
+      ? s.wins.length > 0 || s.done.includes("found:" + p.id)
+      : !ach.some((a) => a.unlocks.passive === p.id && !s.done.includes(a.id)),
+  ).length;
+  const unlockedArcs = arcs.filter(
+    (_, i) => i === 6 || s.done.includes("arc" + i),
+  ).length;
+  const discoveredGear = gear.filter((_, i) =>
+    s.done.includes("gear:" + i),
+  ).length;
+  const unlocked =
+    unlockedWeapons +
+    discoveredEvos +
+    discoveredUnions +
+    unlockedPassives +
+    unlockedArcs +
+    discoveredGear;
+  const total =
+    weapons.length +
+    weapons.length +
+    unions.length +
+    passives.length +
+    arcs.length +
+    gear.length;
+  return {
+    unlocked,
+    total,
+    pct: Math.round((unlocked / total) * 100),
+    unlockedWeapons,
+    discoveredEvos,
+    discoveredUnions,
+    unlockedPassives,
+    unlockedArcs,
+    discoveredGear,
+  };
+}
