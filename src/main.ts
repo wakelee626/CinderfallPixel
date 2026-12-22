@@ -345,7 +345,8 @@ function home() {
       )}
     </div>
     <div class="actions sub-nav">
-      ${button("shop", `${pxItem(4)} 强化商店 · ${save.coins} 金`)}
+      ${button("permanent", `${pxItem(4)} 永久强化 · ${save.coins} 金`)}
+      ${button("shop", "地图商店")}
       ${button("book", `${pxSkill(12)} 进化与合成图鉴`)}
       ${button("ach", `${pxItem(14)} 远征成就`)}
     </div>
@@ -359,6 +360,7 @@ function home() {
   bind("start", start);
   bind("heroes", () => list("role"));
   bind("maps", () => list("map"));
+  bind("permanent", permanent);
   bind("shop", shop);
   bind("ach", achievements);
   bind("book", book);
@@ -439,16 +441,17 @@ function list(mode: string) {
   );
 }
 
-function shop() {
+function permanent() {
+  if (r) return;
   const top = panel.querySelector("section")?.scrollTop || 0;
   const totalRanks = save.bought.reduce((a, b) => a + b, 0);
   const curHero = roles[role];
   const heroEggs = save.eggs?.[role] || 0;
   const eb = eggBonus(save, role);
   page(
-    `强化商店 · ${pxItem(4)} ${save.coins} 金`,
+    `永久强化 · ${pxItem(4)} ${save.coins} 金`,
     `<div class="shop-bar">
-      <span>永久强化（维基递进定价，已购 ${totalRanks} 级）</span>
+      <span>全职业共用 · 已强化 ${totalRanks} 级 · 下次出征生效</span>
       ${button("refund", "全额重置强化", totalRanks === 0, "mini-btn")}
     </div>
     <div class="catalog">` +
@@ -481,7 +484,18 @@ function shop() {
           ${button("buyEgg5", `注入 5 枚金蛋 · ${EGG_PRICE * 5} 金`, save.coins < EGG_PRICE, "mini-btn")}
         </div>
       </div>
-      <h3>地图提前解锁</h3><div class="catalog">` +
+      `,
+  );
+  panel.querySelector("section")!.scrollTop = top;
+  for (let i = 0; i < POWERUP_COUNT; i++) bindPurchase(i, permanent);
+  bindEggsAndRefund();
+}
+
+function shop() {
+  if (r) return;
+  page(
+    `地图商店 · ${pxItem(4)} ${save.coins} 金`,
+    `<div class="catalog">` +
       maps
         .slice(1)
         .map((m, j) =>
@@ -493,43 +507,49 @@ function shop() {
           ),
         )
         .join("") +
-      "</div><p>征服前一张地图也可免费开放下一张地图。强化随时可全额退款重配。</p>",
+      "</div><p>征服前一张地图也可免费开放下一张地图。</p>",
   );
-  panel.querySelector("section")!.scrollTop = top;
-  for (let i = 0; i < POWERUP_COUNT + maps.length - 1; i++)
-    bind("buy" + i, () => {
-      if (buy(save, i)) {
-        storageOK = persist(save);
-        tone(540);
-        shop();
-      }
-    });
+  for (let j = 0; j < maps.length - 1; j++) bindPurchase(POWERUP_COUNT + j, shop);
+}
+
+function bindPurchase(i: number, refresh: () => void) {
+  bind("buy" + i, () => {
+    if (r || !buy(save, i)) return;
+    storageOK = persist(save);
+    tone(540);
+    refresh();
+  });
+}
+
+function bindEggsAndRefund() {
   bind("buyEgg1", () => {
-    if (buyEgg(save, role, 1) > 0) {
+    if (!r && buyEgg(save, role, 1) > 0) {
       storageOK = persist(save);
       sfxChord([523, 659, 784]);
-      shop();
+      permanent();
     }
   });
   bind("buyEgg5", () => {
-    if (buyEgg(save, role, 5) > 0) {
+    if (!r && buyEgg(save, role, 5) > 0) {
       storageOK = persist(save);
       sfxChord([523, 659, 784, 1046]);
-      shop();
+      permanent();
     }
   });
   bind("toggleEggs", () => {
+    if (r) return;
     save.eggsOff = !save.eggsOff;
     storageOK = persist(save);
     tone(480);
-    shop();
+    permanent();
   });
   bind("refund", () => {
+    if (r) return;
     const refunded = refundPowerups(save);
     if (refunded > 0) {
       storageOK = persist(save);
       sfxChord([420, 560]);
-      shop();
+      permanent();
     }
   });
 }
@@ -929,7 +949,7 @@ function modal() {
   if (g.state === "upgrade") {
     title = banishMode
       ? `等级 ${g.lv} · 点击一项永久放逐`
-      : `等级 ${g.lv} · 选择一项强化`;
+      : `等级 ${g.lv} · 选择本局强化`;
     txt =
       '<div class="vs-choices">' +
       g.choices
@@ -1339,7 +1359,7 @@ function modal() {
         <span>⚡ 最高连击 ${g.maxCombo}</span>
         <span>LV ${g.lv}</span>
       </div>
-      <p>本局金币 <b>+${g.stats.gold}</b> · 金币钱包 <b>${save.coins}</b> · 超武进化 <b>${g.evo.size}</b> · 二阶合成 <b>${g.unions.size}</b>${g.reaperKills > 0 ? ` · 🥚 弑神金蛋 <b>+${g.reaperKills}</b>` : ""}</p>
+      <p>本局金币 <b>+${g.stats.gold + g.unlockGold}</b>（含远征 ${g.expeditionGold}、解锁 ${g.unlockGold}） · 金币钱包 <b>${save.coins}</b> · 超武进化 <b>${g.evo.size}</b> · 二阶合成 <b>${g.unions.size}</b>${g.reaperKills > 0 ? ` · 🥚 弑神金蛋 <b>+${g.reaperKills}</b>` : ""}</p>
       ${renderWeaponReport(g)}
       ${g.rewards.length ? `<p class="unlock-banner">🎉 新解锁：${g.rewards.join(" · ")}</p>` : ""}
       ${!storageOK ? "<p>存档失败，请保持页面开启。</p>" : ""}

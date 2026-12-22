@@ -765,7 +765,7 @@ for (let role = 0; role < 22; role++) {
     if (lv === 8) assert(r.attackPeriod(id) < start, id);
     r.cd[id] = r.wind = 0;
     const fire = [];
-    for (let i = 0; i < 360; i++) {
+    for (let i = 0; i < 600; i++) {
       r.events.fire = false;
       r.weapons(1 / 60);
       if (r.events.fire) fire.push(i);
@@ -803,7 +803,7 @@ for (let role = 0; role < 22; role++) {
   r.level.ashBox = 8;
   r.level.silverRing = 9;
   r.lbBonus.sword = { cd: 0.6, area: 1.5 };
-  assert.equal(r.attackPeriod("sword"), 16 / 60);
+  assert.equal(r.attackPeriod("sword"), 22 / 60);
   assert.equal(r.areaMult, 1.8);
 }
 console.log(
@@ -913,3 +913,46 @@ for (let i = 1; i < 5; i++) {
     assert(Math.hypot(v.x - r.x, v.z - r.z) >= 7);
   }
 }
+
+// A failed expedition pays once, and spending affects the next run.
+{
+  const r = run();
+  assert.equal(r.need, 12);
+  assert.equal(r.attackPeriod("sword"), 55 / 60);
+  r.level.bulwark = 5;
+  r.hurt(10);
+  assert.equal(r.max - r.hp, 6);
+  r.time = 120;
+  r.state = "lost";
+  r.settle();
+  assert.equal(r.stats.gold, 80);
+  const wallet = r.save.coins;
+  r.settle();
+  assert.equal(r.save.coins, wallet);
+  r.save.coins += 200;
+  assert(buy(r.save, 0));
+  const next = new Run(r.cfg, r.save);
+  assert.equal(next.max, r.max + 10);
+  next.evacuate();
+  assert.equal(next.stats.gold, 0);
+  const brief = run();
+  brief.step(1 / 60, 0, 0);
+  brief.evacuate();
+  assert.equal(brief.stats.gold, 1);
+}
+{
+  const r = run();
+  r.time = 95;
+  r.timeline();
+  assert.equal(r.marks.length, 1);
+  const mark = r.marks[0];
+  r.en = [];
+  r.nextSpawn = 999;
+  for (let i = 0; i < 61; i++) r.step(1 / 60, 1, 0);
+  assert.equal(mark.x, 0);
+  assert.equal(r.marks.length, 0);
+  assert.equal(r.hits, 0);
+}
+console.log(
+  "Expedition rewards, armor, attack period and warning dodge passed",
+);

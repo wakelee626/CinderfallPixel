@@ -199,7 +199,7 @@ export class Run {
   max: number;
   lv = 1;
   xp = 0;
-  need = 8;
+  need = db.combat.firstLevelXp;
   inv = 0;
   stride = 0;
   wind = 0;
@@ -270,6 +270,8 @@ export class Run {
   title = "";
   notice = 0;
   coins = 0;
+  expeditionGold = 0;
+  unlockGold = 0;
   stones = 0;
   revive = 0;
   revivesUsed = 0;
@@ -339,6 +341,12 @@ export class Run {
   nextRelic = 0;
   nextLight = 12;
   nextSpawn = 0;
+  private nextBag = 0;
+  private nextFood = 0;
+  private nextMiracle = db.combat.miracleCooldown;
+  private nextEliteChest = 0;
+  private nextStrike = db.combat.firstStrike;
+  private nextDrain = 0;
   nextGob = 0;
   nextGroove = 60;
   nextTomePurge = 18;
@@ -970,8 +978,15 @@ export class Run {
     this.coins += g;
     if (this.hasArc(15)) {
       this.fever = 5;
-      this.heal(min(2, g * 0.25));
+      this.drain(min(2, g * 0.25));
     }
+  }
+
+  // Multi-target hits and chain kills share a recovery window.
+  private drain(n: number) {
+    if (this.hp >= this.max || this.time < this.nextDrain) return;
+    this.nextDrain = this.time + 0.5;
+    this.heal(n);
   }
 
   heal(n: number) {
@@ -1110,8 +1125,8 @@ export class Run {
       this.trackWeapon(id);
     }
     if (id === "armor") {
-      this.max += 20;
-      this.heal(35);
+      this.max += 12;
+      this.heal(12);
     }
     if (id === "goldRing") {
       this.max += 15;
@@ -1573,9 +1588,7 @@ export class Run {
     // P0-1: enemy toughness grows sublinearly and caps near 5× (was `1 + time/145`,
     // linear & unbounded — it outran player DPS and turned late game into a wall).
     const hpMult = 1 + 4 * (1 - Math.exp(-this.time / 600));
-    // P0-2: XP tracks toughness at half strength so leveling keeps flowing instead
-    // of stalling late (spawn density already supplies the rest of the compensation).
-    const xpMult = 1 + 2 * (1 - Math.exp(-this.time / 600));
+    // Wave density already raises XP per minute.
     let hp =
       def.hp *
       hpMult *
@@ -1585,7 +1598,8 @@ export class Run {
       (m.includes("巨型") ? 2 : 1);
     if (tag === "sentinel") hp *= 3;
     if (tag === "named") hp *= skill === 0 ? 4.5 : 3;
-    if (tag === "boss") hp = this.map.hp * (this.cfg.inverse ? 2 : 1);
+    if (tag === "boss")
+      hp = this.map.hp * db.combat.bossHpScale * (this.cfg.inverse ? 2 : 1);
     if (tag === "mini") hp = db.mini[skill].hp * (this.cfg.inverse ? 1.8 : 1);
     if (tag === "arcanaBoss")
       hp = (1200 + this.T * 240) * (this.cfg.inverse ? 1.6 : 1);
@@ -1648,7 +1662,7 @@ export class Run {
       r: major
         ? 1.22
         : def.r * (elite ? 1.25 : 1) * (m.includes("巨型") ? 1.55 : 1),
-      xp: Math.round(def.xp * xpMult),
+      xp: def.xp,
       kind: major
         ? 3
         : elite
@@ -1770,9 +1784,9 @@ export class Run {
     if (k === "reflect") this.reflected++;
     if (k === "scythe" || k === "goldTome" || k === "unionSamsara")
       this.stats.orbitKill++;
-    if (this.has(3)) this.heal(2);
+    if (this.has(3)) this.drain(2);
     if ((k === "scythe" && this.evo.has(k)) || k === "unionSamsara")
-      this.heal(1);
+      this.drain(1);
     if (k === "bloodBlade" && this.evo.has(k)) this.gold(2);
     if (k === "goldTome" && this.evo.has(k)) this.gold(1);
 
@@ -1826,7 +1840,13 @@ export class Run {
       this.drop(e, -11);
     }
     if (e.mods.length) this.gold(e.mods.includes("精英") ? 5 : 2);
-    if (e.tag === "elite" && this.rng() < 0.25 + this.luck * 0.15) {
+    if (
+      e.tag === "elite" &&
+      this.time >= this.nextEliteChest &&
+      this.rng() < 0.25 + this.luck * 0.15
+    ) {
+      this.nextEliteChest =
+        this.time + db.combat.eliteChestCooldown * min(1, this.time / 360);
       this.drop(e, -11);
     }
 
@@ -1846,19 +1866,32 @@ export class Run {
       this.luck +
       (e.vulnEnd > 0 ? 0.25 : 0) +
       (this.hero.id === "cursedChild" ? 0.1 : 0);
-    const roll = this.rng() / dropBonus - (e.mods.includes("精英") ? 0.04 : 0);
-    const n =
-      roll < 0.032
-        ? -1 // Bloodstone
-        : roll < 0.048
-          ? -9 // Ash Drumstick
-          : roll < 0.115
-            ? -2 // Coin
-            : roll < 0.128
-              ? -3 // Coin Bag
-              : roll < 0.158
-                ? -4 - floor(((roll - 0.128) / 0.03) * 4) // -4 magnet, -5 freeze, -6 holy water, -7 revive
-                : e.xp;
+    // Keep XP flowing when a supply is on cooldown. Guaranteed rewards bypass this.
+    const roll = this.rng() / dropBonus;
+    let n = e.xp;
+    if (roll < 0.048) {
+      if (this.time >= this.nextFood) {
+        this.nextFood =
+          this.time + db.combat.foodCooldown * min(1, 0.2 + this.time / 480);
+        n = roll < 0.032 ? -1 : -9;
+      }
+    } else if (roll < 0.128) {
+      n = -2;
+      if (roll >= 0.115 && this.time >= this.nextBag) {
+        n = -3;
+        this.nextBag = this.time + (this.time < 150 ? 4 : 20);
+      }
+    } else if (roll < 0.158 && this.time >= this.nextMiracle) {
+      this.nextMiracle = this.time + db.combat.miracleCooldown;
+      n =
+        roll < 0.14
+          ? -4
+          : roll < 0.15
+            ? -5
+            : roll < 0.157 || this.revive > 0
+              ? -6
+              : -7;
+    }
     this.drop(this.point(this.rng() * 1.3, this.rng() * TAU, e), n);
   }
 
@@ -1879,14 +1912,14 @@ export class Run {
       this.dodge = 5;
       return;
     }
-    let reduced = max(1, n - this.armorStat);
+    let reduced = max(1, n - min(this.armorStat, n * db.combat.armorCap));
     if (this.hasShroud) {
       const fullShroud = this.n("metaglioL") >= 9 && this.n("metaglioR") >= 9;
       reduced = min(fullShroud ? 10 : 14, reduced);
     }
     this.hits++;
     this.hp = max(0, this.hp - reduced);
-    this.inv = this.hasShroud ? 0.95 : 0.72;
+    this.inv = this.hasShroud ? 0.85 : 0.56;
     this.shake = 0.22;
     this.hurtFlash = 0.3;
     this.effect(this, "wound", 1);
@@ -1967,7 +2000,7 @@ export class Run {
     if (crit) {
       this.crit++;
       this.stats.crit++;
-      if (k === "bloodBlade") this.heal(1.5);
+      if (k === "bloodBlade") this.drain(1.5);
     }
 
     let critMult = ult && k === "dagger" ? 2.5 : 2;
@@ -2095,7 +2128,7 @@ export class Run {
   private freezeMob(e: Mob, dur: number) {
     const mult = this.hero.id === "frostMage" ? 1.3 : 1;
     const wasFrozen = e.frozen > 0;
-    e.frozen = max(e.frozen, dur * mult);
+    e.frozen = max(e.frozen, dur * mult * (e.tag === "boss" ? 0.25 : 1));
     if (!wasFrozen) this.stats.freeze++;
   }
 
@@ -2197,8 +2230,10 @@ export class Run {
     const stats = W[id]?.stats;
     const base = stats ? stats[2] - stats[3] * n : (unionPeriod[id] ?? 0.5);
     const ticks = Math.max(
-      minCycle[id] ?? 15,
-      Math.round((60 * base * mult * max(0.4, 1 - bonus)) / speed),
+      Math.ceil((minCycle[id] ?? 15) * db.combat.cycleScale),
+      Math.round(
+        (60 * db.combat.cycleScale * base * mult * max(0.4, 1 - bonus)) / speed,
+      ),
     );
     return ticks / 60;
   }
@@ -2250,7 +2285,8 @@ export class Run {
         const r = (id === "goldTome" ? 3.2 : 2.6 + 0.18 * n) * wArea;
         for (let j = 0; j < count; j++) {
           const ang =
-            this.time * (speedMul + 0.05 * n) * TAU + (TAU * j) / count;
+            (this.time / db.combat.cycleScale) * (speedMul + 0.05 * n) * TAU +
+            (TAU * j) / count;
           this.orbs.push({
             x: this.x + r * cos(ang),
             z: this.z + r * sin(ang),
@@ -2802,9 +2838,36 @@ export class Run {
     }
   }
 
+  // Snapshot the path once. Moving sideways after the warning always works.
+  private bombard() {
+    const boss = this.boss && this.boss.hp > 0;
+    const phase = boss ? 3 : this.time >= 600 ? 2 : this.time >= 300 ? 1 : 0;
+    this.nextStrike = this.time + db.combat.strikeIntervals[phase];
+    const a = this.facingAngle;
+    const lead = this.moving ? min(8, this.moveSpeedStat * 0.9) : 0;
+    const mark = (d: number, side: number) => {
+      this.marks.push({
+        x: this.x + cos(a) * d - sin(a) * side,
+        z: this.z + sin(a) * d + cos(a) * side,
+        life: 1,
+        r: 2.25,
+        ice: this.cfg.map === 4,
+      });
+    };
+    mark(0, 0);
+    if (phase && lead > 2.25) mark(lead, 0);
+    if (phase >= 2) mark(lead, this.eventIdx % 2 ? 3.8 : -3.8);
+    if (boss) mark(lead, this.eventIdx % 2 ? -3.8 : 3.8);
+  }
+
   timeline() {
     const t = this.time,
       T = this.T;
+    if (t >= this.nextStrike) {
+      if (this.nextStrike === db.combat.firstStrike)
+        this.msg("陨火将至 · 侧移躲开预警圈");
+      this.bombard();
+    }
     if (t >= this.nextSpawn) {
       const spec = this.getWaveSpec(t);
       this.nextSpawn = t + spec.interval;
@@ -3021,6 +3084,7 @@ export class Run {
       }
       if (k === 3) ring("shot", 20);
     } else if (b) {
+      if (e.hp <= e.maxHp / 2) e.cast = 2.6;
       if (k === 0) {
         summon("wastelandbat", 8);
         rush();
@@ -3248,7 +3312,11 @@ export class Run {
     } else if (d < e.r + 0.42) {
       if (e.id === "frostsprite") this.chill = 2;
       this.hurt(
-        (e.kind === 3 ? 20 : 6) *
+        (e.kind === 3
+          ? 24
+          : 8 +
+            min(15, this.time / 60) * db.combat.contactPerMinute +
+            (e.mods.length ? 2 : 0)) *
           (this.diff & 1 ? 1.1 : 1) *
           (e.mods.includes("巨型") ? 1.45 : 1),
         e,
@@ -3700,7 +3768,7 @@ export class Run {
       this.lv++;
       // VS 3-tier escalating XP curve: snappy early game, solid midgame, prevents Lv.200 popup flood late!
       this.need +=
-        (this.lv <= 20 ? 5 : this.lv <= 45 ? 9 : 16) +
+        db.combat.xpSteps[this.lv <= 20 ? 0 : this.lv <= 45 ? 1 : 2] +
         (this.lv === 21 ? 10 : this.lv === 46 ? 20 : 0);
       if (
         this.hero.id === "flameKnight" &&
@@ -3738,7 +3806,13 @@ export class Run {
       i = this.cfg.map,
       t = this.time,
       m = s.stats;
-    if (this.state === "lost") this.stats.deaths = 1;
+    if (this.state === "lost") {
+      this.stats.deaths = 1;
+      this.expeditionGold = db.combat.defeatGold;
+    }
+    // A short expedition still pays one coin once the simulation has started.
+    this.expeditionGold += min(180, max(t > 0 ? 1 : 0, floor(t / 15) * 5));
+    this.coins += this.expeditionGold;
     s.best[i] = max(s.best[i], this.score);
     s.times[i] = max(s.times[i], floor(t));
     if (this.conquered && !s.wins.includes(i)) {
@@ -3773,6 +3847,7 @@ export class Run {
       if (!s.done.includes(id)) {
         s.done.push(id);
         this.rewards.push(name);
+        this.unlockGold += g;
         s.coins += g;
         m.gold += g;
         return true;

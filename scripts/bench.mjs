@@ -2,22 +2,58 @@ import { build } from "esbuild";
 
 const code = (
   await build({
-    entryPoints: ["src/game.ts"],
+    stdin: {
+      contents:
+        "export * from './src/game';export {fresh,powerups} from './src/data'",
+      resolveDir: process.cwd(),
+    },
     bundle: true,
     write: false,
     format: "esm",
   })
 ).outputFiles[0].contents;
 
-const { Run } = await import(
+const { Run, fresh, powerups } = await import(
   "data:text/javascript;base64," + Buffer.from(code).toString("base64")
 );
 
-export function play(role, map, salt, route = 0, dt = 1 / 60) {
-  const r = new Run({ role, map, diff: 0, arc: -1, salt: String(salt) });
+export function play(
+  role,
+  map,
+  salt,
+  route = 0,
+  dt = 1 / 60,
+  profile = "fresh",
+) {
+  const save = fresh();
+  if (profile === "early")
+    save.bought.splice(0, 10, 2, 2, 1, 0, 1, 0, 1, 0, 2, 1);
+  if (profile === "veteran")
+    save.bought = powerups.map((p, i) => (i < 16 ? p.max : 0));
+  const r = new Run({ role, map, diff: 0, arc: -1, salt: String(salt) }, save);
   const pref = route
-    ? ["bow", "frostStaff", "bolt", "aura", "amount", "might", "magnet", "swift", "armor"]
-    : ["sword", "hammer", "aura", "bolt", "might", "bulwark", "armor", "magnet", "area"];
+    ? [
+        "bow",
+        "frostStaff",
+        "bolt",
+        "aura",
+        "amount",
+        "might",
+        "magnet",
+        "swift",
+        "armor",
+      ]
+    : [
+        "sword",
+        "hammer",
+        "aura",
+        "bolt",
+        "might",
+        "bulwark",
+        "armor",
+        "magnet",
+        "area",
+      ];
   const times = [];
 
   for (let i = 0; i < 980 / dt; i++) {
@@ -72,6 +108,15 @@ export function play(role, map, salt, route = 0, dt = 1 / 60) {
       mz = Math.sin(a + phase);
     }
 
+    // Move away from a nearby warning without reading future spawns.
+    const danger = r.marks.find(
+      (m) => Math.hypot(m.x - r.x, m.z - r.z) < m.r + 0.5,
+    );
+    if (danger) {
+      const a = Math.atan2(r.z - danger.z, r.x - danger.x);
+      mx = Math.cos(a);
+      mz = Math.sin(a);
+    }
     const t0 = performance.now();
     r.step(dt, mx, mz);
     times.push(performance.now() - t0);
@@ -79,6 +124,8 @@ export function play(role, map, salt, route = 0, dt = 1 / 60) {
 
   times.sort((a, b) => a - b);
   console.log(
+    profile,
+    Math.floor(r.coins),
     role,
     map,
     salt,

@@ -1,6 +1,20 @@
 {
   "version": 6,
   "phase": 3,
+  "combat": {
+    "foodCooldown": 12,
+    "miracleCooldown": 55,
+    "eliteChestCooldown": 28,
+    "firstStrike": 95,
+    "strikeIntervals": [24, 16, 11, 6],
+    "contactPerMinute": 0.5,
+    "bossHpScale": 2.4,
+    "cycleScale": 1.32,
+    "armorCap": 0.4,
+    "firstLevelXp": 12,
+    "xpSteps": [10, 20, 36],
+    "defeatGold": 40
+  },
   "roles": [
     {
       "id": "knight",
@@ -186,7 +200,7 @@
       "startPassive": "bulwark",
       "hp": 195,
       "speed": 4.9,
-      "passive": "固定减伤 +1，每点护甲额外提供 +4% 攻击范围",
+      "passive": "固定护甲 +1，常规减伤上限 40%，每点护甲额外提供 +4% 攻击范围",
       "unlock": "tank50"
     },
     {
@@ -512,7 +526,7 @@
   "passives": [
     { "id": "might", "name": "武器精通", "perLevel": "全武器伤害 +10%", "maxLevel": 5, "rarity": 100, "icon": 100 },
     { "id": "magnet", "name": "猎魂", "perLevel": "拾取半径 +1.3", "maxLevel": 5, "rarity": 95, "icon": 101 },
-    { "id": "armor", "name": "铸甲", "perLevel": "生命上限 +20，回 35 HP", "maxLevel": 5, "rarity": 95, "icon": 102 },
+    { "id": "armor", "name": "铸甲", "perLevel": "生命上限 +12，回 12 HP", "maxLevel": 5, "rarity": 95, "icon": 102 },
     { "id": "edge", "name": "锋芒", "perLevel": "暴击率 +4%，武器距离/穿透强化", "maxLevel": 5, "rarity": 85, "icon": 103 },
     { "id": "haste", "name": "迅捷", "perLevel": "投射物弹速 +12%", "maxLevel": 5, "rarity": 85, "icon": 104 },
     { "id": "cooldown", "name": "疾攻", "perLevel": "武器攻速 +8%，每件武器有独立上限", "maxLevel": 5, "rarity": 85, "icon": 105 },
@@ -522,7 +536,7 @@
     { "id": "regen", "name": "回复", "perLevel": "每秒恢复 +0.6 HP", "maxLevel": 5, "rarity": 85, "icon": 109 },
     { "id": "luck", "name": "幸运", "perLevel": "掉落品质与宝箱暴击 +10%", "maxLevel": 5, "rarity": 75, "icon": 110 },
     { "id": "reflect", "name": "反伤", "perLevel": "反弹接触伤害 +20%", "maxLevel": 5, "rarity": 70, "icon": 111 },
-    { "id": "bulwark", "name": "壁垒", "perLevel": "固定护甲减伤 +1", "maxLevel": 5, "rarity": 85, "icon": 112 },
+    { "id": "bulwark", "name": "壁垒", "perLevel": "护甲 +1，常规减伤上限 40%", "maxLevel": 5, "rarity": 85, "icon": 112 },
     { "id": "swift", "name": "疾行", "perLevel": "移动速度 +8%", "maxLevel": 5, "rarity": 90, "icon": 113 },
     { "id": "growth", "name": "成长", "perLevel": "经验获取 +10%", "maxLevel": 5, "rarity": 80, "icon": 114 },
     { "id": "greed", "name": "贪婪", "perLevel": "金币获取 +12%", "maxLevel": 5, "rarity": 75, "icon": 115 },
@@ -1034,7 +1048,7 @@
     ["灼热之刃", "近战伤害 +25%，附带灼烧"],
     ["疾风之靴", "移速 +20%，每 5s 闪避 1 次"],
     ["不朽之誓", "死亡时复活 1 次（本局限 1）"],
-    ["血之渴望", "击杀回 2 HP"],
+    ["血之渴望", "击杀回 2 HP，吸血共享 0.5 秒间隔"],
     ["雷神之锤", "落雷伤害 +30%，目标 +1"],
     ["暗影斗篷", "每 10s 隐身 2s（免疫伤害）"],
     ["圣光之佑", "光环/范围伤害 +30%"],

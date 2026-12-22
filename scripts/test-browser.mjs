@@ -27,7 +27,7 @@ try {
     await page.screenshot({ path: "screenshots/home" + role + ".png" });
 
     if (role === 0) {
-      await page.locator("#shop").click();
+      await page.locator("#permanent").click();
       await page
         .locator(".catalog")
         .first()
@@ -45,8 +45,11 @@ try {
     }
 
     await page.locator("#start").click();
+    const permanentControls = page.locator("#permanent, #buy0, #buyEgg1, #refund");
+    assert.equal(await permanentControls.count(), 0);
     await page.waitForTimeout(450);
     await page.locator("#pause").click();
+    assert.equal(await permanentControls.count(), 0);
     if (role === 0) {
       await page.screenshot({ path: "screenshots/pause.png" });
       assert(
@@ -95,10 +98,23 @@ try {
     await page.click("#exit");
     assert(
       await page.evaluate(
-        () => JSON.parse(localStorage.pixelSave).times[0] > 0,
+        () => JSON.parse(localStorage.pixelSave).times[0] > 0 &&
+          JSON.parse(localStorage.pixelSave).coins > 0,
       ),
     );
+    assert.equal(await permanentControls.count(), 0);
+    assert.equal(await page.locator("#upgradeShop").count(), 0);
+    await page.screenshot({ path: "screenshots/result" + role + ".png" });
     await page.click("#hall");
+    if (role === 1) {
+      await page.click("#permanent");
+      await page.screenshot({ path: "screenshots/permanent-mobile.png" });
+      await page.locator("#buy0").waitFor({ state: "visible" });
+      await page.click("#back");
+      await page.click("#start");
+      await page.locator("#pause").waitFor({ state: "visible" });
+      assert.deepEqual(errors, []);
+    }
     await page.close();
   }
 
@@ -148,8 +164,10 @@ try {
   await p.click("#back");
   // Buy PowerUp 0 (200g) + Early Unlock Tundra (buy21 = 2000g, since 18 PowerUps are 0..17) -> 1300g left; uncleared stage is locked
   for (const id of [
-    "shop",
+    "permanent",
     "buy0",
+    "back",
+    "shop",
     "buy21",
     "back",
     "heroes",
