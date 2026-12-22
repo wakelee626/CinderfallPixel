@@ -39,14 +39,173 @@
         flex-direction: column;
       }
       .home {
-        padding-left: 7vw;
-        background: linear-gradient(
-          90deg,
-          #09070df2 0%,
-          #0e0b14eb 38%,
-          #0e0b1455 58%,
-          transparent 72%
+        padding-left: 5vw;
+        background: none;
+      }
+      /* 16-Bit Retro Pixel Command Frame & Hard-Stepped Pixel UI for Start Screen */
+      .home .lobby {
+        max-width: min(530px, 90vw);
+        max-height: 94dvh;
+        overflow: auto;
+        padding: 14px 16px;
+        background: repeating-linear-gradient(
+          0deg,
+          #130e1af2 0px,
+          #130e1af2 2px,
+          #0f0b15f2 2px,
+          #0f0b15f2 4px
         );
+        border: 2px solid #c99850;
+        outline: 2px solid #07050a;
+        box-shadow:
+          inset 0 0 0 2px #0b0810,
+          inset 0 0 0 4px #5a422e,
+          6px 6px 0 #060409;
+      }
+      .px-sub {
+        display: inline-block;
+        font: 700 11px "Courier New", monospace;
+        letter-spacing: 0.14em;
+        color: #e2a856;
+        margin-bottom: 2px;
+      }
+      .home h1 {
+        font-family: "SimSun", "NSimSun", "Noto Serif SC", monospace;
+        font-weight: 900;
+        font-size: clamp(38px, 4.8vw, 64px);
+        margin: 2px 0 10px;
+        letter-spacing: 0.1em;
+        color: #fff0c8;
+        text-shadow:
+          2px 0 0 #4d1910,
+          0 2px 0 #4d1910,
+          2px 2px 0 #4d1910,
+          4px 4px 0 #08050b;
+      }
+      .home .badge-ver,
+      .home .wallet-pill {
+        border: 2px solid #7d5f3b;
+        background: #140f1b;
+        box-shadow: 2px 2px 0 #07050a;
+        font: 700 12px "Courier New", system-ui, monospace;
+      }
+      .home .wallet-pill {
+        border-color: #c8974a;
+      }
+      .px-ico {
+        width: 15px;
+        height: 15px;
+        vertical-align: -3px;
+        image-rendering: pixelated;
+        flex-shrink: 0;
+      }
+      .home button {
+        border: 2px solid #09060d;
+        background: linear-gradient(
+          180deg,
+          #2a1f29 0%,
+          #2a1f29 50%,
+          #1c141d 50%,
+          #1c141d 100%
+        );
+        box-shadow:
+          inset 2px 2px 0 #8f6e49,
+          inset -2px -2px 0 #120c13,
+          3px 3px 0 #060409;
+        font: 700 13px "SimSun", system-ui, monospace;
+        letter-spacing: 0.04em;
+        transition: none;
+      }
+      .home button:hover:not(:disabled),
+      .home .selected {
+        color: #fff7dc;
+        border-color: #09060d;
+        background: linear-gradient(
+          180deg,
+          #662c1f 0%,
+          #662c1f 50%,
+          #421a15 50%,
+          #421a15 100%
+        );
+        box-shadow:
+          inset 2px 2px 0 #ffe08a,
+          inset -2px -2px 0 #2b0f0d,
+          3px 3px 0 #060409;
+      }
+      .home button:active:not(:disabled) {
+        transform: translate(2px, 2px);
+        box-shadow:
+          inset 2px 2px 0 #ffd275,
+          1px 1px 0 #060409;
+      }
+      .home .primary {
+        background: linear-gradient(
+          180deg,
+          #cc451e 0%,
+          #cc451e 52%,
+          #8c2216 52%,
+          #8c2216 100%
+        );
+        color: #fff5d8;
+        padding: 12px 26px;
+        font-size: 16px;
+        box-shadow:
+          inset 2px 2px 0 #ffe48f,
+          inset -2px -2px 0 #45100c,
+          4px 4px 0 #060409;
+      }
+      .home .primary:hover:not(:disabled) {
+        background: linear-gradient(
+          180deg,
+          #e35327 0%,
+          #e35327 52%,
+          #a3291b 52%,
+          #a3291b 100%
+        );
+      }
+      .home .hero-brief {
+        background: #110c17;
+        border: 2px solid #7d6140;
+        box-shadow:
+          inset 0 0 0 2px #09060d,
+          3px 3px 0 #060409;
+        padding: 10px 12px;
+        margin: 8px 0 10px;
+      }
+      .brief-top {
+        display: grid;
+        grid-template-columns: 56px minmax(0, 1fr);
+        gap: 10px;
+        align-items: center;
+      }
+      .home-face {
+        width: 56px;
+        height: 75px;
+        border: 2px solid #c99950;
+        box-shadow: 2px 2px 0 #07050a;
+        image-rendering: pixelated;
+        display: block;
+      }
+      .home .brief-skill {
+        background: #181220;
+        border: 2px solid #4e3d33;
+        box-shadow: inset 1px 1px 0 #0a070e;
+        padding: 5px 7px;
+      }
+      .home .stat-chips span {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        background: #17111f;
+        border: 1px solid #634c3a;
+        box-shadow: 2px 2px 0 #08050c;
+        font: 700 12px "Courier New", system-ui, monospace;
+      }
+      .home footer {
+        border-top: 1px dashed #523e2e;
+        padding-top: 7px;
+        margin-top: 9px;
+        font: 12px system-ui, monospace;
       }
       .modal {
         align-items: center;
@@ -989,10 +1148,57 @@
 
       @media (max-width: 699px) {
         .home {
-          padding: 0 12px 14px;
+          padding: 0 8px 8px;
           text-align: center;
           justify-content: flex-end;
-          background: linear-gradient(0deg, #09070d 48%, #09070dcc 62%, transparent 78%);
+          background: none;
+        }
+        .home .lobby {
+          max-width: 100%;
+          padding: 9px 10px 8px;
+          box-shadow:
+            inset 0 0 0 2px #0b0810,
+            inset 0 0 0 3px #5a422e,
+            4px 4px 0 #060409;
+        }
+        .home h1 {
+          font-size: 28px;
+          margin: 2px 0 5px;
+        }
+        .px-sub {
+          display: none;
+        }
+        .brief-top {
+          grid-template-columns: 46px minmax(0, 1fr);
+          gap: 7px;
+        }
+        .home-face {
+          width: 46px;
+          height: 62px;
+        }
+        .home .hero-brief {
+          text-align: left;
+          padding: 7px 9px;
+          margin: 5px 0 7px;
+        }
+        .home .stat-chips {
+          gap: 4px;
+        }
+        .home .stat-chips span {
+          font-size: 11px;
+          padding: 2px 6px;
+        }
+        .home .actions {
+          gap: 6px;
+          margin: 5px 0;
+        }
+        .home button {
+          font-size: 12px;
+          padding: 7px 9px;
+        }
+        .home .primary {
+          padding: 9px 16px;
+          font-size: 14px;
         }
         .lobby {
           max-width: 100%;

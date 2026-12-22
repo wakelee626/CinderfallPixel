@@ -8,8 +8,6 @@ import actorUrls from "./sprites/sheets";
 import frames from "./sprites/index.json";
 import { Run } from "./game";
 import { W, P, arcs, skillIconIndex } from "./data";
-import court0 from "./assets/court-0.png";
-import court1 from "./assets/court-1.png";
 import spellsURL from "./assets/spells.png";
 import weaponsIconsURL from "./assets/arms.png";
 import passivesIconsURL from "./assets/charms.png";
@@ -64,8 +62,6 @@ const light = "#ffe3a0",
   ink = "#100c0f";
 
 const [
-  portraitA,
-  portraitB,
   spells,
   weaponsIconsImg,
   passivesIconsImg,
@@ -73,8 +69,6 @@ const [
   worldPixelImg,
   tilesPixelImg,
 ] = [
-  court0,
-  court1,
   spellsURL,
   weaponsIconsURL,
   passivesIconsURL,
@@ -203,8 +197,6 @@ export const readyAssets = Promise.all(
     impacts,
     weaponFX,
     ...actors,
-    portraitA,
-    portraitB,
     spells,
     weaponsIconsImg,
     passivesIconsImg,
@@ -355,26 +347,130 @@ export function saveVfxPrefs() {
   } catch {}
 }
 
+// 16-bit Pixel-Art Stained-Glass Gothic Hero Portrait Cards (replaces realistic AI paintings!)
+function ditherBand(
+  x0: number,
+  y0: number,
+  w: number,
+  h: number,
+  cA: string,
+  cB: string,
+  step = 1,
+) {
+  rect(x0, y0, w, h, cA);
+  for (let py = y0; py < y0 + h; py += step) {
+    for (let px = x0 + (((py / step) & 1) * step); px < x0 + w; px += step * 2) {
+      rect(px, py, step, step, cB);
+    }
+  }
+}
+
 const portraits = new Map<number, HTMLCanvasElement>();
 function face(id: number) {
   let pic = portraits.get(id);
   if (!pic) {
-    const img = id < 12 ? portraitA : portraitB,
-      w = img.naturalWidth / 4,
-      h = img.naturalHeight / 3;
-    pic = tile(240, 320, () =>
+    const sig = signatures[id] || { color: "#d97724", light: "#ffe29a" };
+    // Native 64x86 integer pixel canvas for authentic razor-sharp 16-bit pixel card
+    pic = tile(64, 86, () => {
+      rect(0, 0, 64, 86, "#0d0912");
+      rect(2, 2, 60, 82, "#161120");
+      ditherBand(4, 16, 56, 14, "#161120", "#21182d", 1);
+      rect(4, 30, 56, 34, "#21182d");
+      ditherBand(4, 52, 56, 14, "#21182d", "#15101b", 1);
+      rect(4, 66, 56, 16, "#18131d");
+
+      // Pixel Gothic Stained-Glass Pointed Arch in Hero's Signature Palette
+      for (let row = 0; row < 48; row++) {
+        const y = 10 + row;
+        const half = row < 16 ? Math.min(20, 6 + Math.floor(row * 1.05)) : 20;
+        rect(32 - half - 1, y, half * 2 + 2, 1, "#3b2c2a");
+        rect(
+          32 - half,
+          y,
+          half * 2,
+          1,
+          row % 6 === 0 ? "#130e18" : sig.color + "33",
+        );
+      }
+      // Stained-glass rose emblem behind hero head
+      for (let dy = -8; dy <= 8; dy++) {
+        for (let dx = -8; dx <= 8; dx++) {
+          const d2 = dx * dx + dy * dy;
+          if (d2 <= 68 && d2 >= 44) rect(32 + dx, 25 + dy, 1, 1, "#47352b");
+          else if (d2 < 44 && (dx === 0 || dy === 0))
+            rect(32 + dx, 25 + dy, 1, 1, "#18121e");
+          else if (d2 < 44)
+            rect(
+              32 + dx,
+              25 + dy,
+              1,
+              1,
+              (dx + dy) & 1 ? sig.color + "66" : sig.light + "44",
+            );
+        }
+      }
+
+      // Stepped pixel stone pedestal floor
+      rect(8, 70, 48, 3, "#4e3e36");
+      rect(10, 70, 44, 1, "#8c7051");
+      rect(6, 73, 52, 9, "#241b22");
+      for (let bx = 8; bx < 56; bx += 8) rect(bx, 74, 1, 7, "#140e14");
+
+      // Draw native pixel hero sprite in signature 3/4 combat pose + weaponFX gleam!
+      const dir = 1; // Southeast 3/4 front-facing
+      const poseFrame = 11; // Signature strike frame
+      const fIdx = dir * 18 + poseFrame;
+      const [u, v, w, h, dx, dy] = frames[id][fIdx];
+      const scale = Math.min(0.64, 52 / Math.max(1, w), 62 / Math.max(1, h));
+      const sw = Math.max(1, Math.round(w * scale));
+      const sh = Math.max(1, Math.round(h * scale));
+      const footX = 32;
+      const footY = 71;
+      ctx.imageSmoothingEnabled = false;
+      rect(footX - 11, footY - 1, 22, 3, "#09060d");
       ctx.drawImage(
-        img,
-        Math.round((id % 4) * w) + 3,
-        Math.round(Math.floor((id % 12) / 4) * h) + 4,
-        Math.floor(w) - 6,
-        Math.floor(h) - 8,
-        0,
-        0,
-        240,
-        320,
-      ),
-    );
+        actors[id],
+        u,
+        v,
+        w,
+        h,
+        Math.round(footX + dx * scale),
+        Math.round(footY + dy * scale),
+        sw,
+        sh,
+      );
+      const fxScale = scale / 0.45;
+      ctx.drawImage(
+        weaponFX,
+        ((id % 5) * 8 + (poseFrame - 8)) * 80,
+        (floor(id / 5) * 8 + dir) * 80,
+        80,
+        80,
+        Math.round(footX - 40 * fxScale),
+        Math.round(footY - 58 * fxScale),
+        Math.round(80 * fxScale),
+        Math.round(80 * fxScale),
+      );
+
+      // Ornate 16-bit Pixel Frame + Corner Rivets
+      rect(0, 0, 64, 1, "#5c442c");
+      rect(0, 85, 64, 1, "#2a1c14");
+      rect(0, 0, 1, 86, "#5c442c");
+      rect(63, 0, 1, 86, "#2a1c14");
+      rect(1, 1, 62, 1, "#c89b54");
+      rect(1, 84, 62, 1, "#6b4d2b");
+      rect(1, 1, 1, 84, "#c89b54");
+      rect(62, 1, 1, 84, "#6b4d2b");
+      for (const [cx, cy] of [
+        [2, 2],
+        [59, 2],
+        [2, 81],
+        [59, 81],
+      ]) {
+        rect(cx, cy, 3, 3, "#3b2818");
+        rect(cx, cy, 2, 2, "#ffe08a");
+      }
+    });
     portraits.set(id, pic);
   }
   return pic;
@@ -383,9 +479,7 @@ const thumbCache = new Map<number, string>();
 export function portraitUrl(id: number) {
   let url = thumbCache.get(id);
   if (!url) {
-    url = tile(84, 112, () =>
-      ctx.drawImage(face(id), 0, 0, 84, 112),
-    ).toDataURL();
+    url = face(id).toDataURL("image/png");
     thumbCache.set(id, url);
   }
   return url;
@@ -1912,16 +2006,391 @@ function fieldScene(r: Run, moving: boolean) {
   }
 }
 
+// Pure 16-Bit Dark Gothic Pixel Art Start Screen Diorama (zero smooth gradients, zero realistic paintings!)
+function pixelDisc(cx: number, cy: number, r: number, col: string) {
+  const ix = Math.round(cx),
+    iy = Math.round(cy),
+    ir = Math.round(r);
+  for (let dy = -ir; dy <= ir; dy++) {
+    const span = Math.floor(Math.sqrt(Math.max(0, r * r - dy * dy)));
+    if (span >= 0) rect(ix - span, iy + dy, span * 2 + 1, 1, col);
+  }
+}
+
+function pixelRing(
+  cx: number,
+  cy: number,
+  rIn: number,
+  rOut: number,
+  col: string,
+  dither = false,
+) {
+  const ix = Math.round(cx),
+    iy = Math.round(cy),
+    ir = Math.ceil(rOut);
+  for (let dy = -ir; dy <= ir; dy++) {
+    for (let dx = -ir; dx <= ir; dx++) {
+      if (dither && (dx + dy) & 1) continue;
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= rIn * rIn && d2 <= rOut * rOut) rect(ix + dx, iy + dy, 1, 1, col);
+    }
+  }
+}
+
+const bossSilCache = new Map<number, HTMLCanvasElement>();
+
+function lobbyScene(t: number, role: number, mapIdx: number) {
+  ctx.imageSmoothingEnabled = false;
+  const narrow = W_PX < H_PX;
+  const sig = signatures[role] || { color: "#d97724", light: "#ffe29a" };
+
+  // 1. Biome-themed 16-bit stepped + Bayer-dithered pixel night sky
+  const skyPalettes = [
+    ["#09070f", "#120d1c", "#1d1429", "#2a1929", "#3b1d26"], // 0 暮色荒原: Twilight crimson-indigo
+    ["#07060d", "#0e0b1a", "#17122b", "#231a3d", "#2f224f"], // 1 深渊矿坑: Subterranean violet cavern
+    ["#060b0c", "#0c1518", "#122124", "#1a2f30", "#223b38"], // 2 亡者之森: Haunted emerald mist
+    ["#0d0607", "#1a0b0c", "#2b1110", "#421813", "#5c2216"], // 3 熔火王座: Smoldering volcanic ash
+    ["#070b14", "#0e1626", "#16243b", "#213654", "#2e4b6e"], // 4 凛冬冰原: Frozen arctic night
+  ];
+  const sky = skyPalettes[mapIdx] || skyPalettes[0];
+  const horizonY = narrow ? Math.round(H_PX * 0.28) : Math.round(H_PX * 0.72);
+  const bandH = Math.max(10, Math.ceil(horizonY / 5));
+  for (let b = 0; b < 5; b++) {
+    const y0 = b * bandH;
+    rect(0, y0, W_PX, bandH + 2, sky[b]);
+    if (b > 0) ditherBand(0, y0 - 3, W_PX, 6, sky[b - 1], sky[b], 2);
+  }
+  rect(0, horizonY, W_PX, H_PX - horizonY, "#0b0810");
+
+  // Focal stage anchor (right side on desktop so menu on left has crisp readability; top-center on mobile)
+  const stageX = narrow ? Math.round(W_PX * 0.5) : Math.round(W_PX * 0.74);
+  const stageY = horizonY + (narrow ? 14 : 22);
+
+  // 2. Twinkling pixel stars / cavern glints / aurora
+  for (let i = 0; i < 34; i++) {
+    const sx = (i * 73 + 19) % W_PX;
+    const sy = (i * 41 + 11) % Math.max(24, horizonY - 18);
+    const blink = (floor(t * 2.4 + i) + i) % 5 === 0;
+    const col =
+      mapIdx === 3
+        ? "#ff7833"
+        : mapIdx === 1
+          ? "#b983ff"
+          : mapIdx === 2
+            ? "#80ed99"
+            : "#fff3cc";
+    rect(sx, sy, 1, 1, blink ? "#ffffff" : col + "99");
+    if (blink && i % 3 === 0) {
+      rect(sx - 1, sy, 3, 1, col);
+      rect(sx, sy - 1, 1, 3, col);
+    }
+  }
+
+  // 3. Biome Celestial Focal Piece (Pixel Blood Moon / Crystal Stalactites / Aurora / Volcano)
+  const moonX = narrow ? stageX + 62 : stageX + 56;
+  const moonY = narrow ? 28 : 46;
+  if (mapIdx === 1) {
+    for (let k = 0; k < W_PX; k += 14) {
+      const sh = 10 + ((k * 17) % 24);
+      poly("#140f24", k, 0, k + 14, 0, k + 7, sh);
+      if (k % 28 === 0) {
+        rect(k + 6, sh - 5, 2, 6, "#9d4edd");
+        rect(k + 7, sh - 4, 1, 4, "#e0aaff");
+      }
+    }
+  } else if (mapIdx === 4) {
+    for (let x = 0; x < W_PX; x += 2) {
+      const ay =
+        22 +
+        Math.round(sin(x * 0.045 + t * 0.9) * 7 + cos(x * 0.02 - t * 0.6) * 4);
+      rect(x, ay, 2, 7, "#2ec4b644");
+      rect(x, ay + 2, 2, 3, "#72efdd66");
+    }
+    pixelRing(moonX, moonY, 17, 23, "#caf0f833", true);
+    pixelDisc(moonX, moonY, 16, "#e0fbfc");
+    pixelDisc(moonX - 4, moonY - 3, 4, "#98c1d9");
+  } else {
+    const mOuter =
+      mapIdx === 3 ? "#ff4d1a44" : mapIdx === 2 ? "#7bf1a833" : "#ff8c4238";
+    const mMain =
+      mapIdx === 3 ? "#ff7b39" : mapIdx === 2 ? "#d8f3dc" : "#ffd68a";
+    const mShade =
+      mapIdx === 3 ? "#c93b1b" : mapIdx === 2 ? "#95d5b2" : "#e09f52";
+    pixelRing(moonX, moonY, 20, 29, mOuter, true);
+    pixelDisc(moonX, moonY, 19, mMain);
+    pixelDisc(moonX + 5, moonY + 3, 5, mShade);
+    pixelDisc(moonX - 6, moonY - 4, 3, mShade);
+    pixelDisc(moonX - 2, moonY + 8, 2, mShade);
+  }
+
+  // Drifting pixel cloud / ash bands
+  for (let c = 0; c < 4; c++) {
+    const cx =
+      (((c * 137 + floor(t * (5 + c * 1.5))) % (W_PX + 80)) + W_PX + 80) %
+        (W_PX + 80) -
+      40;
+    const cy = 26 + c * 16;
+    ditherBand(cx, cy, 46 + c * 10, 4, "#0d091488", "#1b142666", 1);
+  }
+
+  // Distant Pixel Castle Spires / Mountain Silhouette Ridge along horizon
+  for (let rx = 0; rx < W_PX; rx += 16) {
+    const tower = (rx / 16) % 5 === 2;
+    const h = tower ? 34 + ((rx * 7) % 18) : 12 + ((rx * 13) % 14);
+    rect(rx, horizonY - h, 16, h, "#110c18");
+    if (tower) {
+      poly(
+        "#110c18",
+        rx - 2,
+        horizonY - h,
+        rx + 18,
+        horizonY - h,
+        rx + 8,
+        horizonY - h - 14,
+      );
+      rect(
+        rx + 7,
+        horizonY - h + 8,
+        2,
+        4,
+        mapIdx === 4 ? "#72efdd" : "#ffb703",
+      );
+    }
+  }
+
+  // Animated 16-bit Pixel Bats flying across the night sky (real bat actor 57!)
+  for (let b = 0; b < 3; b++) {
+    const bx =
+      W_PX -
+      ((((floor(t * 24) + b * 110) % (W_PX + 60)) + W_PX + 60) %
+        (W_PX + 60)) +
+      20;
+    const by = 24 + b * 19 + Math.round(sin(t * 4 + b * 2) * 5);
+    const bf = (floor(t * 12) + b * 3) % 8;
+    const [bu, bv, bw, bh, bdx, bdy] = frames[57][4 * 16 + bf];
+    const bs = 0.22;
+    ctx.drawImage(
+      actors[57],
+      bu,
+      bv,
+      bw,
+      bh,
+      Math.round(bx + bdx * bs),
+      Math.round(by + bdy * bs),
+      Math.max(1, Math.round(bw * bs)),
+      Math.max(1, Math.round(bh * bs)),
+    );
+  }
+
+  // 4. Biome Pixel Ground Terrace (tiled directly from 16-bit tilesPixelImg!)
+  const skin = getBiomeSkin(mapIdx);
+  for (let gx = 0; gx < W_PX; gx += 384) {
+    for (let gy = horizonY; gy < H_PX; gy += 384) {
+      ctx.drawImage(skin, gx, gy);
+    }
+  }
+  // Crenellated Gothic Stone Balustrade along horizon
+  rect(0, horizonY - 4, W_PX, 6, "#2c2229");
+  rect(0, horizonY - 4, W_PX, 1, "#6e5641");
+  rect(0, horizonY + 2, W_PX, 2, "#0d0912");
+  for (let mx = 4; mx < W_PX; mx += 18) {
+    rect(mx, horizonY - 9, 10, 5, "#3b2e35");
+    rect(mx, horizonY - 9, 10, 1, "#82664c");
+    rect(mx + 9, horizonY - 8, 1, 4, "#1a131a");
+  }
+  // Dithered pixel shade under menu area so UI frame pops cleanly
+  if (narrow) {
+    ditherBand(0, stageY + 12, W_PX, 16, "#09070d33", "#09070ddd", 2);
+    rect(0, stageY + 28, W_PX, H_PX - stageY - 28, "#09070df2");
+  } else {
+    ditherBand(
+      0,
+      horizonY + 4,
+      Math.round(W_PX * 0.5),
+      H_PX - horizonY,
+      "#09070ddd",
+      "#09070d99",
+      2,
+    );
+  }
+
+  // 5. Grand 16-Bit Pixel Gothic Cathedral Archway & Stained-Glass Crest behind Hero
+  const archTop = stageY - (narrow ? 112 : 122);
+  const archW = 46;
+  for (let py = archTop + 26; py < stageY - 6; py++) {
+    rect(stageX - archW, py, 11, 1, "#2c222b");
+    rect(stageX + archW - 11, py, 11, 1, "#2c222b");
+    rect(stageX - archW, py, 2, 1, "#6b5442");
+    rect(stageX + archW - 2, py, 2, 1, "#161018");
+    if (py % 8 === 0) {
+      rect(stageX - archW, py, 11, 1, "#171118");
+      rect(stageX + archW - 11, py, 11, 1, "#171118");
+    }
+  }
+  for (let r = 0; r < 34; r++) {
+    const span = Math.min(archW, 12 + Math.floor(r * 1.1));
+    const y = archTop + r;
+    rect(stageX - span, y, span * 2, 1, "#3a2c33");
+    if (r > 3) rect(stageX - span + 5, y, (span - 5) * 2, 1, "#15101e");
+  }
+  rect(
+    stageX - archW + 11,
+    archTop + 28,
+    (archW - 11) * 2,
+    stageY - 6 - (archTop + 28),
+    "#130e1c",
+  );
+  for (let gy = archTop + 32; gy < stageY - 10; gy += 10) {
+    rect(stageX - archW + 12, gy, (archW - 12) * 2, 1, "#241b2c");
+  }
+  rect(stageX, archTop + 14, 1, stageY - 20 - archTop, "#241b2c");
+  const roseY = archTop + 44;
+  pixelRing(stageX, roseY, 13, 16, "#4d3a2e");
+  pixelDisc(stageX, roseY, 12, sig.color + "44");
+  pixelRing(stageX, roseY, 5, 8, sig.light + "66", true);
+  rect(stageX - 12, roseY, 25, 1, "#2a1f2d");
+  rect(stageX, roseY - 12, 1, 25, "#2a1f2d");
+
+  // Cached Lurking Map Boss Pixel Silhouette behind the right pillar
+  const bossIdx = mapIdx % 5;
+  const bossAnimF = floor(t * 4) % 8;
+  const bossActorId = 22 + bossIdx;
+  const [bu, bv, bw, bh, bdx, bdy] = frames[bossActorId][4 * 16 + bossAnimF];
+  const bScale = 0.48;
+  const silKey = (bossIdx << 4) + bossAnimF;
+  let bossSil = bossSilCache.get(silKey);
+  if (!bossSil) {
+    bossSil = tile(
+      Math.max(1, Math.round(bw * bScale)),
+      Math.max(1, Math.round(bh * bScale)),
+      () => {
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(
+          actors[bossActorId],
+          bu,
+          bv,
+          bw,
+          bh,
+          0,
+          0,
+          ctx.canvas.width,
+          ctx.canvas.height,
+        );
+        ctx.globalCompositeOperation = "source-atop";
+        rect(0, 0, ctx.canvas.width, ctx.canvas.height, "#171122e6");
+      },
+    );
+    bossSilCache.set(silKey, bossSil);
+  }
+  const bx = stageX + (narrow ? 68 : 74);
+  const by = stageY - 10;
+  ctx.drawImage(
+    bossSil,
+    Math.round(bx + bdx * bScale),
+    Math.round(by + bdy * bScale),
+  );
+  rect(bx - 6, by - 36, 2, 1, "#ff3b30");
+  rect(bx - 2, by - 36, 2, 1, "#ff3b30");
+
+  // 6. Stepped Pixel Runic Altar Pedestal & Flanking Flickering Braziers
+  rect(stageX - 54, stageY - 4, 108, 12, "#261d24");
+  rect(stageX - 54, stageY - 4, 108, 2, "#5e493a");
+  rect(stageX - 42, stageY - 9, 84, 7, "#33272e");
+  rect(stageX - 42, stageY - 9, 84, 2, "#8c6d4e");
+  const pulse = floor(t * 3) % 2 === 0;
+  rect(stageX - 24, stageY - 7, 48, 2, pulse ? sig.light : sig.color);
+  rect(stageX - 16, stageY - 5, 32, 1, sig.color);
+
+  const brazierFrame = floor(t * 6) % 2;
+  for (const side of [-1, 1]) {
+    const px = stageX + side * 48;
+    const py = stageY - 12;
+    pixelRing(px, py - 6, 8, 15, "#ff882228", true);
+    pixelDisc(px, py - 6, 7, "#ffaa3328");
+    drawWorldProp(brazierFrame, px, py, 24);
+  }
+  drawItemSlot(14, stageX - 66, stageY - 2, 20);
+
+  // 7. 1:1 Native Crisp Pixel Hero Showcase + Periodic Signature WeaponFX Combo!
+  const cycle = t % 3.5;
+  const heroDir = narrow ? 1 : 3;
+  const heroFrame =
+    cycle < 2.35
+      ? 16 + (floor(t * 2.5) % 2)
+      : 8 + Math.min(7, floor(((cycle - 2.35) / 1.15) * 8));
+  const [hu, hv, hw, hh, hdx, hdy] = frames[role][heroDir * 18 + heroFrame];
+  const heroY = stageY - 8;
+  rect(stageX - 16, heroY - 2, 32, 4, "#09060d");
+  rect(stageX - 12, heroY - 3, 24, 6, "#09060d");
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(
+    actors[role],
+    hu,
+    hv,
+    hw,
+    hh,
+    Math.round(stageX + hdx),
+    Math.round(heroY + hdy),
+    hw,
+    hh,
+  );
+  if (heroFrame >= 8 && heroFrame < 16) {
+    const fxScale = 1 / 0.45;
+    ctx.drawImage(
+      weaponFX,
+      ((role % 5) * 8 + (heroFrame - 8)) * 80,
+      (floor(role / 5) * 8 + heroDir) * 80,
+      80,
+      80,
+      Math.round(stageX - 40 * fxScale),
+      Math.round(heroY - 58 * fxScale),
+      Math.round(80 * fxScale),
+      Math.round(80 * fxScale),
+    );
+  }
+
+  // 8. Rising 1px / 2px Pixel Ash Embers (or Tundra Snowflakes)
+  const snow = mapIdx === 4;
+  for (let i = 0; i < 36; i++) {
+    const ex =
+      (((i * 67 + floor(t * (snow ? 14 : 6)) * (i % 2 ? 1 : -1)) % W_PX) +
+        W_PX) %
+      W_PX;
+    const ey = snow
+      ? (i * 37 + floor(t * (16 + (i % 5) * 3))) % H_PX
+      : H_PX - 1 - ((i * 37 + floor(t * (10 + (i % 5) * 3))) % H_PX);
+    const sz = i % 5 === 0 ? 2 : 1;
+    rect(
+      ex,
+      ey,
+      sz,
+      sz,
+      snow
+        ? i % 2
+          ? "#e0fbfc"
+          : "#98c1d9"
+        : i % 3 === 0
+          ? "#ffe169"
+          : "#ff6b2b",
+    );
+  }
+}
+
 export function render(
   t: number,
   r: Run | null,
   role: number,
   moving: boolean,
+  mapIdx = 0,
 ) {
   time = t;
   const ratio = innerWidth / innerHeight;
   const h = Math.round(
-      r ? Math.max(478, 426 / ratio) : Math.max(720, 512 / ratio),
+      r
+        ? Math.max(478, 426 / ratio)
+        : ratio < 1
+          ? Math.round(256 / ratio)
+          : 276,
     ),
     w = Math.round(h * ratio);
   if (W_PX !== w || H_PX !== h || canvas.width !== w) {
@@ -1933,50 +2402,5 @@ export function render(
     fieldScene(r, moving);
     return;
   }
-
-  // Home lobby backdrop with pixel hero portrait & rising ash embers
-  rect(0, 0, W_PX, H_PX, ink);
-  const narrow = innerWidth < 700 && innerHeight > 540;
-  const ph = narrow
-    ? Math.min(H_PX * 0.52, W_PX * 1.32)
-    : Math.min(H_PX, W_PX * 0.78);
-  const pw = ph * 0.75,
-    px = (narrow ? 0.5 : 0.73) * W_PX - pw / 2,
-    py = narrow ? 0 : (H_PX - ph) / 2;
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(face(role), px, py, pw, ph);
-  const shade = ctx.createLinearGradient(px, py, px + pw, py);
-  shade.addColorStop(0, ink);
-  shade.addColorStop(0.18, "transparent");
-  shade.addColorStop(0.84, "transparent");
-  shade.addColorStop(1, ink);
-  ctx.fillStyle = shade;
-  ctx.fillRect(px - 1, py, pw + 2, ph);
-  if (narrow) {
-    const fade = ctx.createLinearGradient(0, ph * 0.72, 0, ph);
-    fade.addColorStop(0, "transparent");
-    fade.addColorStop(1, ink);
-    ctx.fillStyle = fade;
-    ctx.fillRect(0, ph * 0.72, W_PX, ph * 0.28 + 1);
-  }
-  for (let i = 0; i < 55; i++)
-    rect(
-      (i * 139 + sin(t + i) * 8 + 10) % W_PX,
-      H_PX - ((i * 47 + t * (4 + (i % 6))) % H_PX),
-      1,
-      1,
-      i % 2 ? "#ff6f27" : "#ffca7c8a",
-    );
-  const v = ctx.createRadialGradient(
-    W_PX / 2,
-    H_PX / 2,
-    0,
-    W_PX / 2,
-    H_PX / 2,
-    Math.hypot(W_PX, H_PX) / 2,
-  );
-  v.addColorStop(0.46, "transparent");
-  v.addColorStop(1, "#07050ada");
-  ctx.fillStyle = v;
-  ctx.fillRect(0, 0, W_PX, H_PX);
+  lobbyScene(t, role, mapIdx);
 }

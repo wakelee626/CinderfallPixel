@@ -267,6 +267,13 @@ function pips(cur: number, max: number) {
   return out + "</span>";
 }
 
+const pxItem = (slot: number) =>
+  `<img class="px-ico" src="${itemIconUrl(slot)}" alt="" />`;
+const pxSkill = (idx: number) =>
+  `<img class="px-ico" src="${skillIconUrl(idx)}" alt="" />`;
+const pxProp = (slot: number) =>
+  `<img class="px-ico" src="${worldPropUrl(slot)}" alt="" />`;
+
 function home() {
   reset();
   paused = false;
@@ -300,30 +307,34 @@ function home() {
 
   panel.innerHTML = `<section class="lobby">
     <div class="top-meta">
-      <span class="badge-ver">◆ CINDERFALL · V2.7 远征</span>
-      <span class="wallet-pill">🪙 ${save.coins} 金 · 🏆 ${save.wins.length}/5 征服 · 📚 ${colProg.pct}% 图鉴</span>
+      <span class="badge-ver">◆ PIXEL EDITION · V2.7</span>
+      <span class="wallet-pill">${pxItem(4)} ${save.coins} 金 · ${pxItem(14)} ${save.wins.length}/5 征服 · ${pxSkill(12)} ${colProg.pct}% 图鉴</span>
     </div>
+    <div class="px-sub">16-BIT DARK GOTHIC ROGUELIKE</div>
     <h1>烬夜<span>地牢</span></h1>
     <div class="pair">
-      ${button("heroes", `${iconImg(startWIco, "btn-ico")} <span>${h.name}</span> <em class="caret">⌄</em>`, false, "pick-pill")}
-      ${button("maps", `<span>🗺 ${m.name}</span> <em class="caret">⌄</em>`, false, "pick-pill")}
+      ${button("heroes", `${iconImg(startWIco, "btn-ico")} <span>${h.name}</span> <em class="caret">▼</em>`, false, "pick-pill")}
+      ${button("maps", `${pxProp(2)} <span>${m.name}</span> <em class="caret">▼</em>`, false, "pick-pill")}
     </div>
     <div class="hero-brief">
-      <div class="brief-row">
-        <div class="brief-skill">${iconImg(startWIco, "brief-ico")}<div><b>${startWName}</b><small>${startWDef ? `进化 → ${startWDef.evolveInto}` : "隐藏全随机武器"}</small></div></div>
-        <div class="brief-skill">${iconImg(startPIco, "brief-ico")}<div><b>${startPName}</b><small>起始被动</small></div></div>
+      <div class="brief-top">
+        <img class="home-face" src="${portraitUrl(role)}" alt="${h.name}" />
+        <div class="brief-row">
+          <div class="brief-skill">${iconImg(startWIco, "brief-ico")}<div><b>${startWName}</b><small>${startWDef ? `进化 → ${startWDef.evolveInto}` : "隐藏全随机武器"}</small></div></div>
+          <div class="brief-skill">${iconImg(startPIco, "brief-ico")}<div><b>${startPName}</b><small>起始被动</small></div></div>
+        </div>
       </div>
-      <p class="brief-trait">✦ 专属特性：${h.passive}</p>
+      <p class="brief-trait">◆ 专属特性：${h.passive}</p>
       <div class="stat-chips">
-        <span>❤ 生命 ${hpTotal}</span>
-        <span>⚡ 移速 ${speedTotal}</span>
-        <span>☠ 最佳击杀 ${save.best[map]}</span>
-        <span>🔮 ${arcLabel}</span>
-        ${heroEggs > 0 ? `<span>🥚 金蛋 ×${heroEggs}${save.eggsOff ? " (停用)" : ""}</span>` : ""}
+        <span>${pxItem(3)} 生命 ${hpTotal}</span>
+        <span>${pxSkill(113)} 移速 ${speedTotal}</span>
+        <span>${pxSkill(116)} 最佳 ${save.best[map]}</span>
+        <span>${pxItem(15)} ${arcLabel}</span>
+        ${heroEggs > 0 ? `<span>${pxItem(1)} 金蛋 ×${heroEggs}${save.eggsOff ? " (停用)" : ""}</span>` : ""}
       </div>
     </div>
     <div class="actions">
-      ${button("start", "开始生存　➤", false, "primary")}
+      ${button("start", "▶ 开始生存", false, "primary")}
       ${button(
         "setup",
         (arc >= 0 && arcs[arc] ? `奥术 ${arcs[arc][0]}` : "出征设置") +
@@ -334,14 +345,14 @@ function home() {
       )}
     </div>
     <div class="actions sub-nav">
-      ${button("shop", `强化商店 · ${save.coins} 金`)}
-      ${button("book", "进化与合成图鉴")}
-      ${button("ach", "远征成就")}
+      ${button("shop", `${pxItem(4)} 强化商店 · ${save.coins} 金`)}
+      ${button("book", `${pxSkill(12)} 进化与合成图鉴`)}
+      ${button("ach", `${pxItem(14)} 远征成就`)}
     </div>
     <footer>${
       !storageOK
         ? "存档写入失败，当前进度仅在此页面保留。"
-        : "WASD / 方向键 / 触屏拖动控制移动与朝向 · 面向即攻击（无自动转向） · 宝箱进化超武与合成"
+        : "WASD / 方向键 / 单手触屏摇杆控制移动与朝向 · 面向即攻击 · 宝箱进化超武"
     }</footer>
   </section>`;
 
@@ -392,7 +403,7 @@ function list(mode: string) {
                 `<p>${h.passive}<br>${
                   ok
                     ? `生命 ${h.hp} · 移速 ${h.speed}`
-                    : `🔒 ${db.unlocks[i] || "达成成就解锁"}`
+                    : `◆ 未解锁：${db.unlocks[i] || "达成成就解锁"}`
                 }</p>`,
               !ok,
               i === role ? "selected hero-slot" : "hero-slot",
@@ -405,8 +416,8 @@ function list(mode: string) {
               `<div class="slot-head"><div class="map-badge">${i + 1}</div><div><b>${m.name}</b><small>首领 · ${m.boss}</small></div></div>` +
                 `<p>${stages[i].label} ${i ? m.halfW * 2 + " × " + m.halfH * 2 : "· 无边界"} · 移速 ${Math.round(stages[i].pace * 100)}%<br>${stages[i].attacks.join(" / ")} · 石棺藏有${roles[m.coffin[0]].name}<br>${
                   ok
-                    ? `${save.wins.includes(i) ? "🏆 已征服" : "✦ 已开放"} · 最佳 ${Math.floor(save.times[i])} 秒`
-                    : `🔒 ${m.unlock} 或商店提前解锁`
+                    ? `${save.wins.includes(i) ? `${pxItem(14)} 已征服` : "◆ 已开放"} · 最佳 ${Math.floor(save.times[i])} 秒`
+                    : `◆ 未开放：${m.unlock} 或商店提前解锁`
                 }</p>`,
               !ok,
               i === map ? "selected" : "",
@@ -435,7 +446,7 @@ function shop() {
   const heroEggs = save.eggs?.[role] || 0;
   const eb = eggBonus(save, role);
   page(
-    `强化商店 · 🪙 ${save.coins} 金`,
+    `强化商店 · ${pxItem(4)} ${save.coins} 金`,
     `<div class="shop-bar">
       <span>永久强化（维基递进定价，已购 ${totalRanks} 级）</span>
       ${button("refund", "全额重置强化", totalRanks === 0, "mini-btn")}
@@ -457,7 +468,7 @@ function shop() {
       `</div>
       <div class="egg-box">
         <div class="shop-bar" style="margin-bottom:6px">
-          <b>🥚 余烬金蛋 · 终局角色突破（当前注入：${curHero.name} ×${heroEggs} 枚）</b>
+          <b>${pxItem(1)} 余烬金蛋 · 终局角色突破（当前注入：${curHero.name} ×${heroEggs} 枚）</b>
           ${button("toggleEggs", save.eggsOff ? "已停用金蛋 · 点击启用" : "金蛋生效中 · 点击停用", false, "mini-btn" + (save.eggsOff ? "" : " selected"))}
         </div>
         <p style="margin:4px 0 8px;font-size:12px">消耗溢出金币永久强化当前选定职业（无尽 18:00 击败烬夜死神亦可免费掉落）。${
@@ -1591,7 +1602,7 @@ function frame(t: number) {
     }
   }
 
-  render(r ? r.time : t / 1000, r, role, !!(x || z));
+  render(r ? r.time : t / 1000, r, role, !!(x || z), map);
   requestAnimationFrame(frame);
 }
 
