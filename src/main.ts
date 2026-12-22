@@ -1,3 +1,12 @@
+import {
+  armModes as modes,
+  arsenal,
+  armIndex,
+  progress,
+  equipped,
+  type Arm,
+} from "./data";
+import arsenalUrl from "./assets/arsenal.png";
 import { stages } from "./stages";
 import { Run } from "./game";
 import db, {
@@ -334,7 +343,7 @@ function home() {
       </div>
     </div>
     <div class="actions">
-      ${button("start", "▶ 开始生存", false, "primary")}
+      ${button("start", "▶ 生存挑战 · 30 分钟", false, "primary")}
       ${button(
         "setup",
         (arc >= 0 && arcs[arc] ? `奥术 ${arcs[arc][0]}` : "出征设置") +
@@ -347,13 +356,13 @@ function home() {
     <div class="actions sub-nav">
       ${button("permanent", `${pxItem(4)} 永久强化 · ${save.coins} 金`)}
       ${button("shop", "地图商店")}
-      ${button("book", `${pxSkill(12)} 进化与合成图鉴`)}
+      ${button("book", `${pxSkill(12)} 图鉴与武器库`)}
       ${button("ach", `${pxItem(14)} 远征成就`)}
     </div>
     <footer>${
       !storageOK
         ? "存档写入失败，当前进度仅在此页面保留。"
-        : "WASD / 方向键 / 单手触屏摇杆控制移动与朝向 · 面向即攻击 · 宝箱进化超武"
+        : "WASD / 方向键 / 摇杆移动 · 近战左右交替，覆盖斜侧 · 3/5/8 级提速 · 远程按武器瞄准"
     }</footer>
   </section>`;
 
@@ -474,7 +483,7 @@ function permanent() {
           <b>${pxItem(1)} 余烬金蛋 · 终局角色突破（当前注入：${curHero.name} ×${heroEggs} 枚）</b>
           ${button("toggleEggs", save.eggsOff ? "已停用金蛋 · 点击启用" : "金蛋生效中 · 点击停用", false, "mini-btn" + (save.eggsOff ? "" : " selected"))}
         </div>
-        <p style="margin:4px 0 8px;font-size:12px">消耗溢出金币永久强化当前选定职业（无尽 18:00 击败烬夜死神亦可免费掉落）。${
+        <p style="margin:4px 0 8px;font-size:12px">消耗溢出金币永久强化当前选定职业（无尽 33:00 击败烬夜死神亦可免费掉落）。${
           heroEggs > 0
             ? `当前增益：生命 +${eb.hp} · 伤害 +${Math.round(eb.might * 100)}% · 移速 +${eb.speed.toFixed(2)} · 护甲 +${eb.armor} · 幸运 +${Math.round(eb.luck * 100)}% · 贪婪 +${Math.round(eb.greed * 100)}%`
             : "尚未为该职业注入金蛋。"
@@ -509,7 +518,8 @@ function shop() {
         .join("") +
       "</div><p>征服前一张地图也可免费开放下一张地图。</p>",
   );
-  for (let j = 0; j < maps.length - 1; j++) bindPurchase(POWERUP_COUNT + j, shop);
+  for (let j = 0; j < maps.length - 1; j++)
+    bindPurchase(POWERUP_COUNT + j, shop);
 }
 
 function bindPurchase(i: number, refresh: () => void) {
@@ -589,6 +599,82 @@ function achievements() {
   );
 }
 
+document.documentElement.style.setProperty(
+  "--arsenal",
+  'url("' + arsenalUrl + '")',
+);
+function armIcon(w: Arm, locked = false) {
+  return `<i class="arm-icon ${locked ? "arm-locked" : ""}" style="background-position:${((w.icon % 19) * 100) / 18}% ${(Math.floor(w.icon / 19) * 100) / 9}%"></i>`;
+}
+function armCount() {
+  return arsenal.filter((w) => progress(save, w).open).length;
+}
+function openArsenal() {
+  page(
+    `武器库 · ${armCount()} / ${arsenal.length}`,
+    `<div class="arm-tools"><input id="arm-query" placeholder="搜索中英文名称、效果或进化" aria-label="搜索武器"><select id="arm-filter" aria-label="筛选武器"><option value="all">全部武器</option><option value="open">已解锁</option><option value="locked">未解锁</option></select></div>
+<div id="arm-info"></div><div id="arm-list"></div>`,
+  );
+  bind("back", book);
+  const query = el("arm-query") as HTMLInputElement,
+    filter = el("arm-filter") as HTMLSelectElement,
+    list = el("arm-list");
+  const esc = (v: string) =>
+    v.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  function render() {
+    el("arm-info").textContent =
+      "出战副武器 · " +
+      (equipped(save)?.name ?? "未携带") +
+      "　额外携带 1 件，已解锁武器可在升级时抽取" +
+      (storageOK ? "" : " · 存档失败");
+    list.innerHTML =
+      arsenal
+        .map((w) => {
+          const p = progress(save, w),
+            active = save.sidearm === w.id;
+          if (
+            (filter.value === "open" && !p.open) ||
+            (filter.value === "locked" && p.open) ||
+            ![
+              w.name,
+              w.sourceName,
+              w.evolution,
+              w.description,
+              modes[w.mode],
+              p.label,
+            ]
+              .join(" ")
+              .toLowerCase()
+              .includes(query.value.trim().toLowerCase())
+          )
+            return "";
+          return `<article class="arm-row ${active ? "carried" : ""}">
+<details><summary>${armIcon(w, !p.open)}<span><b>${esc(w.name)}</b> <small>${esc(w.sourceName)}</small><br>${modes[w.mode]} · ${["heal", "guard"].includes(w.mode) ? "" : w.power + " 伤害 · "}${w.interval} 秒
+<span class="arm-goal">${p.label} ${p.target ? Math.min(p.value, p.target) + " / " + p.target : ""} ▸ 原表详情</span></span></summary>
+<div class="arm-ref">原表 · ${esc(w.group)}　基础伤害 ${w.baseDamage ?? "—"}　最高等级 ${w.maxLevel}　稀有度 ${w.rarity ?? "—"}<br>
+${esc(w.description)}<br>${esc(w.notes).replaceAll("*", " · ")}<br>
+前置条件　${esc(w.unlock) || "—"}<br>进化　${esc(w.evolution) || "—"}　所属　${esc(w.belongsTo) || "—"}<br>
+商人　${esc(w.soldBy) || "—"}　冒险解锁费用　${w.cost ?? "—"}</div></details>
+<button data-arm="${w.icon}" ${p.open ? "" : "disabled"}>${active ? "卸下" : p.open ? "携带" : "未解锁"}</button></article>`;
+        })
+        .join("") || "没有符合条件的武器";
+  }
+  list.onclick = (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>(
+      "button[data-arm]",
+    );
+    if (!b) return;
+    const w = arsenal[Number(b.dataset.arm)];
+    if (!w || !progress(save, w).open) return;
+    save.sidearm = save.sidearm === w.id ? "" : w.id;
+    storageOK = persist(save);
+    const expanded = [...list.querySelectorAll("details")].map((d) => d.open);
+    render();
+    list.querySelectorAll("details").forEach((d, i) => (d.open = expanded[i]));
+  };
+  query.oninput = filter.onchange = render;
+  render();
+}
 function book() {
   const top = panel.querySelector("section")?.scrollTop || 0;
   const prog = getCollectionProgress(save);
@@ -613,7 +699,7 @@ function book() {
   ];
   page(
     `进化图鉴与封印（已封印 ${save.sealed.length}/${MAX_SEALS}）`,
-    `<div class="col-prog">
+    `${button("arsenal", `武器库 · ${armCount()}/${arsenal.length}　副武器 · ${equipped(save)?.name ?? "未携带"}`)}<div class="col-prog">
       <div class="col-prog-top">
         <span>📚 烬夜全图鉴收集度：${prog.unlocked} / ${prog.total}</span>
         <span>${prog.pct}%</span>
@@ -628,7 +714,7 @@ function book() {
         <span>🛡 圣物 ${prog.discoveredGear}/8</span>
       </div>
     </div>
-    <p class="codex-note"><b>烬夜地牢 · 锻造与共鸣规则</b>武器 <b>Lv.8 + 持有对应被动 + 秘宝宝箱</b> → 超武进化并重置冷却；对应超武 → <b>二阶合成（Union）</b>释放武器槽；<b>5 连奇迹宝箱</b>额外赠送无视 6 槽上限的<b>赠礼武器</b>；双环或双圣徽合计达 12 级（满级 9+9 完全体）自动觉醒<b>【时空裂隙】</b>与<b>【猩红圣幕】</b>对抗 18:00 烬夜死神！点击条目可<b>封印（Seal）</b>升级池候选。</p>
+    <p class="codex-note"><b>烬夜地牢 · 锻造与共鸣规则</b>武器 <b>Lv.8 + 持有对应被动 + 秘宝宝箱</b> → 超武进化并重置冷却；对应超武 → <b>二阶合成（Union）</b>释放武器槽；<b>5 连奇迹宝箱</b>额外赠送无视 6 槽上限的<b>赠礼武器</b>；双环或双圣徽合计达 12 级（满级 9+9 完全体）自动觉醒<b>【时空裂隙】</b>与<b>【猩红圣幕】</b>对抗 33:00 烬夜死神！点击条目可<b>封印（Seal）</b>升级池候选。</p>
     <h3>✦ 二阶合成 · Union（4 组）与黄印终局共鸣（2 组）</h3>
     <div class="recipe-grid">` +
       unions
@@ -638,7 +724,7 @@ function book() {
           const seen = known("union:" + u.id);
           return `<div class="recipe-card union-card">
             <div class="eq-row">
-              ${iconImg(wa.evoIcon, "eq-ico")}<b>+</b>${iconImg(wb.evoIcon, "eq-ico")}<b>=</b>${iconImg(u.icon, "eq-ico evo-ring")}
+              ${iconImg(wa.evoIcon, known("evo:" + wa.id) ? "eq-ico" : "eq-ico arm-locked")}<b>+</b>${iconImg(wb.evoIcon, known("evo:" + wb.id) ? "eq-ico" : "eq-ico arm-locked")}<b>=</b>${iconImg(u.icon, seen ? "eq-ico evo-ring" : "eq-ico arm-locked")}
               ${seen ? '<span class="elem-pill">✓ 已达成</span>' : ""}
             </div>
             <div class="eq-names">${wa.evolveInto} + ${wb.evolveInto} → <strong>${u.name}</strong></div>
@@ -667,14 +753,17 @@ function book() {
         .map((w) => {
           const pas = P[w.evolveWith];
           const sealed = save.sealed.includes(w.id);
+          const locked = ach.some(
+            (a) => a.unlocks.weapon === w.id && !known(a.id),
+          );
           return `<div class="recipe-card ${sealed ? "sealed-card" : ""}">
             <div class="eq-row">
-              ${iconImg(w.icon, "eq-ico")}<b>+</b>${iconImg(pas.icon, "eq-ico")}<b>=</b>${iconImg(w.evoIcon, "eq-ico evo-ring")}
+              ${iconImg(w.icon, locked ? "eq-ico arm-locked" : "eq-ico")}<b>+</b>${iconImg(pas.icon, "eq-ico")}<b>=</b>${iconImg(w.evoIcon, known("evo:" + w.id) ? "eq-ico evo-ring" : "eq-ico arm-locked")}
               <span class="elem-pill">${ELEM_LABEL[w.element] || w.element}</span>
               ${button("seal_" + w.id, sealed ? "已封印" : "封印", !sealed && save.sealed.length >= MAX_SEALS, "seal-btn" + (sealed ? " selected" : ""))}
             </div>
             <div class="eq-names">${w.name} + ${pas.name} → <strong>${w.evolveInto}</strong></div>
-            <p>${w.evolveEffect}</p>
+            <p>${w.formula}</p><p>${w.evolveEffect}</p>
           </div>`;
         })
         .join("") +
@@ -722,6 +811,7 @@ function book() {
         )
         .join(""),
   );
+  if (el("arsenal")) bind("arsenal", openArsenal);
   panel.querySelector("section")!.scrollTop = top;
   for (const id of [
     ...weapons.map((w) => w.id),
@@ -902,7 +992,7 @@ function renderWeaponReport(g: Run): string {
       .slice(0, 8)
       .map(
         (item) => `<div class="dps-row">
-        ${iconImg(item.icon, "tiny-ico", item.name)}
+        ${armIndex.has(item.id) ? armIcon(armIndex.get(item.id)!) : iconImg(item.icon, "tiny-ico", item.name)}
         <b>${item.name}</b>
         <span class="dps-nums">总伤 ${fmtDmg(item.dmg)} · ${fmtDmg(item.dps)}/s · ☠${item.kills} (${item.share}%)</span>
         <div class="dps-bar-bg"><div class="dps-bar-fill" style="width:${Math.max(3, item.share)}%"></div></div>
@@ -956,7 +1046,8 @@ function modal() {
         .map((id, j) => {
           const isLB = id.startsWith("lb:");
           const baseId = isLB ? id.slice(3) : id;
-          const w = W[baseId],
+          const arm = armIndex.get(baseId),
+            w = W[baseId],
             u = U[baseId],
             p = P[baseId],
             n = g.n(baseId);
@@ -971,7 +1062,7 @@ function modal() {
                 : skillName(id);
           const tag = isLB
             ? `✦ LIMIT BREAK +${lbLv + 1}`
-            : w
+            : w || arm
               ? n
                 ? `武器 Lv.${n} → Lv.${n + 1}`
                 : "NEW! 武器"
@@ -1008,16 +1099,16 @@ function modal() {
           }
           const desc = isLB
             ? `突破武器等级上限：本次获得【${nextLbEff}】并立即重置冷却！`
-            : w || p
+            : w || p || arm
               ? g.describeUpgrade(baseId)
               : "即时恢复生命或获取金币。";
           return button(
             "pick" + j,
             `<div class="vs-card-inner">
-              ${iconImg(skillIconIndex(baseId, g.evo.has(baseId) || g.unions.has(baseId)), "up-ico")}
+              ${arm ? armIcon(arm) : iconImg(skillIconIndex(baseId, g.evo.has(baseId) || g.unions.has(baseId)), "up-ico")}
               <div class="vs-card-body">
                 <div class="vs-card-top">
-                  <span class="up-tag ${isLB || (n === 0 && (w || p)) ? "new-tag" : ""}">[${j + 1}] ${tag}</span>
+                  <span class="up-tag ${isLB || (n === 0 && (w || p || arm)) ? "new-tag" : ""}">[${j + 1}] ${tag}</span>
                   ${elem}
                 </div>
                 <h3>${name}</h3>
@@ -1114,7 +1205,7 @@ function modal() {
                 item,
                 idx,
               ) => `<div class="chest-item ${item.kind}" id="citem${idx}">
-              ${iconImg(item.icon, "up-ico")}
+              ${armIndex.has(item.id) ? armIcon(armIndex.get(item.id)!) : iconImg(item.icon, "up-ico")}
               <div><b>${item.name}</b><p>${item.desc}</p></div>
             </div>`,
             )
@@ -1145,9 +1236,12 @@ function modal() {
     });
   } else if (g.state === "conquered" || paused) {
     const st = g.getStats();
-    title = g.state === "conquered" ? "🏆 已征服 · " + g.map.name : "战斗暂停";
+    title =
+      g.state === "conquered" ? "🏆 生存 30:00 · " + g.map.name : "战斗暂停";
     const activeW = [
-      ...Object.keys(g.level).filter((k) => W[k] && !g.merged.has(k)),
+      ...Object.keys(g.level).filter(
+        (k) => (W[k] || armIndex.has(k)) && !g.merged.has(k),
+      ),
       ...Array.from(g.unions),
     ];
     const activeP = Object.keys(g.level).filter((k) => !!P[k]);
@@ -1286,7 +1380,7 @@ function modal() {
         ${activeW
           .map(
             (k) =>
-              `<span class="build-pill ${g.unions.has(k) ? "union-p" : g.evo.has(k) ? "evo-p" : ""}">${iconImg(skillIconIndex(k, g.evo.has(k) || g.unions.has(k)), "tiny-ico")} ${
+              `<span class="build-pill ${g.unions.has(k) ? "union-p" : g.evo.has(k) ? "evo-p" : ""}">${armIndex.has(k) ? armIcon(armIndex.get(k)!) : iconImg(skillIconIndex(k, g.evo.has(k) || g.unions.has(k)), "tiny-ico")} ${
                 g.unions.has(k)
                   ? U[k].name
                   : g.evo.has(k)
@@ -1607,10 +1701,7 @@ function frame(t: number) {
     el("hp").style.width = (100 * Math.max(0, r.hp)) / r.max + "%";
     el("xp").style.width = 100 * Math.min(1, r.xp / r.need) + "%";
     el("time").textContent = timer();
-    el("boss").hidden = !r.boss || r.conquered;
-    if (r.boss)
-      el("bossHP").style.width =
-        (100 * Math.max(0, r.boss.hp)) / r.boss.maxHp + "%";
+    el("boss").hidden = !r.boss || r.boss.hp <= 0;
     el("help").hidden = true;
 
     if (r.state !== "play") banner.hidden = true;
@@ -1633,6 +1724,7 @@ readyAssets
     home();
     requestAnimationFrame(frame);
   })
-  .catch(() => {
-    panel.textContent = "素材读取失败，请重新打开完整离线包。";
+  .catch((error) => {
+    console.error("Game startup failed", error);
+    panel.textContent = "启动失败 · " + String(error).slice(0, 120);
   });

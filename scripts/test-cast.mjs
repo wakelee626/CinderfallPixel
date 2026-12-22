@@ -6,7 +6,7 @@ const js = (
     stdin: {
       contents: `
 import {Run} from './src/game'
-import {render,readyAssets} from './src/art'
+import {render,readyAssets,octant} from './src/art'
 import coords from './src/sprites/index.json'
 window.test=async()=>{
  await readyAssets
@@ -14,13 +14,13 @@ window.test=async()=>{
  const draw=CanvasRenderingContext2D.prototype.drawImage
  CanvasRenderingContext2D.prototype.drawImage=function(img,...args){
   if(img.dataset?.weaponFx&&sample){
- const [x,y]=args
+ window.fxSheet=img; const [x,y]=args
  const {role,d,r}=sample
- const j=x/80-role%5*8
- if(y/80!==Math.floor(role/5)*8+d||j<0||j>7)throw Error('FX direction '+[role,d,x,y])
- if(r.events.fire&&j!==3)throw Error('FX release '+[role,d,j])
- if(r.wind>0&&j>2)throw Error('FX during windup')
- fx.add(role*64+d*8+j)
+ const j=x/80-role%5*16; sample.poses.add(j)
+ if(y/80!==Math.floor(role/5)*8+d||j<0||j>15)throw Error('FX direction '+[role,d,x,y])
+ if(r.events.fire&&j!==6)throw Error('FX release '+[role,d,j])
+ if(r.wind>0&&j>5)throw Error('FX during windup')
+ fx.add(role*128+d*16+j)
  sample.drawn=true
  }
  if(+img.dataset?.actor===observed)seen.add(coords[observed].findIndex(([x,y])=>x===args[0]&&y===args[1]))
@@ -53,22 +53,37 @@ window.test=async()=>{
  }
  observed=-1
 
- for(;role<22;role++){
+ for(const hz of [60,120])for(role=0;role<22;role++){
  const r=new Run({role,map:0,arc:-1,salt:'19',diff:0})
  frames.clear()
  for(let d=0;d<8;d++){
- r.en=[]; r.wind=r.impact=r.cd[r.mainWeapon]=0
- for(let j=0;j<64;j++){
- if(j>=15 && !r.wind) r.cd[r.mainWeapon]=10
+ const poses=new Set(); r.en=[]; r.wind=r.impact=r.cd[r.mainWeapon]=0
+ for(let j=0;j<64*hz/60;j++){
+ if(j>=15*hz/60 && !r.wind) r.cd[r.mainWeapon]=10
  if(r.state==='upgrade')r.choose(r.choices[0])
- r.step(1/60,Math.cos(d*Math.PI/4),Math.sin(d*Math.PI/4))
- sample={r,role,d};render(r.time,r,role,true);if(sample.drawn!==true&&(r.wind>0||r.impact>0)) throw Error("missing FX");sample=null
+ r.step(1/hz,Math.cos(d*Math.PI/4),Math.sin(d*Math.PI/4))
+ sample={r,role,d:octant(r.wind>0?r.primaryFacing:r.a),poses};render(r.time,r,role,true);if(sample.drawn!==true&&(r.wind>0||r.impact>0)) throw Error("missing FX");sample=null
  }
- const n=[...frames].filter(f=>Math.floor(f/18)===d)
- result.push([role,n.filter(f=>f%18<8).length,n.filter(f=>f%18>=8&&f%18<16).length,d])
+ const n=[...frames].filter(f=>Math.floor(f/34)===d)
+ const hits=[...poses]
+ if(![0,5,6,15].every(f=>poses.has(f)))throw Error('missing key pose '+[hz,role,d,hits])
+ const expected=hz===120?16:Math.min(6,Math.ceil(r.windDuration*hz-1e-8)-1)+Math.min(10,Math.ceil(r.impactDuration*hz-1e-8))
+ result.push([role,n.filter(f=>f%34<16).length,hits.length,d,hz,expected])
  }
  }
- if(fx.size!==1408)throw Error("missing poses "+fx.size)
+ // Validate every atlas cell independently of which directions a weapon permits.
+ for(role=0;role<22;role++){
+ for(let d=0;d<8;d++)for(let j=0;j<16;j++){
+ const id=role*128+d*16+j
+ if(fx.has(id))continue
+ const img=document.createElement("canvas"); img.width=80;img.height=80
+ const sheet=window.fxSheet
+ img.getContext("2d").drawImage(sheet,(role%5*16+j)*80,(Math.floor(role/5)*8+d)*80,80,80,0,0,80,80)
+ if(!img.getContext("2d").getImageData(0,0,80,80).data.some(v=>v))throw Error("blank FX "+id)
+ fx.add(id)
+ }
+ }
+ if(fx.size!==2816)throw Error("missing poses "+fx.size)
  role=0
  const q=new Run({role,map:0,arc:-1,diff:0,salt:'19'})
  q.en=[]
@@ -97,10 +112,16 @@ try {
   const rows = await p.evaluate(() => window.test());
   console.log(
     rows.length,
-    rows.filter(([, w, a]) => w < 8 || a !== 8).slice(0, 18),
+    rows
+      .filter(([, w, a, , , expected]) => w < 16 || a !== expected)
+      .slice(0, 18),
   );
   await p.screenshot({ path: "screenshots/encounters.png" });
-  assert(rows.every(([id, walk, attack]) => walk === 8 && attack === 8));
+  assert(
+    rows.every(
+      ([, walk, attack, , , expected]) => walk === 16 && attack === expected,
+    ),
+  );
 } finally {
   await b.close();
 }

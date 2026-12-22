@@ -14,6 +14,9 @@ const js = (
 ).outputFiles[0].text;
 
 const {
+  arsenal,
+  progress,
+  equipped,
   Run,
   fresh,
   readSave,
@@ -67,7 +70,132 @@ assert.deepEqual(
   [22, 5, 20, 38, 16, 4, 23, 22, 18, 8, 7],
 );
 
-// 2. Strict directional attack & NO auto-turn toward monsters
+// Attack policies must not mutate input or change release intervals.
+function release(r) {
+  r.events.fire = false;
+  r.fx = [];
+  r.ammo = [];
+  r.cd[r.mainWeapon] = 0;
+  r.index();
+  for (let t = 0; t < 40 && !r.events.fire; t++) r.weapons(1 / 60);
+  assert(r.events.fire);
+}
+for (const role of [0, 3, 12, 16]) {
+  for (const level of [1, 3, 5, 8]) {
+    const r = run(role);
+    r.en = [];
+    r.level[r.mainWeapon] = level;
+    r.step(1 / 60, -1, 0);
+    r.step(1 / 60, 0, 1);
+    for (let j = 1; j <= 6; j++) {
+      release(r);
+      const cuts = r.fx.filter((f) => f.primary && f.span > 0);
+      assert.deepEqual(
+        cuts.map((f) => f.a),
+        [j % 2 ? Math.PI : 0],
+      );
+      assert.equal(r.facingAngle, Math.PI / 2);
+    }
+  }
+}
+for (const role of [1, 8]) {
+  const r = run(role);
+  r.en = [];
+  r.level[r.mainWeapon] = 8;
+  r.facingAngle = -Math.PI / 2;
+  r.facingLeft = true;
+  release(r);
+  assert(r.ammo.length >= 2 && r.ammo.every((b) => b.a === Math.PI));
+  release(r);
+  assert(r.ammo.every((b) => b.a === 0));
+}
+{
+  const r = run(11);
+  r.en = [];
+  r.facingAngle = Math.PI;
+  r.spawn("armor", 0, 0, "", -1, { x: 6, z: 0 });
+  r.spawn("armor", 0, 0, "", -1, { x: 0, z: 3 });
+  r.spawn("armor", 0, 0, "", -1, { x: -2, z: 0 }).hidden = 2;
+  release(r);
+  assert.equal(r.ammo[0].a, Math.PI / 2);
+  assert.equal(r.facingAngle, Math.PI);
+  assert.equal(r.ammo[0].damage, 21 * 0.8);
+}
+function rolls(role) {
+  const r = run(role);
+  r.en = [];
+  for (const x of [-4, 4]) r.spawn("armor", 0, 0, "", -1, { x, z: 0 });
+  return Array.from({ length: 16 }, () => {
+    release(r);
+    const b = r.ammo[0];
+    if (role === 2) assert.equal(b.damage, 26 * 1.3);
+    if (role === 5) {
+      assert.equal(b.left, 3);
+      assert.equal(b.bounces, 2);
+      assert(
+        Math.abs(
+          b.total -
+            Math.min(0.8 * r.durationMult, 15.72 / (22 * r.projSpeedMult)) *
+              1.6,
+        ) < 1e-8,
+      );
+    }
+    return b.a;
+  });
+}
+for (const role of [2, 5]) {
+  const a = rolls(role);
+  assert.deepEqual(a, rolls(role));
+  assert.equal(new Set(a).size, role === 2 ? 2 : 16);
+}
+{
+  const r = run(5);
+  r.en = [];
+  r.ammo = [];
+  r.fire(r, "spear", 0, 1, 1);
+  const b = r.ammo[0];
+  for (let i = 0; i < 3; i++) {
+    r.en = [];
+    r.spawn("armor", 0, 0, "", -1, { x: b.x, z: b.z });
+    const angle = b.a;
+    r.index();
+    r.bullets(1 / 60);
+    if (i < 2) assert.notEqual(b.a, angle);
+    assert.equal(b.bounces, Math.max(0, 1 - i));
+  }
+  assert.equal(b.left, 2);
+}
+console.log(
+  "Horizontal cadence, target selection, seeded shots and refraction passed",
+);
+
+// Diagonals on the active side only, including the mirror arcana and fusion.
+for (const role of [0, 3, 12, 16, -1]) {
+  const r = run(Math.max(0, role), 0, 0, 1);
+  if (role === -1) {
+    r.level = { unionForge: 1 };
+    r.unions.add("unionForge");
+    r.merged.add("sword");
+  }
+  r.en = [];
+  const mobs = [1, -1].flatMap((x) =>
+    [1, -1].map((z) =>
+      r.spawn("armor", 0, 0, "", -1, { x: r.x + 1.8 * x, z: r.z + 1.8 * z }),
+    ),
+  );
+  for (const e of mobs) e.hp = e.maxHp = 10000;
+  for (const side of [0, 1]) {
+    r.cd[r.activeMain] = 0;
+    release(r);
+    assert.deepEqual(
+      r.fx.filter((f) => f.primary && f.span).map((f) => f.a),
+      [side * Math.PI],
+    );
+    assert(mobs.slice(2 * side, 2 * side + 2).some((e) => e.hp < 10000));
+    if (!side) assert(mobs.slice(2).every((e) => e.hp === 10000));
+  }
+}
+// Level-one horizontal weapons follow the last horizontal input.
 {
   // Knight facing right (facingAngle = 0), enemy ONLY to the left (-3, 0)
   const k = run(0, 0);
@@ -108,7 +236,7 @@ assert.deepEqual(
   assert.equal(rg.facingLeft, false, "Ranger must not auto-turn left");
   assert(
     Math.cos(rg.ammo[0].a) > 0.99,
-    "Ranger arrow must travel strictly along facingAngle (right)",
+    "Ranger arrow must travel horizontally right",
   );
 }
 
@@ -267,10 +395,15 @@ for (let map = 0; map < 5; map++) {
   assert.equal(r.boss.name, maps[map].boss);
   r.hit(r.boss, 999999, "sword");
   r.step(1 / 60, 1, 0);
+  assert(!r.conquered && r.state !== "conquered");
+  r.state = "play";
+  r.time = 1799.99;
+  r.step(1 / 60, 0, 1);
+  assert.equal(r.time, 1800);
   assert.equal(r.state, "conquered");
   r.state = "play";
   r.step(1 / 60, 0, 1);
-  assert(r.time > 900);
+  assert(r.time > 1800);
   r.evacuate();
   const c1 = r.save.coins;
   r.settle();
@@ -700,7 +833,7 @@ for (let map = 0; map < 5; map++) {
     "260s timeline must trigger Encircling Ring wave event",
   );
 
-  // Yellow Sign Resonances (Infinite Corridor & Crimson Shroud) + 18:00 Ashen Reaper
+  // Yellow Sign Resonances (Infinite Corridor & Crimson Shroud) + 33:00 Ashen Reaper
   const yr = run(0, 0);
   yr.en = [];
   yr.level.silverRing = 9;
@@ -708,10 +841,15 @@ for (let map = 0; map < 5; map++) {
   yr.level.metaglioL = 9;
   yr.level.metaglioR = 9;
   assert(yr.hasCorridor && yr.hasShroud);
-  yr.time = 1080;
+  yr.time = 1799.99;
+  yr.step(1 / 60, 0, 0);
+  assert.equal(yr.state, "conquered");
+  assert(!yr.en.some((e) => e.tag === "reaper"));
+  yr.state = "play";
+  yr.time = 1980;
   yr.timeline();
   const reaper = yr.en.find((e) => e.tag === "reaper");
-  assert(reaper && reaper.hp > 20000, "18:00 Endless must spawn Ashen Reaper");
+  assert(reaper && reaper.hp > 20000, "33:00 Endless must spawn Ashen Reaper");
   reaper.x = yr.x + 2;
   reaper.z = yr.z;
   const rHpBefore = reaper.hp;
@@ -796,7 +934,7 @@ for (let role = 0; role < 22; role++) {
     [true, false, false, false],
   );
   const cut = r.fx.find((f) => f.type === "swordTrail");
-  assert(Math.abs(cut.r - 5.44) < 0.001 && Math.abs(cut.span - 0.89) < 0.001);
+  assert(Math.abs(cut.r - 5.44) < 0.001 && Math.abs(cut.span - 1.17) < 0.001);
   r.level.cooldown = 5;
   r.level.sword = 8;
   r.level.area = 5;
@@ -818,6 +956,7 @@ for (let role = 0; role < 22; role++)
       w = r.mainWeapon;
     r.en = [];
     r.facingAngle = a;
+    r.facingLeft = Math.cos(a) < -0.05;
     const orbit = ["scythe", "goldTome"].includes(w),
       radial = ["aura", "martyrHeart", "thornRing"].includes(w);
     const dist = orbit
@@ -829,7 +968,7 @@ for (let role = 0; role < 22; role++)
         : w === "dagger"
           ? 2.8
           : 4;
-    const theta = orbit ? 0 : a;
+    const theta = orbit ? 0 : r.primaryFacing;
     const target = r.spawn("servant", 0, 0, "", -1, {
       x: r.x + Math.cos(theta) * dist,
       z: r.z + Math.sin(theta) * dist,
@@ -848,6 +987,12 @@ for (let role = 0; role < 22; role++)
     assert.equal(r.impact, r.impactDuration);
     if (r.ammo.length) {
       assert.equal(target.hp, 1000);
+      if (w === "spear") {
+        assert.equal(r.ammo.length, 3 + r.amountBonus);
+        target.x = r.x + Math.cos(r.ammo[0].a) * dist;
+        target.z = r.z + Math.sin(r.ammo[0].a) * dist;
+        r.index();
+      }
       for (let t = 0; t < 32 && target.hp === 1000; t++) r.bullets(1 / 60);
     } else if (orbit) {
       const event = r.fx.find((f) => f.type === "orbitPulse");
@@ -918,7 +1063,7 @@ for (let i = 1; i < 5; i++) {
 {
   const r = run();
   assert.equal(r.need, 12);
-  assert.equal(r.attackPeriod("sword"), 55 / 60);
+  assert.equal(r.attackPeriod("sword"), 44 / 60);
   r.level.bulwark = 5;
   r.hurt(10);
   assert.equal(r.max - r.hp, 6);
@@ -956,3 +1101,107 @@ for (let i = 1; i < 5; i++) {
 console.log(
   "Expedition rewards, armor, attack period and warning dodge passed",
 );
+
+{
+  const s = fresh();
+  assert.equal(new Set(arsenal.map((w) => w.id)).size, 190);
+  assert.equal(arsenal.filter((w) => progress(s, w).open).length, 7);
+  s.sidearm = arsenal.find((w) => !progress(s, w).open).id;
+  assert.equal(equipped(s), undefined);
+  const trial = new Run(undefined, s);
+  trial.lv = 50;
+  trial.time = 650;
+  trial.score = 4000;
+  for (const k of Object.keys(trial.stats)) trial.stats[k] = 5000;
+  trial.coins = 3000;
+  trial.settle();
+  assert(trial.rewards.some((t) => t.includes("武器库")));
+  s.wins = [0, 1, 2, 3, 4];
+  for (const [i, w] of arsenal.entries()) {
+    assert.equal(i, w.icon);
+    assert(w.interval > 0 && w.maxLevel > 0 && w.description && w.unlock, w.id);
+    s.sidearm = w.id;
+    const r = new Run(undefined, s);
+    assert.equal(r.sidearm?.id, w.id, w.id);
+    r.time = 2;
+    r.spawn("armor", 0, 0, "", -1, { x: 2, z: 0 });
+    r.index();
+    r.useArm(w);
+    assert(r.armReady[w.id] > 2, w.id);
+    assert(
+      r.ammo.every((a) => Number.isFinite(a.x) && Number.isFinite(a.z)),
+      w.id,
+    );
+    r.getWeaponReport();
+  }
+  console.log("190 arsenal entries, milestones and activations passed");
+}
+
+{
+  const s = fresh(),
+    r = new Run(undefined, s);
+  r.lv = 6;
+  const open = arsenal.filter((w) => progress(s, w).open);
+  const locked = arsenal.find((w) => !progress(s, w).open);
+  const rolls = () =>
+    new Set(Array.from({ length: 400 }, () => r.candidates()).flat());
+  const options = rolls();
+  for (const w of open) assert(options.has(w.id));
+  assert(arsenal.every((w) => !options.has(w.id) || progress(s, w).open));
+  r.raise(locked.id);
+  assert.equal(r.n(locked.id), 0);
+  const w = open[0];
+  r.state = "upgrade";
+  r.choices = [w.id];
+  r.choose(w.id);
+  assert.equal(r.n(w.id), 1);
+  for (const a of open.slice(1, 5)) r.raise(a.id);
+  assert.equal(r.owned(false, true), 6);
+  const full = rolls();
+  assert(full.has(w.id) && !full.has(open[5].id));
+  r.raise(open[5].id);
+  assert.equal(r.n(open[5].id), 0);
+  const before = r.armStats(w, 1);
+  for (let i = 0; i < 15; i++) r.raise(w.id);
+  assert.equal(r.n(w.id), w.maxLevel);
+  assert.equal(r.activeArms.length, 5);
+  assert(r.armStats(w, w.maxLevel).power > before.power);
+  assert(r.armStats(w, w.maxLevel).interval < before.interval);
+  r.banished.add(open[1].id);
+  const after = rolls();
+  assert(!after.has(w.id) && !after.has(open[1].id));
+  r.time = 3;
+  for (const a of r.activeArms) r.useArm(a);
+  assert(r.activeArms.every((a) => r.armReady[a.id] > 3));
+  s.sidearm = w.id;
+  const extra = new Run(undefined, s);
+  assert.equal(extra.owned(false, true), 1);
+  assert.equal(extra.n(w.id), 1);
+  console.log(
+    "Arsenal rolls, slot limits, growth, banishment and concurrent attacks passed",
+  );
+}
+
+for (let map = 0; map < 5; map++) {
+  const r = run(0, map);
+  r.time = 1746;
+  const peak = r.getWaveSpec();
+  assert(peak.batch > r.getWaveSpec(1080).batch);
+  assert(peak.cap < r.map.entityCap);
+  r.inv = 15;
+  for (let i = 0; i < 180; i++) {
+    if (r.state !== "play") break;
+    r.step(1 / 60, 0, 0);
+  }
+  assert(r.en.some((e) => e.rank));
+  assert(r.fx.some((f) => f.type === "starfall"));
+  assert(r.getWeaponReport().some((w) => w.id === "cascade" && w.dmg > 0));
+  assert(r.en.length <= r.map.entityCap);
+  assert(!r.conquered);
+  // Surviving the clock also counts when the midgame boss is alive.
+  r.state = "play";
+  r.time = 1799.99;
+  r.step(1 / 60, 0, 0);
+  assert(r.conquered && r.state === "conquered" && r.time === 1800);
+}
+console.log("Final waves and survival victory verified on all five maps");

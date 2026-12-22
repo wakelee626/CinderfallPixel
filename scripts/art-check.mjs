@@ -19,7 +19,7 @@ for (const [i, id] of ids.entries()) {
     p = file.indexOf("IDAT") + 4;
   const data = inflateSync(file.subarray(p, p + file.readUInt32BE(p - 8)));
   assert.equal(data.length, stride * H);
-  const n = i < 22 ? 18 : 16;
+  const n = i < 22 ? 34 : 16;
   assert.equal(coords[i].length, 8 * n);
   const views = new Set();
   for (let d = 0; d < 8; d++) {
@@ -39,8 +39,8 @@ for (const [i, id] of ids.entries()) {
         return [w, h, dx, dy, bytes.toString("base64")].join(",");
       });
     views.add(frames.join("|"));
-    for (const f of [0, 8, ...(i < 22 ? [16] : [])]) {
-      const part = frames.slice(f, f + 8);
+    for (const f of (i < 22 ? [0, 16, 32] : [0, 8])) {
+      const part = frames.slice(f, f + (i < 22 ? 16 : 8));
       if (new Set(part).size !== part.length)
         duplicates.push([id, d, f, new Set(part).size]);
     }
@@ -154,7 +154,7 @@ try {
             dir ? 1.36 : 1.12,
             ...frames.map(([d, f]) => {
               const [, , w, h, dx, dy] =
-                coords[id][d * (id < 22 ? 18 : 16) + f];
+                coords[id][d * (id < 22 ? 34 : 16) + (id < 22 ? f * 2 : f)];
               return Math.min(
                 (dir ? 72 : 57) / Math.max(-dx, w + dx),
                 (dir ? 110 : 94) / -dy,
@@ -164,7 +164,7 @@ try {
           );
           frames.forEach(([d, f], idx) => {
             const [u, v, w, h, dx, dy] =
-              coords[id][d * (id < 22 ? 18 : 16) + f];
+              coords[id][d * (id < 22 ? 34 : 16) + (id < 22 ? f * 2 : f)];
 
             const X =
                 x + (dir ? 225 + 148 * idx : (hero ? 164 : 58) + 115 * idx),

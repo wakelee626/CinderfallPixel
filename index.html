@@ -1363,6 +1363,23 @@
         font-weight: 700;
       }
     @media(orientation:portrait){.field #status{white-space:pre-line;text-align:right;top:4vw;font-size:clamp(10px,2.9vw,15px);line-height:1.35}.field #pause{top:14vw}}
+.arm-icon{display:inline-block;width:48px;height:48px;flex:none;background:var(--arsenal);background-size:1900% 1000%;image-rendering:pixelated}
+.arm-locked,.eq-row .arm-locked{filter:brightness(0) drop-shadow(0 0 1.5px #dec5a6aa)}
+.build-pill .arm-icon,.dps-row .arm-icon{width:24px;height:24px}
+.arm-tools,.arm-row,.arm-row summary{display:flex;align-items:center;gap:12px}
+.arm-tools select{background:#19131b;color:#ffda97;border:1px solid #996941;padding:8px}
+.arm-tools input,.arm-row details{flex:1;min-width:0}
+#arm-info,.arm-row{font:14px/1.65 system-ui;color:#dfc7ab;padding:10px 4px}
+.arm-row{border-top:1px solid #523b36;align-items:flex-start}
+.arm-row summary{cursor:pointer;overflow-wrap:anywhere}
+.arm-row b{color:#ffcf78;font-size:17px}
+.arm-row small,.arm-goal{color:#bfaaa2}
+.arm-goal{display:block;font-size:12px}
+.arm-row button{padding:7px;min-width:66px;font-size:14px;align-self:center}
+.arm-ref{background:#110e15;padding:12px;overflow-wrap:anywhere;margin-top:6px}
+.carried{background:#19302d}
+.carried b,#arm-info{color:#8fe3c6}
+@media(max-width:550px){.arm-row,.arm-row summary{gap:5px}.arm-row small{display:none}.arm-icon{width:32px;height:32px}.arm-row{font-size:12px}.arm-row b{font-size:14px}}
 </style>
   </head>
   <body>
@@ -1372,9 +1389,9 @@
       <div id="status"></div>
       <aside><i id="hp"></i></aside>
       <div id="time"></div>
-      <div id="boss">地图首领<i id="bossHP"></i></div>
+      <div id="boss">地图首领</div>
       <div id="banner" hidden></div>
-      <div id="help">移动控制攻击朝向 · 开启秘宝宝箱进化超武</div>
+      <div id="help">左右交替攻击 · 近战覆盖斜侧 · 升级提速</div>
       <button id="pause">暂停</button>
     </div>
     <div id="stick" hidden><div id="knob"></div></div>

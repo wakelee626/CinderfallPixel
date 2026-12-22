@@ -1,3 +1,66 @@
+import arsenal from "./arsenal.json";
+export { arsenal };
+export type Arm = (typeof arsenal)[number];
+export const armIndex = new Map(arsenal.map((item) => [item.id, item]));
+export const armModes: Record<string, string> = {
+  slash: "左右交替 · 扇形斩",
+  horizontal: "左右交替 · 直射",
+  fan: "左右交替 · 三连散射",
+  aim: "锁定最近目标",
+  scatter: "随机三向 · 穿透反弹",
+  pulse: "环形冲击",
+  blast: "随机目标 · 爆炸",
+  guard: "无敌 0.8 秒",
+  heal: "回复 6 点生命",
+  bolt: "随机雷击最多 3 人",
+  frost: "锁定 · 冻结 0.75 秒",
+  pierce: "锁定 · 贯穿",
+};
+export function progress(s: Save, w: Arm) {
+  const { metric, target } = w.condition;
+  const labels: Record<string, string> = {
+    kill: "累计击败",
+    lights: "摧毁光源",
+    chicken: "拾取灰烬鸡腿",
+    rosary: "拾取净化圣物",
+    clock: "拾取时滞之钟",
+    burn: "灼烧击杀",
+    crit: "累计暴击",
+    freeze: "累计冻结",
+    move: "累计移动",
+    heal: "累计治疗",
+    gems: "收集魂晶",
+    orbitKill: "环绕击杀",
+    gold: "累计获得金币",
+    level: "单局等级",
+    time: "单局生存秒数",
+    best: "单局击败",
+    wins: "征服地图",
+    start: "初始开放",
+  };
+  const value =
+    metric === "level"
+      ? s.bestLevel
+      : metric === "time"
+        ? Math.max(...s.times)
+        : metric === "best"
+          ? Math.max(...s.best)
+          : metric === "wins"
+            ? s.wins.length
+            : metric === "start"
+              ? 0
+              : s.stats[metric as keyof Save["stats"]];
+  return {
+    target,
+    value: Math.floor(value),
+    label: labels[metric],
+    open: value >= target,
+  };
+}
+export function equipped(s: Save) {
+  const item = armIndex.get(s.sidearm);
+  return item && progress(s, item).open ? item : undefined;
+}
 import db from "./balance.json";
 export default db;
 
@@ -34,7 +97,7 @@ export const prices = powerups.map((p) => p.basePrice);
 export const storeLabels = powerups.map((p) => `${p.name} (${p.perLevel})`);
 
 export const skillName = (k: string) =>
-  U[k]?.name || W[k]?.name || P[k]?.name || k;
+  U[k]?.name || W[k]?.name || P[k]?.name || armIndex.get(k)?.name || k;
 
 export const skillIconIndex = (k: string, evolved = false): number => {
   if (U[k]) return U[k].icon;
@@ -84,6 +147,8 @@ export const EGG_PRICE = 5000;
 export function fresh() {
   return {
     version: 6,
+    bestLevel: 0,
+    sidearm: "",
     coins: 0,
     stones: 0,
     bought: Array(POWERUP_COUNT).fill(0) as number[],
@@ -111,6 +176,10 @@ export function fresh() {
       deaths: 0,
       crit: 0,
       orbitKill: 0,
+      lights: 0,
+      chicken: 0,
+      rosary: 0,
+      clock: 0,
     },
   };
 }
@@ -122,8 +191,7 @@ function normalizeBought(arr: unknown): number[] {
   if (Array.isArray(arr)) {
     for (let i = 0; i < Math.min(arr.length, POWERUP_COUNT); i++) {
       const n = Number(arr[i]);
-      out[i] =
-        Number.isInteger(n) && n >= 0 ? Math.min(powerups[i].max, n) : 0;
+      out[i] = Number.isInteger(n) && n >= 0 ? Math.min(powerups[i].max, n) : 0;
     }
   }
   return out;
@@ -178,14 +246,22 @@ export function readSave(): Save {
         if (Array.isArray(o.eggs)) {
           for (let i = 0; i < Math.min(o.eggs.length, roles.length); i++) {
             const n = Number(o.eggs[i]);
-            merged.eggs[i] = Number.isInteger(n) && n >= 0 ? Math.min(9999, n) : 0;
+            merged.eggs[i] =
+              Number.isInteger(n) && n >= 0 ? Math.min(9999, n) : 0;
           }
         }
         merged.eggsOff = Boolean(o.eggsOff);
-        for (const k of Object.keys(merged.stats) as (keyof typeof merged.stats)[]) {
+        for (const k of Object.keys(
+          merged.stats,
+        ) as (keyof typeof merged.stats)[]) {
           const val = Number(o.stats?.[k]);
           merged.stats[k] = Number.isFinite(val) && val >= 0 ? val : 0;
         }
+        merged.bestLevel = Number.isSafeInteger(o.bestLevel)
+          ? Math.max(0, o.bestLevel)
+          : 0;
+        merged.sidearm = typeof o.sidearm === "string" ? o.sidearm : "";
+        if (!equipped(merged)) merged.sidearm = "";
         return merged;
       }
       throw Error("存档版本或格式异常");
@@ -247,7 +323,8 @@ export function buy(s: Save, i: number): boolean {
     return true;
   }
   const mapIdx = i - POWERUP_COUNT + 1;
-  if (!maps[mapIdx] || s.opened.includes(mapIdx) || s.coins < 2000) return false;
+  if (!maps[mapIdx] || s.opened.includes(mapIdx) || s.coins < 2000)
+    return false;
   s.coins -= 2000;
   s.opened.push(mapIdx);
   return true;
@@ -333,7 +410,8 @@ export function eggBonus(s: Save, roleIdx: number) {
 
 export function getCollectionProgress(s: Save) {
   const unlockedWeapons = weapons.filter(
-    (w) => !ach.some((a) => a.unlocks.weapon === w.id && !s.done.includes(a.id)),
+    (w) =>
+      !ach.some((a) => a.unlocks.weapon === w.id && !s.done.includes(a.id)),
   ).length;
   const discoveredEvos = weapons.filter((w) =>
     s.done.includes("evo:" + w.id),

@@ -3,6 +3,11 @@ dist/
 /screenshots/*
 !/screenshots/artbook-mobile.png
 !/screenshots/artbook.png
+!/screenshots/arsenal.png
+!/screenshots/upgrade.png
+!/screenshots/maps-hd.png
+!/screenshots/finale.png
+!/screenshots/finale-mobile.png
 !/screenshots/before0.png
 !/screenshots/creatures.png
 !/screenshots/directions.png

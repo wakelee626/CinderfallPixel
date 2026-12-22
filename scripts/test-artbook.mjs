@@ -19,7 +19,7 @@ try {
     );
   }
   await p.click('[data-dir="1"]');
-  await p.locator("#strip button").nth(3).click();
+  await p.locator("#strip button").nth(6).click();
   await p.screenshot({ path: "screenshots/artbook.png" });
   const preview = await p.evaluate(() => {
     const sheet = document.createElement("canvas");
@@ -51,7 +51,7 @@ try {
         13,
         "#ab9c91",
       );
-      for (const [j, f] of [2, 3, 5].entries()) {
+      for (const [j, f] of [4, 6, 10].entries()) {
         document.querySelector('[data-dir="' + [1, 0, 7][j] + '"]').click();
         document.querySelectorAll("#strip button")[f].click();
         c.drawImage(

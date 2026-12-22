@@ -1,3 +1,8 @@
+import arsenalUrl from "./assets/arsenal.png";
+const arsenalSheet = new Image();
+arsenalSheet.src = arsenalUrl;
+import elementsUrl from "./assets/elements.png";
+import frostUrl from "./assets/frost.png";
 import contactUrl from "./assets/contact.png";
 import signatures from "./data/weapon-fx.json";
 import weaponAtlas from "./assets/weapon-fx.png";
@@ -7,7 +12,7 @@ weaponFX.src = weaponAtlas;
 import actorUrls from "./sprites/sheets";
 import frames from "./sprites/index.json";
 import { Run } from "./game";
-import { W, P, arcs, skillIconIndex } from "./data";
+import { armIndex, W, P, arcs, skillIconIndex } from "./data";
 import spellsURL from "./assets/spells.png";
 import weaponsIconsURL from "./assets/arms.png";
 import passivesIconsURL from "./assets/charms.png";
@@ -17,6 +22,8 @@ import tilesPixelURL from "./assets/tiles-pixel.png";
 
 const canvas = document.querySelector("canvas")!,
   g = canvas.getContext("2d")!;
+let pixelX = 1,
+  pixelY = 1;
 let ctx = g,
   W_PX = 480,
   H_PX = 270,
@@ -192,6 +199,27 @@ function castFx(
     );
   }
 }
+// PixelFX ice/freeze, 36 selected frames without the demo actor.
+// See docs/PixelFX-LICENSE.txt. Each 176x128 cell pivots at (88,108).
+const elements = new Image();
+elements.src = elementsUrl;
+const frostSheet = new Image();
+frostSheet.src = frostUrl;
+
+// Canvas draws loaded images directly. Eager decode() can fail under memory
+// pressure even when the browser has successfully loaded a valid sprite.
+function loadAsset(img: HTMLImageElement, index: number) {
+  return new Promise<void>((resolve, reject) => {
+    const done = () => {
+      img.onload = img.onerror = null;
+      if (img.naturalWidth && img.naturalHeight) resolve();
+      else reject(new Error("Sprite " + index + " failed to load"));
+    };
+    if (img.complete) done();
+    else img.onload = img.onerror = done;
+  });
+}
+
 export const readyAssets = Promise.all(
   [
     impacts,
@@ -203,8 +231,48 @@ export const readyAssets = Promise.all(
     itemsPixelImg,
     worldPixelImg,
     tilesPixelImg,
-  ].map((i) => i.decode()),
+    frostSheet,
+    elements,
+    arsenalSheet,
+  ].map(loadAsset),
 );
+
+function frostFrame(frame: number, x: number, feet: number, height: number) {
+  const k = height / 56;
+  ctx.drawImage(
+    frostSheet,
+    (frame % 6) * 176,
+    floor(frame / 6) * 128,
+    176,
+    128,
+    Math.round(x - 88 * k),
+    Math.round(feet - 108 * k),
+    Math.round(176 * k),
+    Math.round(128 * k),
+  );
+}
+
+function drawFreeze(
+  e: Run["en"][number],
+  x: number,
+  feet: number,
+  scale: number,
+) {
+  if (e.freezeStart === undefined || e.frozen <= -0.36) return;
+  const elapsed = e.age - e.freezeStart;
+  // Compress both transitions on short boss freezes. Refreshes keep the shell.
+  const edge = Math.min(0.19, (elapsed + e.frozen) * 0.4);
+  let frame: number;
+  if (e.frozen <= 0) frame = 24 + Math.min(11, floor(-e.frozen / 0.03));
+  else if (elapsed < edge) frame = floor((8 * elapsed) / edge);
+  else if (e.frozen < edge) frame = 20 + floor(4 * (1 - e.frozen / edge));
+  else frame = 8 + (floor(elapsed * 10 + Math.abs(e.phase) * 5) % 12);
+
+  const alpha = ctx.globalAlpha;
+  ctx.globalAlpha *= vfxPrefs.opacity * (frame >= 24 ? 0.78 : 0.85);
+  frostFrame(frame, x, feet + 1, Math.round(scale * 100));
+  ctx.globalAlpha = alpha;
+}
 
 function drawSkillAtlasIcon(
   targetCtx: CanvasRenderingContext2D,
@@ -359,7 +427,7 @@ function ditherBand(
 ) {
   rect(x0, y0, w, h, cA);
   for (let py = y0; py < y0 + h; py += step) {
-    for (let px = x0 + (((py / step) & 1) * step); px < x0 + w; px += step * 2) {
+    for (let px = x0 + ((py / step) & 1) * step; px < x0 + w; px += step * 2) {
       rect(px, py, step, step, cB);
     }
   }
@@ -418,8 +486,8 @@ function face(id: number) {
 
       // Draw native pixel hero sprite in signature 3/4 combat pose + weaponFX gleam!
       const dir = 1; // Southeast 3/4 front-facing
-      const poseFrame = 11; // Signature strike frame
-      const fIdx = dir * 18 + poseFrame;
+      const poseFrame = 22; // Signature strike frame
+      const fIdx = dir * 34 + poseFrame;
       const [u, v, w, h, dx, dy] = frames[id][fIdx];
       const scale = Math.min(0.64, 52 / Math.max(1, w), 62 / Math.max(1, h));
       const sw = Math.max(1, Math.round(w * scale));
@@ -442,7 +510,7 @@ function face(id: number) {
       const fxScale = scale / 0.45;
       ctx.drawImage(
         weaponFX,
-        ((id % 5) * 8 + (poseFrame - 8)) * 80,
+        ((id % 5) * 16 + (poseFrame - 16)) * 80,
         (floor(id / 5) * 8 + dir) * 80,
         80,
         80,
@@ -533,17 +601,78 @@ function drawFacingReticle(
   ctx.restore();
 }
 
+// Keep footprints in world space so turns and stops never drag old dust.
+type StepMark = { x: number; z: number; angle: number; born: number };
+const steps = new WeakMap<Run, { beat: number; marks: StepMark[] }>();
+const dustColors = ["#dac695", "#bea2a0", "#dcad7d", "#b19ad1", "#ccf5ff"];
+function drawSteps(r: Run, x: number, y: number, moving: boolean) {
+  const beat = floor((r.stride * 9) / 8 + (r.cfg.role * 0.251) / PI + 0.5);
+  let track = steps.get(r);
+  if (!track) {
+    track = { beat, marks: [] };
+    steps.set(r, track);
+  }
+  const s = r.map.scale * (W_PX < H_PX ? 1.16 : 1);
+  const floating = [6, 11, 20].includes(r.cfg.role);
+  if (beat !== track.beat) {
+    track.beat = beat;
+    if (moving) {
+      const angle = r.facingAngle,
+        side = beat % 2 ? 3 : -3;
+      track.marks.push({
+        x: r.x - (side * sin(angle)) / s,
+        z: r.z + (side * cos(angle)) / s,
+        angle,
+        born: r.time,
+      });
+    }
+  }
+  const marks = track.marks;
+  while (marks.length && r.time - marks[0].born >= 0.24) marks.shift();
+  const alpha = ctx.globalAlpha;
+  for (const m of marks) {
+    const t = (r.time - m.born) / 0.24;
+    const px = x + (m.x - r.x) * s,
+      py = y + (m.z - r.z) * s;
+    ctx.globalAlpha =
+      alpha * vfxPrefs.opacity * (r.cloak ? 0.2 : 0.7) * (1 - t * t);
+    const color = floating
+      ? signatures[r.cfg.role].light
+      : dustColors[r.cfg.map];
+    for (let i = -1; i <= 1; i++) {
+      const a = m.angle + i * 0.74,
+        d = 1 + t * (i ? 6 : 10);
+      const u = px - cos(a) * d,
+        v = py - sin(a) * d - t * (floating ? 8 : 3);
+      rect(u, v, t > 0.48 ? 1 : 2, 1, color);
+      if (!i && t < 0.36) rect(u, v - 1, 1, 2, color);
+    }
+  }
+  ctx.globalAlpha = alpha;
+}
+
+// Wind has already consumed one simulation tick on its first render.
+// Spread poses over visible ticks, preserving the first and last key poses.
+function attackPose(duration: number, remaining: number, wind: boolean) {
+  const start = wind ? 1 : 0;
+  const ticks = Math.ceil(duration * 60 - 1e-8) - 1 - start;
+  const progress = ((duration - remaining) * 60 - start) / Math.max(1, ticks);
+  return Math.round(Math.max(0, Math.min(1, progress)) * (wind ? 5 : 9));
+}
+
 function player(r: Run, x: number, y: number, moving: boolean) {
-  const facing = r.impact > 0 && r.wind <= 0 ? r.a : r.facingAngle;
+  const facing =
+    r.wind > 0 ? r.primaryFacing : r.impact > 0 ? r.a : r.facingAngle;
   const frame =
     r.wind > 0
-      ? 8 + Math.min(2, Math.floor((1 - r.wind / r.windDuration) * 3))
+      ? 16 + attackPose(r.windDuration, r.wind, true)
       : r.impact > 0
-        ? 11 + Math.min(4, Math.floor((1 - r.impact / r.impactDuration) * 5))
+        ? 22 + attackPose(r.impactDuration, r.impact, false)
         : moving
-          ? floor(r.stride * 4.5) % 8
-          : 16 + (floor(time * 2) % 2);
+          ? floor(r.stride * 9) % 16
+          : 32 + (floor(time * 2) % 2);
   shadow(x, y + 12, 10);
+  drawSteps(r, x, y + 12, moving);
   if (r.morphActive > 0 || r.goldFinger > 0 || r.evo.size || r.unions.size)
     glow(x, y, 26, r.morphActive > 0 ? "#ff652899" : "#feca5544");
   ctx.save();
@@ -560,7 +689,7 @@ function player(r: Run, x: number, y: number, moving: boolean) {
     r.hurtFlash > 0.215 ? "hurt" : "",
   );
   ctx.restore();
-  if (frame >= 8 && frame < 16) {
+  if (frame >= 16 && frame < 32) {
     const id = r.cfg.role,
       dir = octant(facing);
     const k = (W_PX < H_PX ? 0.35 : 0.41) / 0.45;
@@ -568,7 +697,7 @@ function player(r: Run, x: number, y: number, moving: boolean) {
     ctx.globalAlpha = vfxPrefs.opacity;
     ctx.drawImage(
       weaponFX,
-      ((id % 5) * 8 + frame - 8) * 80,
+      ((id % 5) * 16 + frame - 16) * 80,
       (floor(id / 5) * 8 + dir) * 80,
       80,
       80,
@@ -723,8 +852,101 @@ function getBiomeSkin(mapIdx: number): HTMLCanvasElement {
       }
     }
   });
-  biomeSkinsCache[mapIdx] = skin;
-  return skin;
+  // A second, finer pixel grid gives each material its own texture at full screen.
+  const size = 384 * 3;
+  const detailed = tile(size, size, () => {
+    ctx.drawImage(skin, 0, 0, size, size);
+    let seed = 9127 + mapIdx;
+    const roll = (n: number) => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return floor((seed * n) / 4294967296);
+    };
+    const highlight = [
+      "#dfbd7770",
+      "#cfa9eb88",
+      "#acd76966",
+      "#fa995e85",
+      "#efffffab",
+    ][mapIdx];
+    const shadow = [
+      "#17150cb0",
+      "#090613b0",
+      "#0a1410ac",
+      "#221014a0",
+      "#42658c66",
+    ][mapIdx];
+    for (let i = 0; i < 3200; i++) {
+      const x = roll(size),
+        y = roll(size);
+      rect(x, y, 2 + roll(5), 1, shadow);
+      rect(x + 1, y - 1, 1 + roll(3), 1, highlight);
+    }
+    for (let i = 0; i < 410; i++) {
+      const x = 16 + roll(size - 32),
+        y = 18 + roll(size - 36);
+      const path =
+        mapIdx === 0
+          ? abs(y - 564 - 24 * sin((2 * PI * x) / size)) < 39
+          : mapIdx === 1
+            ? abs(y - 576) < 60
+            : mapIdx === 3 && abs(x - 576) < 135;
+      if (mapIdx === 4) {
+        // Wind-carved snow and tiny ice facets.
+        for (let j = 0; j < 3; j++) {
+          const u = x + roll(12) - 6,
+            v = y + j * 3;
+          rect(u, v, 7 + roll(9), 1, "#4a709737");
+          rect(u + 2, v - 1, 6, 1, highlight);
+        }
+        if (i % 7 === 0) {
+          rect(x, y - 3, 1, 7, "#ffffffbc");
+          rect(x - 2, y, 5, 1, "#ffffffbc");
+        }
+      } else if (!path && (mapIdx === 0 || mapIdx === 2)) {
+        rect(x - 6, y, 13, 2, shadow);
+        for (let k = -1; k <= 1; k++) {
+          const h = 4 + roll(8),
+            u = x + k * 5 + 2;
+          line(x + k, y, u, y - h, shadow, 2);
+          line(
+            x + k,
+            y - 2,
+            u,
+            y - h - 1,
+            mapIdx === 2 ? "#678541" : "#928145",
+          );
+          rect(u, y - h - 2, 2, 2, highlight);
+        }
+        if (i % 9 === 0) {
+          rect(x, y - 10, 3, 3, mapIdx === 2 ? "#a690c8" : "#e2b278");
+          rect(x + 1, y - 11, 1, 2, "#ffdfaa");
+        }
+      } else if (!path && mapIdx === 3) {
+        let u = x,
+          v = y;
+        for (let k = 0; k < 4; k++) {
+          const a = u + roll(8) - 3,
+            b = v + roll(6);
+          line(u, v, a, b, shadow, 3);
+          line(u + 1, v + 1, a + 1, b + 1, k === 1 ? "#ff9c4bc0" : "#bc422b9c");
+          u = a;
+          v = b;
+        }
+      } else {
+        const w = 4 + roll(7);
+        rect(x - 1, y + 1, w + 3, 3, shadow);
+        rect(x, y - 1, w, 3, mapIdx === 1 ? "#625477" : "#856048");
+        rect(x + 1, y - 2, w - 2, 1, highlight);
+        if (!path && i % 4 === 0) {
+          line(x, y, x - 2, y - 10, "#42355a", 4);
+          line(x, y, x - 1, y - 11, "#9278ac", 2);
+          rect(x - 1, y - 11, 2, 2, "#debded");
+        }
+      }
+    }
+  });
+  biomeSkinsCache[mapIdx] = detailed;
+  return detailed;
 }
 
 const glyphs = [
@@ -809,6 +1031,9 @@ function drawOffscreenPointer(
   ctx.restore();
 }
 
+export function damageColor(value: number) {
+  return value < 50 ? "#b6bac1" : value < 100 ? "#ff4141" : "#ffe134";
+}
 function drawDamageNumbers(
   r: Run,
   ox: number,
@@ -829,7 +1054,8 @@ function drawDamageNumbers(
     const prog = 1 - n.life / 0.46;
     const rise = prog * (n.crit ? 26 : 18) + (n.crit ? sin(prog * PI) * 8 : 0);
     const sz = n.crit ? scaleSize + 1 : scaleSize;
-    const col = n.crit ? "#ffe95c" : n.weak ? "#8cf4ff" : "#ef9067";
+    ctx.globalAlpha = Math.min(1, (1 - prog) * 1.7);
+    const col = damageColor(n.value);
     digits(
       String(n.value),
       ox + n.x * s - String(n.value).length * sz * 2,
@@ -838,6 +1064,7 @@ function drawDamageNumbers(
       sz,
     );
   }
+  ctx.globalAlpha = 1;
 }
 
 function drawHurtVignette(r: Run) {
@@ -867,7 +1094,9 @@ function getShakeOffset(r: Run, intensity: number): [number, number] {
 function drawVsSlotBar(r: Run, x0: number, y0: number, slotSize: number) {
   const gap = 2;
   const weaponIds = [
-    ...Object.keys(r.level).filter((id) => W[id] && !r.merged.has(id)),
+    ...Object.keys(r.level).filter(
+      (id) => (W[id] || armIndex.has(id)) && !r.merged.has(id),
+    ),
     ...Array.from(r.unions),
   ].slice(0, 8);
   const passiveIds = Object.keys(r.level)
@@ -901,7 +1130,28 @@ function drawVsSlotBar(r: Run, x0: number, y0: number, slotSize: number) {
     );
     if (!id) return;
     const iconIdx = skillIconIndex(id, isEvo || isUnion);
-    drawSkillAtlasIcon(ctx, iconIdx, x + 1, y + 1, slotSize - 2, slotSize - 2);
+    const arm = armIndex.get(id);
+    if (arm)
+      ctx.drawImage(
+        arsenalSheet,
+        (arm.icon % 19) * 32,
+        floor(arm.icon / 19) * 32,
+        32,
+        32,
+        x + 1,
+        y + 1,
+        slotSize - 2,
+        slotSize - 2,
+      );
+    else
+      drawSkillAtlasIcon(
+        ctx,
+        iconIdx,
+        x + 1,
+        y + 1,
+        slotSize - 2,
+        slotSize - 2,
+      );
     const lbLv = r.lbBonus[id]?.lv || 0;
     const badge = isUnion ? "U" : isEvo ? "★" : String(r.n(id));
     if (lbLv > 0) {
@@ -970,8 +1220,7 @@ function biomeMonsterRow(id: string): number {
 export function octant(angle: number) {
   return Math.round((angle * 4) / PI) & 7;
 }
-type Stamp = { image: HTMLCanvasElement; left: number; top: number };
-const stamps = new Map<number, Stamp>();
+const stamps = new Map<number, HTMLCanvasElement>();
 function paintActor(
   id: number,
   angle: number,
@@ -981,7 +1230,7 @@ function paintActor(
   scale: number,
   tint = "",
 ) {
-  const frame = (id < 22 ? 18 : 16) * octant(angle) + f;
+  const frame = (id < 22 ? 34 : 16) * octant(angle) + f;
   const tone =
     tint === "hurt"
       ? 6
@@ -996,48 +1245,42 @@ function paintActor(
               : tint === "reaper"
                 ? 5
                 : 0;
-  const key = ((id * 144 + frame) * 128 + Math.round(scale * 100)) * 7 + tone;
-  let entry = stamps.get(key);
-  if (!entry) {
-    const [u, v, w, h, dx, dy] = frames[id][frame];
-    const width = Math.max(1, Math.round(w * scale)),
-      height = Math.max(1, Math.round(h * scale));
-    const image = tile(width, height, () => {
-      ctx.imageSmoothingEnabled = true;
-      ctx.drawImage(actors[id], u, v, w, h, 0, 0, width, height);
-      if (tone) {
-        ctx.globalCompositeOperation = "source-atop";
-        rect(
-          0,
-          0,
-          width,
-          height,
-          [
-            "",
-            "#609aca44",
-            "#ed591c38",
-            "#7741be40",
-            "#fff6e0c8",
-            "#dc143c5c",
-            "#ff0808ea",
-          ][tone],
-        );
-      }
-    });
-    entry = {
-      image,
-      left: Math.round(dx * scale),
-      top: Math.round(dy * scale),
-    };
-    // Bound the cache during endless runs.
-    if (stamps.size >= 2304) stamps.delete(stamps.keys().next().value!);
-    stamps.set(key, entry);
+  // Keep the atlas at native resolution until the final device-pixel draw.
+  const [u, v, w, h, dx, dy] = frames[id][frame];
+  const left = Math.round((x + dx * scale) * pixelX) / pixelX,
+    top = Math.round((y + dy * scale) * pixelY) / pixelY,
+    width = Math.max(1, Math.round(w * scale * pixelX)) / pixelX,
+    height = Math.max(1, Math.round(h * scale * pixelY)) / pixelY;
+  if (!tone) {
+    ctx.drawImage(actors[id], u, v, w, h, left, top, width, height);
+    return;
   }
-  ctx.drawImage(
-    entry.image,
-    Math.round(x) + entry.left,
-    Math.round(y) + entry.top,
-  );
+  const key = (id * 272 + frame) * 7 + tone;
+  let image = stamps.get(key);
+  if (!image) {
+    image = tile(w, h, () => {
+      ctx.drawImage(actors[id], u, v, w, h, 0, 0, w, h);
+      ctx.globalCompositeOperation = "source-atop";
+      rect(
+        0,
+        0,
+        w,
+        h,
+        [
+          "",
+          "#609aca44",
+          "#ed591c38",
+          "#7741be40",
+          "#fff6e0c8",
+          "#dc143c5c",
+          "#ff0808ea",
+        ][tone],
+      );
+    });
+    if (stamps.size >= 768) stamps.delete(stamps.keys().next().value!);
+    stamps.set(key, image);
+  }
+  ctx.drawImage(image, left, top, width, height);
 }
 function biomeTintMode(id: string) {
   if (/ice|frost|snow/i.test(id)) return "ice";
@@ -1045,6 +1288,122 @@ function biomeTintMode(id: string) {
   if (/abyss|shadow|void/i.test(id)) return "abyss";
   return "";
 }
+// scripts/build-elements.mjs anchors the projectile head at x=48 of 64.
+function drawElement(
+  row: number,
+  x: number,
+  y: number,
+  angle: number,
+  age: number,
+  enhanced: boolean,
+) {
+  ctx.save();
+  ctx.translate(Math.round(x), Math.round(y));
+  ctx.rotate(angle);
+  const size = enhanced ? 72 : 56;
+  ctx.drawImage(
+    elements,
+    (floor(age * 24) % 16) * 64,
+    row * 32,
+    64,
+    32,
+    -size * 0.75,
+    -size / 4,
+    size,
+    size / 2,
+  );
+  ctx.restore();
+}
+
+// Bake a single pixel texture per hazard and keep the rim at the hit radius.
+const zoneTiles = new Map<string, HTMLCanvasElement>();
+function zoneTile(type: string) {
+  const cached = zoneTiles.get(type);
+  if (cached) return cached;
+  const ice = type === "ice",
+    poison = type === "poison",
+    allied = type === "fire";
+  const [base, vein, rim] = ice
+    ? ["#2672bc70", "#76dbffcd", "#ccffff"]
+    : poison
+      ? ["#435417a6", "#90ce32bf", "#c5ff69"]
+      : allied
+        ? ["#eb73032b", "#ff9f299e", "#ffd66a"]
+        : ["#650c22aa", "#fc3924e3", "#ff7455"];
+  const image = tile(96, 96, () => {
+    for (let y = 0; y < 96; y++)
+      for (let x = 0; x < 96; x++) {
+        const dx = x - 47.5,
+          dy = y - 47.5,
+          d = Math.hypot(dx, dy);
+        if (d >= 48) continue;
+        const a = atan2(dy, dx);
+        const mark = ice
+          ? Math.abs(sin(3 * a)) * d < 1.5 ||
+            (d > 23 && d < 38 && Math.abs(sin(6 * a + d * 0.16)) * d < 2)
+          : poison
+            ? sin(x * 0.45 + sin(y * 0.25)) + cos(y * 0.51) > 1.76
+            : allied
+              ? d > 39 && sin(18 * a) > 0.65
+              : Math.abs(
+                  sin(x * 0.23 + sin(y * 0.4)) + cos(y * 0.28 + sin(x * 0.24)),
+                ) < 0.16;
+        const c =
+          d > 46.4
+            ? allied && sin(a * 12) < 0
+              ? vein
+              : rim
+            : mark || d > 44 + sin(6 * a + d * 0.12) * 1.6
+              ? vein
+              : base;
+        rect(x, y, 1, 1, c);
+      }
+  });
+  zoneTiles.set(type, image);
+  return image;
+}
+function drawZone(
+  type: string,
+  x: number,
+  y: number,
+  radius: number,
+  life: number,
+) {
+  const d = Math.round(radius);
+  if (x + d < 0 || y + d < 0 || x - d > W_PX || y - d > H_PX) return;
+  const allied = type === "fire";
+  const alpha = ctx.globalAlpha;
+  if (allied) ctx.globalAlpha *= vfxPrefs.opacity;
+  ctx.drawImage(
+    zoneTile(type),
+    Math.round(x) - d,
+    Math.round(y) - d,
+    2 * d,
+    2 * d,
+  );
+  for (let i = 0; i < 8; i++) {
+    const a = i * 2.4,
+      dist = d * (0.3 + ((i * 13) % 9) * 0.06);
+    const t = (life * 1.4 + i * 0.37) % 1;
+    const px = x + cos(a) * dist,
+      py = y + sin(a) * dist - 6 * (1 - t);
+    if (type === "poison") {
+      if (t > 0.35) rect(px - 1, py - 1, 3, 3, "#70ab23");
+      rect(px, py - 1, 1, 1, "#edff9a");
+    } else if (type === "ice") {
+      if (t > 0.74) {
+        rect(px - 2, py, 5, 1, "#b4eaff");
+        rect(px, py - 2, 1, 5, "#b4eaff");
+      }
+      rect(px, py, 1, 1, "#fff");
+    } else {
+      rect(px, py, 2, 2 + floor(t * 3), allied ? "#ffa024" : "#ff3b14");
+      rect(px, py + 1, 1, 2, allied ? "#fff6af" : "#ffbe55");
+    }
+  }
+  ctx.globalAlpha = alpha;
+}
+
 function drawSpell(
   row: number,
   x: number,
@@ -1181,7 +1540,7 @@ function fieldScene(r: Run, moving: boolean) {
   const skin = getBiomeSkin(r.cfg.map);
   for (let i = ((ox - 192) % 384) - 384; i < W_PX; i += 384)
     for (let j = ((oy - 192) % 384) - 384; j < H_PX; j += 384)
-      ctx.drawImage(skin, i, j);
+      ctx.drawImage(skin, i, j, 384, 384);
 
   if (r.cfg.inverse) {
     rect(0, 0, W_PX, H_PX, "#3a0e282e");
@@ -1348,20 +1707,8 @@ function fieldScene(r: Run, moving: boolean) {
   }
 
   // Hazard / fire / ice zones
-  for (const q of r.zones) {
-    ctx.save();
-    if (q.type === "fire") ctx.globalAlpha = vfxPrefs.opacity;
-    ctx.beginPath();
-    ctx.arc(ox + q.x * s, oy + q.z * s, q.r * s, 0, 2 * PI);
-    ctx.fillStyle =
-      q.type === "ice"
-        ? "#8ddfff88"
-        : q.type === "poison"
-          ? "#87bf3a87"
-          : "#ff522577";
-    ctx.fill();
-    ctx.restore();
-  }
+  for (const q of r.zones)
+    drawZone(q.type, ox + q.x * s, oy + q.z * s, q.r * s, q.life);
 
   // Guarded chests
   for (const c of r.chests) {
@@ -1438,7 +1785,6 @@ function fieldScene(r: Run, moving: boolean) {
     if (X < -48 || X > W_PX + 48 || Y < -48 || Y > H_PX + 48) continue;
 
     rect(X - 8, Y + 10, 16, 2, "#0d140ec8");
-    if (e.burn > 0) rect(X - 4, Y + 5, 8, 2, "#ff6932");
     if (e.vulnEnd > 0) rect(X - 4, Y - 14, 8, 2, "#b56aff");
 
     const major = e.kind === 3,
@@ -1482,6 +1828,7 @@ function fieldScene(r: Run, moving: boolean) {
           : preparing || close
             ? face
             : (e.heading ?? face);
+    const poseAge = e.frozen > 0 ? (e.freezeStart ?? e.age) : e.age;
     const frame = preparing
       ? 8 + Math.min(3, floor((0.36 - e.cast) / 0.09))
       : e.recovery > 0
@@ -1489,10 +1836,13 @@ function fieldScene(r: Run, moving: boolean) {
         : e.dash > 0
           ? 12
           : close
-            ? 8 + (floor(e.age * 12) % 8)
-            : floor(e.age * (e.kind === 1 ? 13 : 8) + e.phase) % 8;
-    const scale =
-      e.tag === "reaper"
+            ? 8 + (floor(poseAge * 12) % 8)
+            : floor(poseAge * (e.kind === 1 ? 13 : 8) + e.phase) % 8;
+    const scale = e.rank
+      ? e.kind === 2
+        ? 0.58
+        : 0.5
+      : e.tag === "reaper"
         ? 0.86
         : major
           ? 0.66
@@ -1546,8 +1896,26 @@ function fieldScene(r: Run, moving: boolean) {
       X - cos(face) * recoil,
       Y + base - sin(face) * recoil,
       scale,
-      actorTint,
+      e.frozen > 0 && actorTint !== "flash" ? "ice" : actorTint,
     );
+    if (e.burn > 0) {
+      const h = Math.round(scale * 66),
+        alpha = ctx.globalAlpha;
+      ctx.globalAlpha *= vfxPrefs.opacity * Math.min(1, e.burn * 5);
+      ctx.drawImage(
+        elements,
+        (floor((e.age + Math.abs(e.phase)) * 19) % 16) * 64,
+        96,
+        64,
+        32,
+        X - h,
+        Y + base - h,
+        2 * h,
+        h,
+      );
+      ctx.globalAlpha = alpha;
+    }
+    drawFreeze(e, X, Y + base, scale);
     const labelY = Y - (e.kind === 3 ? 60 : 42);
     if (
       e.tag === "named" ||
@@ -1575,7 +1943,6 @@ function fieldScene(r: Run, moving: boolean) {
             : "#ffd67c";
       ctx.fillText(tag, X, labelY);
     }
-    if (e.frozen > 0) rect(X - 5, Y - 6, 10, 10, "#63e9ff66");
     if (e.hit > 0) {
       const k = Math.round((0.09 - e.hit) * 65),
         c = e.frozen > 0 ? "#aeffff" : "#fff5d5";
@@ -1597,16 +1964,6 @@ function fieldScene(r: Run, moving: boolean) {
       ctx.arc(X, Y, 14, 0, 2 * PI);
       ctx.strokeStyle = "#8eceff";
       ctx.stroke();
-    }
-    if (e.kind === 4 || e.kind === 3) {
-      rect(X - 14, labelY + 2, 28, 4, "#0a0908");
-      rect(
-        X - 13,
-        labelY + 3,
-        Math.ceil((26 * Math.max(0, e.hp)) / e.maxHp),
-        2,
-        e.tag === "arcanaBoss" ? "#c084fc" : "#ffb336",
-      );
     }
   }
 
@@ -1667,13 +2024,18 @@ function fieldScene(r: Run, moving: boolean) {
     }
   }
   ctx.restore();
-  // Player directional facing reticle (strictly manual facingAngle)
-  drawFacingReticle(
-    x,
-    y + 9,
-    r.facingAngle,
-    r.evo.size > 0 || r.unions.size > 0,
-  );
+  // Random and locked shots do not follow a manual reticle.
+  if (r.horizontal(r.activeMain) || r.chiliTimer > 0)
+    drawFacingReticle(
+      x,
+      y + 9,
+      r.chiliTimer > 0
+        ? r.facingAngle
+        : r.wind <= 0 && r.impact > 0
+          ? r.a
+          : r.primaryFacing,
+      r.evo.size > 0 || r.unions.size > 0,
+    );
 
   player(r, x, y, moving);
   // Player foot HP bar
@@ -1699,20 +2061,42 @@ function fieldScene(r: Run, moving: boolean) {
 
     if (X < -20 || Y < -20 || X > W_PX + 20 || Y > H_PX + 20) continue;
     const enhanced = r.evo.has(b.id) || r.unions.has(b.id);
+    ctx.globalAlpha = b.bad ? 1 : vfxPrefs.opacity;
+    if (
+      !b.bad &&
+      (b.id === "fireball" || b.id === "frostStaff" || b.id === "unionEquinox")
+    ) {
+      const row = b.id === "fireball" ? 0 : b.id === "frostStaff" ? 1 : 2;
+      drawElement(row, X, Y, b.a, Math.max(0, b.total - b.life), enhanced);
+      continue;
+    }
     const row = b.bad
       ? 8
-      : b.id === "fireball"
-        ? 2
-        : b.id === "axe"
-          ? 3
-          : b.id === "frostStaff"
-            ? 4
-            : b.id === "unionEquinox"
-              ? 5
-              : enhanced || b.id === "spear"
-                ? 1
-                : 0;
-    ctx.globalAlpha = b.bad ? 1 : vfxPrefs.opacity;
+      : b.id === "axe"
+        ? 3
+        : enhanced || b.id === "spear"
+          ? 1
+          : 0;
+    const arm = armIndex.get(b.id);
+    if (arm) {
+      const idx = arm.icon;
+      ctx.save();
+      ctx.translate(Math.round(X), Math.round(Y));
+      ctx.rotate(b.a + PI / 4);
+      ctx.drawImage(
+        arsenalSheet,
+        (idx % 19) * 32,
+        floor(idx / 19) * 32,
+        32,
+        32,
+        -8,
+        -8,
+        16,
+        16,
+      );
+      ctx.restore();
+      continue;
+    }
     if (!b.bad && b.id === main) {
       const size = Math.min(15, (b.total - b.life) * 22 * r.projSpeedMult * s);
       const dx = cos(b.a),
@@ -1812,6 +2196,33 @@ function fieldScene(r: Run, moving: boolean) {
               : "#a7c3c6",
         );
       }
+    } else if (f.type === "starfall") {
+      const k = f.a,
+        rad = f.r * s;
+      const color = ["#82dcff", "#ff8226", "#acefff", "#fff6ac"][k];
+      const lean = k % 2 === 0 ? -1 : 1;
+      const tail = (1 - p) * rad * 2.4;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(X + lean * tail * 0.42, Y - tail);
+      ctx.lineTo(X, Y);
+      ctx.globalAlpha *= 0.55 * (1 - p);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 6;
+      ctx.stroke();
+      ctx.strokeStyle = "#fffbed";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.globalAlpha = vfxPrefs.opacity * 0.86;
+      burst(
+        [20, 8, 16, 7][k],
+        X,
+        Y - rad * 0.16,
+        p,
+        rad * 1.55,
+        1,
+        p * PI * 0.4,
+      );
     } else if (f.type === "bolt") {
       burst(11, X, Y - 32, p, 88);
       burst(20, X, Y, p, 38, 0.84);
@@ -1825,41 +2236,35 @@ function fieldScene(r: Run, moving: boolean) {
       else burst(17, X, Y - radius * 1.14, p, radius * 2.8);
     } else if (f.type === "slam") {
       burst(3, X, Y - f.r * s * 0.48, p, f.r * s * 2.3);
+    } else if (f.type === "frost") {
+      const radius = f.r * s;
+      frostFrame(24 + Math.min(11, floor(p * 12)), X, Y + radius * 0.4, radius);
     } else if (
-      [
-        "frost",
-        "thorns",
-        "holyWave",
-        "healWave",
-        "fireWave",
-        "soulWave",
-      ].includes(f.type)
+      ["thorns", "holyWave", "healWave", "fireWave", "soulWave"].includes(
+        f.type,
+      )
     ) {
       const radius = f.r * s;
       const row =
-        f.type === "frost"
-          ? 12
-          : f.type === "thorns"
-            ? 13
-            : f.type === "holyWave"
-              ? 7
-              : f.type === "healWave"
-                ? 14
-                : f.type === "fireWave"
-                  ? 8
-                  : 15;
+        f.type === "thorns"
+          ? 13
+          : f.type === "holyWave"
+            ? 7
+            : f.type === "healWave"
+              ? 14
+              : f.type === "fireWave"
+                ? 8
+                : 15;
       const color =
-        row === 12
-          ? "#83e5ff"
-          : row === 13
-            ? "#b2c778"
-            : row === 14
-              ? "#a1ffa5"
-              : row === 8
-                ? "#ff6429"
-                : row === 15
-                  ? "#d491ff"
-                  : "#ffe291";
+        row === 13
+          ? "#b2c778"
+          : row === 14
+            ? "#a1ffa5"
+            : row === 8
+              ? "#ff6429"
+              : row === 15
+                ? "#d491ff"
+                : "#ffe291";
       // Project the ground element around the caster without covering the whole disk.
       if (row === 13 || row === 15) {
         for (let i = 0; i < 6; i++) {
@@ -2032,7 +2437,8 @@ function pixelRing(
     for (let dx = -ir; dx <= ir; dx++) {
       if (dither && (dx + dy) & 1) continue;
       const d2 = dx * dx + dy * dy;
-      if (d2 >= rIn * rIn && d2 <= rOut * rOut) rect(ix + dx, iy + dy, 1, 1, col);
+      if (d2 >= rIn * rIn && d2 <= rOut * rOut)
+        rect(ix + dx, iy + dy, 1, 1, col);
     }
   }
 }
@@ -2126,8 +2532,8 @@ function lobbyScene(t: number, role: number, mapIdx: number) {
   // Drifting pixel cloud / ash bands
   for (let c = 0; c < 4; c++) {
     const cx =
-      (((c * 137 + floor(t * (5 + c * 1.5))) % (W_PX + 80)) + W_PX + 80) %
-        (W_PX + 80) -
+      ((((c * 137 + floor(t * (5 + c * 1.5))) % (W_PX + 80)) + W_PX + 80) %
+        (W_PX + 80)) -
       40;
     const cy = 26 + c * 16;
     ditherBand(cx, cy, 46 + c * 10, 4, "#0d091488", "#1b142666", 1);
@@ -2162,8 +2568,7 @@ function lobbyScene(t: number, role: number, mapIdx: number) {
   for (let b = 0; b < 3; b++) {
     const bx =
       W_PX -
-      ((((floor(t * 24) + b * 110) % (W_PX + 60)) + W_PX + 60) %
-        (W_PX + 60)) +
+      ((((floor(t * 24) + b * 110) % (W_PX + 60)) + W_PX + 60) % (W_PX + 60)) +
       20;
     const by = 24 + b * 19 + Math.round(sin(t * 4 + b * 2) * 5);
     const bf = (floor(t * 12) + b * 3) % 8;
@@ -2186,7 +2591,7 @@ function lobbyScene(t: number, role: number, mapIdx: number) {
   const skin = getBiomeSkin(mapIdx);
   for (let gx = 0; gx < W_PX; gx += 384) {
     for (let gy = horizonY; gy < H_PX; gy += 384) {
-      ctx.drawImage(skin, gx, gy);
+      ctx.drawImage(skin, gx, gy, 384, 384);
     }
   }
   // Crenellated Gothic Stone Balustrade along horizon
@@ -2316,9 +2721,9 @@ function lobbyScene(t: number, role: number, mapIdx: number) {
   const heroDir = narrow ? 1 : 3;
   const heroFrame =
     cycle < 2.35
-      ? 16 + (floor(t * 2.5) % 2)
-      : 8 + Math.min(7, floor(((cycle - 2.35) / 1.15) * 8));
-  const [hu, hv, hw, hh, hdx, hdy] = frames[role][heroDir * 18 + heroFrame];
+      ? 32 + (floor(t * 2.5) % 2)
+      : 16 + Math.min(15, floor(((cycle - 2.35) / 1.15) * 16));
+  const [hu, hv, hw, hh, hdx, hdy] = frames[role][heroDir * 34 + heroFrame];
   const heroY = stageY - 8;
   rect(stageX - 16, heroY - 2, 32, 4, "#09060d");
   rect(stageX - 12, heroY - 3, 24, 6, "#09060d");
@@ -2334,11 +2739,11 @@ function lobbyScene(t: number, role: number, mapIdx: number) {
     hw,
     hh,
   );
-  if (heroFrame >= 8 && heroFrame < 16) {
+  if (heroFrame >= 16 && heroFrame < 32) {
     const fxScale = 1 / 0.45;
     ctx.drawImage(
       weaponFX,
-      ((role % 5) * 8 + (heroFrame - 8)) * 80,
+      ((role % 5) * 16 + (heroFrame - 16)) * 80,
       (floor(role / 5) * 8 + heroDir) * 80,
       80,
       80,
@@ -2384,6 +2789,7 @@ export function render(
   mapIdx = 0,
 ) {
   time = t;
+  if (!innerWidth || !innerHeight) return;
   const ratio = innerWidth / innerHeight;
   const h = Math.round(
       r
@@ -2393,11 +2799,24 @@ export function render(
           : 276,
     ),
     w = Math.round(h * ratio);
-  if (W_PX !== w || H_PX !== h || canvas.width !== w) {
-    canvas.width = W_PX = w;
-    canvas.height = H_PX = h;
-    ctx.imageSmoothingEnabled = false;
+  // Preserve the logical viewport and combat distances even when changing displays.
+  const density = Math.min(
+    window.devicePixelRatio || 1,
+    Math.sqrt(8294400 / Math.max(1, innerWidth * innerHeight)),
+    8192 / Math.max(1, innerWidth, innerHeight),
+  );
+  const bw = Math.max(1, Math.round(innerWidth * density)),
+    bh = Math.max(1, Math.round(innerHeight * density));
+  if (canvas.width !== bw || canvas.height !== bh) {
+    canvas.width = bw;
+    canvas.height = bh;
   }
+  W_PX = w;
+  H_PX = h;
+  pixelX = bw / w;
+  pixelY = bh / h;
+  ctx.setTransform(pixelX, 0, 0, pixelY, 0, 0);
+  ctx.imageSmoothingEnabled = false;
   if (r) {
     fieldScene(r, moving);
     return;

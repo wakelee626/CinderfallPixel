@@ -46,14 +46,17 @@ async function book(db, urls, coords) {
   await Promise.all(
     Object.entries(urls).map(async ([n, url]) => {
       const img = new Image();
-      img.src = url;
-      await img.decode();
+      await new Promise((resolve,reject)=>{
+        img.onload=resolve;
+        img.onerror=()=>reject(new Error("Missing art: "+n));
+        img.src=url;
+      });
       assets[n] = img;
     }),
   );
   const labels = (x) => x.map((i) => i.name);
   const groups = [
-    ["职业", labels(db.roles), "sprite", 160, 18],
+    ["职业", labels(db.roles), "sprite", 160, 34],
     [
       "首领与怪物",
       [
@@ -209,7 +212,7 @@ async function book(db, urls, coords) {
       );
     } else if (g < 2) {
       const id = g ? 22 + i : i,
-        n = g ? 16 : 18,
+        n = g ? 16 : 34,
         frame = dir * n + f;
       const [u, v, w, h, dx, dy] = coords[id][frame],
         { cy, span } = bounds[id];
@@ -227,11 +230,11 @@ async function book(db, urls, coords) {
         Math.round(w * k),
         Math.round(h * k),
       );
-      if (!g && f >= 8 && f < 16) {
+      if (!g && f >= 16 && f < 32) {
         const scale = k / 0.45;
         c.drawImage(
           assets["weapon-fx"],
-          ((id % 5) * 8 + f - 8) * 80,
+          ((id % 5) * 16 + f - 16) * 80,
           (Math.floor(id / 5) * 8 + dir) * 80,
           80,
           80,
@@ -352,7 +355,7 @@ async function book(db, urls, coords) {
     $("strip").hidden = still;
     $("strip").replaceChildren();
     if (!still)
-      for (let j = 0; j < (motion === 2 ? 2 : 8); j++) {
+      for (let j = 0; j < (motion === 2 ? 2 : g === 0 ? 16 : 8); j++) {
         const b = button("", () => {
           play = false;
           frame = j;
@@ -361,16 +364,16 @@ async function book(db, urls, coords) {
         b.title = "第 " + (j + 1) + " 帧";
         const c = document.createElement("canvas");
         c.width = c.height = groups[g][3];
-        paint(c, i, motion * 8 + j);
+        paint(c, i, motion * (g === 0 ? 16 : 8) + j);
         b.append(c);
         $("strip").append(b);
       }
     draw();
   }
   function draw() {
-    const n = motion === 2 ? 2 : 8;
+    const n = motion === 2 ? 2 : g === 0 ? 16 : 8;
     frame = (frame + n) % n;
-    paint($("pose"), index, motion * 8 + frame);
+    paint($("pose"), index, motion * (g === 0 ? 16 : 8) + frame);
     $("play").textContent = play ? "暂停" : "播放";
     Array.from($("strip").children).forEach((b, i) =>
       b.classList.toggle("on", i === frame),
@@ -420,8 +423,8 @@ async function book(db, urls, coords) {
     setTimeout(
       tick,
       g === 0 && motion === 1
-        ? (frame < 3 ? m.wind / 3 : m.recover / 5) * 3
-        : 135,
+        ? (frame < 6 ? m.wind / 6 : m.recover / 10) * 3
+        : g === 0 && motion === 0 ? 68 : 135,
     );
   }
   setTimeout(tick, 135);
@@ -430,7 +433,7 @@ fs.writeFileSync(
   "dist/Artbook.html",
   `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>烬夜地牢 · 群像录</title><meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-*{box-sizing:border-box}body{margin:0 auto;max-width:1180px;padding:3vh 3vw;background:radial-gradient(ellipse at 35% 10%,#2b2023,#0c0b10 68%);color:#ead8b7;font-family:system-ui}header,nav,#controls,#mode,#strip,#scene{display:flex;align-items:center;justify-content:center;gap:6px}[hidden]{display:none!important}header{justify-content:space-between;border-bottom:1px solid #785834}h1,h2{font-family:SimSun,serif;letter-spacing:.1em;margin:.52em 0}a{color:#e9ba73;text-decoration:none}button{cursor:pointer;background:#19161c;color:#cdbda6;padding:9px 13px;border:1px solid #52423b;font-size:14px}button:hover,.on{background:#432921;border-color:#dda952;color:#ffe7ad}nav{margin:16px auto;flex-wrap:wrap}main{display:grid;grid-template-columns:246px 1fr;gap:22px}#choices{overflow:auto;height:min(74vh,740px);scrollbar-color:#7b5539 #140f14}#choices button{display:flex;align-items:center;gap:12px;width:100%;padding:4px 10px;text-align:left;margin-bottom:4px}#choices canvas{width:39px;height:auto}section{text-align:center;min-width:0}#scene{height:clamp(245px,43vh,420px);border:1px solid #795933;background:radial-gradient(ellipse at 64% 58%,#43383a,#100e15 68%);overflow:hidden}canvas{image-rendering:pixelated}#pose{width:min(52%,40vh);aspect-ratio:1}#portrait{height:100%;max-width:46%;object-fit:contain}#info{margin:0 0 12px;color:#c3a688;font-size:14px}#strip{margin-top:12px}#strip button{width:11%;padding:0}#strip canvas{width:100%}#controls{flex-wrap:wrap}
+*{box-sizing:border-box}body{margin:0 auto;max-width:1180px;padding:3vh 3vw;background:radial-gradient(ellipse at 35% 10%,#2b2023,#0c0b10 68%);color:#ead8b7;font-family:system-ui}header,nav,#controls,#mode,#strip,#scene{display:flex;align-items:center;justify-content:center;gap:6px}[hidden]{display:none!important}header{justify-content:space-between;border-bottom:1px solid #785834}h1,h2{font-family:SimSun,serif;letter-spacing:.1em;margin:.52em 0}a{color:#e9ba73;text-decoration:none}button{cursor:pointer;background:#19161c;color:#cdbda6;padding:9px 13px;border:1px solid #52423b;font-size:14px}button:hover,.on{background:#432921;border-color:#dda952;color:#ffe7ad}nav{margin:16px auto;flex-wrap:wrap}main{display:grid;grid-template-columns:246px 1fr;gap:22px}#choices{overflow:auto;height:min(74vh,740px);scrollbar-color:#7b5539 #140f14}#choices button{display:flex;align-items:center;gap:12px;width:100%;padding:4px 10px;text-align:left;margin-bottom:4px}#choices canvas{width:39px;height:auto}section{text-align:center;min-width:0}#scene{height:clamp(245px,43vh,420px);border:1px solid #795933;background:radial-gradient(ellipse at 64% 58%,#43383a,#100e15 68%);overflow:hidden}canvas{image-rendering:pixelated}#pose{width:min(52%,40vh);aspect-ratio:1}#portrait{height:100%;max-width:46%;object-fit:contain}#info{margin:0 0 12px;color:#c3a688;font-size:14px}#strip{margin-top:12px;flex-wrap:wrap}#strip button{width:11%;padding:0}#strip canvas{width:100%}#controls{flex-wrap:wrap}
 @media(max-width:750px){main{display:flex;flex-direction:column-reverse;gap:14px}h1{font-size:21px}#choices{display:grid;grid-template-columns:1fr 1fr;max-height:40vh;gap:4px}button{font-size:12px;padding:7px}#choices button{padding:4px;gap:5px}#scene{height:235px}#strip{gap:2px}}
 #directions{display:flex;justify-content:center;gap:4px;flex-wrap:wrap;margin-bottom:12px}
  #directions button{padding:7px 9px;font-size:13px}

@@ -1,3 +1,5 @@
+> 本文保留原始策划与对照资料。当前实装以[30 分钟时间表](docs/STAGES.md)、[战斗设计](docs/DESIGN.md)、[武器库](docs/ARSENAL.md)与[验收记录](docs/VALIDATION.md)为准。
+
 > V2.7 的地图尺寸、攻势、地表和重玩规则见[五图远征](docs/STAGES.md)。[地表试览](screenshots/maps.png)由游戏渲染器生成。
 
 # 烬夜地牢 · 八方夜行

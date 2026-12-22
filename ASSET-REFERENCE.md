@@ -2,11 +2,20 @@
 
 # ASSET-REFERENCE.md — Vampire Survivors wiki 美术素材参照
 
+## 本次更新的素材
+
+- 22 名职业与 49 种敌人共有 12,256 个动作裁片。职业增加披风织边、彩色胸针与肩甲铆钉，移动时绘制足迹和微粒。使用 `node scripts/draw-cast.mjs` 重建后同步更新武器特效。
+- `frost.png` 的 36 帧含凝结 8 帧、维持 12 帧、解冻 4 帧、碎裂 12 帧。短冻结会压缩过渡，刷新持续时间时保留冰壳。此图集直接随仓库提供。
+- [武器图集](src/assets/arsenal.png) 包含 190 个独立图标。生成方式见[武器库](docs/ARSENAL.md)。黑色剪影由界面滤镜处理，原图保留彩色。
+- [五图近景](screenshots/maps-hd.png) 展示草叶、矿晶、林地植被、熔岩裂纹与冰雪细节。程序生成的细节与地形碰撞分离。
+
 ## 职业武器特效
 
-打开 [离线图鉴](dist/Artbook.html)，选择职业、攻击及方向。第 1–3 帧为准备，第 4 帧为出手，第 5–8 帧为跟随和收招。[22 职业预览](screenshots/weapon-fx.png) 每行展示三种朝向下的关键帧。图鉴只演示手部动作和职业特效，范围、弹道与命中反馈在实战查看。
+运行 `node scripts/build-elements.mjs D:/project/pixelfx` 可重新生成火球、冰枪、冰火融合弹和灼烧图集 `src/assets/elements.png`。每行 16 帧，单格 64×32。
 
-运行 npm run assets:weapons 重建，或运行 node scripts/weapon-fx.mjs D:/project/pixelfx 指定工具目录。脚本从 draw-cast.mjs 获取双手投影，调用 PixelFX 的 Painter、composite 和 encodePNG，按职业 ID 生成 src/assets/weapon-fx.png 与 src/data/weapon-fx.json。图集采用 5×5 分区，每区 8 列攻击帧、8 行方向，从东顺时针至东北，单格 80×80，以脚底 (40,58) 对齐。修改动作后需同步重建角色和特效，再运行 npm run build。游戏无需访问工具目录。
+打开 [离线图鉴](dist/Artbook.html)，选择职业、攻击及方向。每个方向都有 16 帧行走、16 帧攻击和 2 帧待机。攻击第 1–6 帧为准备，第 7 帧为出手，第 8–16 帧为跟随和收招。游戏按实际攻速选帧，图鉴可逐帧检查。[22 职业预览](screenshots/weapon-fx.png) 每行展示三种朝向下的关键帧。图鉴只演示手部动作和职业特效，范围、弹道与命中反馈在实战查看。
+
+运行 npm run assets:weapons 重建，或运行 node scripts/weapon-fx.mjs D:/project/pixelfx 指定工具目录。脚本从 draw-cast.mjs 获取双手投影，调用 PixelFX 的 Painter、composite 和 encodePNG，按职业 ID 生成 src/assets/weapon-fx.png 与 src/data/weapon-fx.json。图集采用 5×5 分区，每区 16 列攻击帧、8 行方向，从东顺时针至东北，单格 80×80，以脚底 (40,58) 对齐。修改动作后需同步重建角色和特效，再运行 npm run build。游戏无需访问工具目录。
 
 手部特效与角色共用方向和帧号。近战扇面使用出手事件的原点、半角和攻击距离，敌人半径与贴身容错仍参与命中判定。光环读取实际半径，环绕武器只在结算时标记取样位置。远程发射与碰撞分开，轨迹跟随弹体。全境之王使用王冠星芒，弹道和范围按随机起手武器计算。武器进化或合成后仍保留职业动作。
 
@@ -34,7 +43,7 @@ src/data/motion.json 按职业顺序定义重心、旋身、前跨、蓄力和�
 | 文件 | 画布与索引 | 实际用途 |
 | --- | --- | --- |
 | court-0.png、court-1.png | 各 4 列 3 行，按职业序号从左往右排列。第二张末两格预留 | 22 张独立肖像，选角与大厅共用。画面内收 3–4 像素避免相邻串色 |
-| src/sprites/职业 ID.png | 22 × 8 × 18，共 3,168 帧 | 移动 0–7，前摇 8–10，出手与收招 11–15，待机 16–17 |
+| src/sprites/职业 ID.png | 22 × 8 × 34，共 5,984 帧 | 移动 0–15，前摇 16–21，出手 22，跟随与收招 23–31，待机 32–33 |
 | src/sprites/foe-0 至 foe-48 | 49 × 8 × 16，共 6,272 帧 | 地图首领 0–4、奥术守卫 5、小首领 6–9、命名精英 10–29、处刑者及守卫 30–33、普通敌人 34–48。移动与攻击各 8 帧 |
 | arms.png | 8×6，每格 64×64 | 16 武器、16 进化、4 合成、12 功能图标 |
 | charms.png | 6×4，每格 64×64 | 23 被动与重随 |
@@ -178,7 +187,7 @@ Sprite-Arcana_back.png       系统卡背（Arcana 前缀特例）
 | 特效上限 | 高达 **89 帧** | Celestial Dusting Flower（每帧 24–32px 紧裁） |
 | 图标动画 | 8 帧 | SkillIcon-Times（24×24） |
 
-> 启示：敌人 3–8 帧够用，特效可大胆上到几十帧；Cinderfall 现英雄「4 跑帧」可提到 6–8 帧。
+> 启示：敌人 3–8 帧够用，特效可大胆上到几十帧；本作当前职业移动已采用 16 帧。
 
 ### 5.5 变体后缀统计
 

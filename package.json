@@ -6,10 +6,12 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node scripts/build-offline.mjs",
+    "assets:arsenal": "node scripts/build-arsenal.mjs",
     "assets:weapons": "node scripts/weapon-fx.mjs",
     "assets:pixel": "node scripts/draw-cast.mjs && node scripts/weapon-fx.mjs && node scripts/generate-pixel-assets.mjs",
     "test": "node scripts/test-unit.mjs",
     "test:field": "node scripts/test-field.mjs",
+    "test:resolution": "node scripts/test-resolution.mjs",
     "test:browser": "node scripts/test-browser.mjs",
     "test:actions": "node scripts/test-actions.mjs",
     "test:perf": "node scripts/perf.mjs",

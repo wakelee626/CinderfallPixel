@@ -35,7 +35,7 @@ CinderfallPixel/
 │   ├── generate-pixel-assets.mjs # 16-bit 哥特像素资产工厂（生成 6 张高对比像素图集）
 │   ├── test-unit.mjs             # 单元测试（npm test）
 │   ├── bench.mjs                 # 60 Hz 定向手操模拟器
-│   ├── test-field.mjs            # 15 分钟完整征服平衡回归（npm run test:field）
+│   ├── test-field.mjs            # 30 分钟完整征服平衡回归（npm run test:field）
 │   ├── test-browser.mjs          # Playwright 多端（桌面/手机/冰原）Chrome 验收（输出到 screenshots/）
 │   ├── test-actions.mjs          # 固定种子定向战斗帧截图（输出到 screenshots/）
 │   ├── perf.mjs                  # 渲染与模拟帧率基准
@@ -74,7 +74,7 @@ CinderfallPixel/
 
 ## 4. 不可违背的工程与玩法红线
 
-1. **禁止恢复自动转向/自动锁敌**：`Run.facingAngle` 与 `Run.facingLeft` 只能由玩家移动输入改变；定向武器严禁瞄准最近敌人或自动翻转角色。
+1. **移动朝向与选敌分离**：`Run.facingAngle` 与 `Run.facingLeft` 只能由玩家移动输入改变；左右交替、锁定与随机弹道按 docs/DESIGN.md 处理，不回写移动朝向。
 2. **保持递增刷怪曲线**：严禁回退为开局数百怪瞬时堆叠；`getSpawnSpec(t)` 的 `interval` 必须随时间单调递减、`batch` 和 `cap` 单调递增。
 3. **保持逻辑层无 DOM 依赖**：`src/game.ts` 与 `src/data/index.ts` 不得引用 `window` / `document` / `canvas`，确保 Node 端单元测试与 60 Hz 模拟器可直接运行。
 4. **保持既有 DOM ID 与存档兼容**：保留 `#start`、`#heroes`、`#maps`、`#setup`、`#shop`、`#ach`、`#book`、`#slot0..`、`#buy0..`、`#back`、`#salt`、`#d0..2`、`#arc0..`、`#pick0..2`、`#pause`、`#go`、`#exit`、`#hall`、`#stick`、`#knob`、`#status` 等关键 ID；存档变更必须保持 `readSave()` 对 v4/v5/v6 与 `pixelBest` 的无损迁移。
@@ -89,9 +89,11 @@ CinderfallPixel/
 ```powershell
 npm test               # 1. 核心数据规模、定向无自动转向、递增刷怪、进化/合成、存档与重放断言
 npm run build          # 2. TypeScript 严格校验 + Vite 构建 + dist/Cinderfall.html 单文件离线包
-npm run test:field     # 3. 60 Hz 15 分钟定向实战平衡回归（检验通关率与单步 P95 耗时）
+npm run test:field     # 3. 60 Hz 30 分钟定向实战平衡回归（检验通关率与单步 P95 耗时）
 npm run test:browser   # 4. 本机 Chrome 桌面/手机/商店/图鉴/暂停/冰原实机验收（截图输出至 screenshots/）
 npm run test:actions   # 5. 固定种子定向战斗帧截图（截图输出至 screenshots/）
+npm run test:art       # 职业、敌人、图鉴和动作帧
+npm run test:resolution # 五图高分屏与伤害显示
 ```
 
 若修改涉及 UI 或渲染，务必实际打开查看 `screenshots/` 下全部最新截图确认无文字裁切、无 HUD 重叠、无贴图错位后再提交。

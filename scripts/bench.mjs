@@ -56,7 +56,7 @@ export function play(
       ];
   const times = [];
 
-  for (let i = 0; i < 980 / dt; i++) {
+  for (let i = 0; i < 1801 / dt; i++) {
     if (r.state === "upgrade") {
       const rank = (x) =>
         pref.includes(x) ? pref.indexOf(x) : x === "heal" ? 32 : 14;

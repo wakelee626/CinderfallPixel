@@ -3,7 +3,7 @@ import fs from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
-import { attackGrips } from "./draw-cast.mjs";
+import { attackGrips, samplePose } from "./draw-cast.mjs";
 const root = process.argv[2] || "D:/project/pixelfx";
 const fromRoot = (path) => import(pathToFileURL(resolve(root, path)));
 const { createFrame, painterFor, composite, hex } =
@@ -39,7 +39,7 @@ assert.deepEqual(
   roles.map((r) => r.id),
 );
 const N = 80,
-  W = N * 40,
+  W = N * 80,
   H = N * 40,
   atlas = Buffer.alloc(W * H * 4);
 const { cos, sin, PI } = Math,
@@ -53,8 +53,8 @@ function draw(i, d, f) {
   const grips = attackGrips(i, d, f);
   const pos = grips[side];
   const a = (d * PI) / 4,
-    alpha = [0.35, 0.65, 0.9, 1, 0.88, 0.68, 0.46, 0.22][f];
-  const q = [0.2, 0.42, 0.67, 1, 0.92, 0.75, 0.56, 0.34][f],
+    alpha = samplePose([0.35, 0.65, 0.9, 1, 0.88, 0.68, 0.46, 0.22], f);
+  const q = samplePose([0.2, 0.42, 0.67, 1, 0.92, 0.75, 0.56, 0.34], f),
     L = 13 * q;
   function at(point) {
     P.place(40 + point[0] * 0.45, 58 + point[1] * 0.45, false, a);
@@ -238,16 +238,16 @@ function draw(i, d, f) {
 const seen = new Set();
 for (let i = 0; i < 22; i++)
   for (let d = 0; d < 8; d++)
-    for (let f = 0; f < 8; f++) {
-      const data = Buffer.from(draw(i, d, f));
+    for (let f = 0; f < 16; f++) {
+      const data = Buffer.from(draw(i, d, f / 2));
       assert(data.some((v) => v));
-      const x = ((i % 5) * 8 + f) * N,
+      const x = ((i % 5) * 16 + f) * N,
         y = (Math.floor(i / 5) * 8 + d) * N;
       for (let j = 0; j < N; j++)
         data.copy(atlas, ((y + j) * W + x) * 4, j * N * 4, (j + 1) * N * 4);
       seen.add(data.toString("base64"));
     }
-assert.equal(seen.size, 1408);
+assert.equal(seen.size, 2816);
 fs.writeFileSync("src/assets/weapon-fx.png", encodePNG(W, H, atlas));
 fs.writeFileSync(
   "src/data/weapon-fx.json",

@@ -614,12 +614,19 @@ const costumes = [
     "royal",
   ],
 ];
+// Evaluate half steps on the original rig before rasterizing each view.
+export function samplePose(values, j) {
+  const k = F(j);
+  const a = values[k],
+    b = values[k + 1] ?? 0;
+  return a + (b - a) * (j - k);
+}
 function phase(f, i) {
   const walk = f < 8,
     j = f - 8,
     atk = j >= 0 && j < 8;
-  const u = atk ? [0.17, 0.69, 1, 0.28, 0, 0, 0, 0][j] : 0;
-  const p = atk ? [0, 0, 0.09, 0.78, 1, 0.83, 0.42, 0.13][j] : 0;
+  const u = atk ? samplePose([0.17, 0.69, 1, 0.28, 0, 0, 0, 0], j) : 0;
+  const p = atk ? samplePose([0, 0, 0.09, 0.78, 1, 0.83, 0.42, 0.13], j) : 0;
   const a = (f * PI) / 4 + (walk ? i * 0.251 : 0);
   return {
     walk,
@@ -669,9 +676,9 @@ function person(i, f, grips) {
   ] = costumes[i];
   const { walk, atk, j, a, step, pace } = phase(f, i);
   const m = actions[i],
-    u = atk ? m.pull[j] / 100 : 0,
-    p = atk ? m.drive[j] / 100 : 0;
-  const follow = atk ? [0, 0, 0, 0, 0.76, 1, 0.46, 0.06][j] : 0;
+    u = atk ? samplePose(m.pull, j) / 100 : 0,
+    p = atk ? samplePose(m.drive, j) / 100 : 0;
+  const follow = atk ? samplePose([0, 0, 0, 0, 0.76, 1, 0.46, 0.06], j) : 0;
   const armor = [0, 4, 16, 18, 21].includes(i),
     robe = hem < 15,
     hood = [1, 2, 6, 13, 19].includes(i),
@@ -785,7 +792,13 @@ function person(i, f, grips) {
             cloth,
             (q % 2 ? 0.2 : -1.6) - 1,
           );
-        if (![14, 19, 3].includes(i)) line(prev[3], path[3], 0.65, brass);
+        if (![14, 19, 3].includes(i)) {
+          line(prev[3], path[3], 0.78, brass);
+          // Follow the moving hem rather than drawing a fixed stripe across the cape.
+          const edge = (p, t) => add(mix(p[3], p[2], t), 0, 0, -0.55);
+          line(edge(prev, 0.2), edge(path, 0.2), 0.55, lining);
+          if (q % 4 === 0) point(edge(path, 0.12), 0.91, brass, 2);
+        }
       }
       if (q === -8 || q === 8) chain(path, 0.8, i === 21 ? ivory : brass);
       prev = path;
@@ -858,6 +871,13 @@ function person(i, f, grips) {
     if (i === 8)
       panel(T(-4, 1, 6), T(4, 1, 6), T(6, -20, 7), T(-6, -20, 7), leather, 1);
   }
+  // Faceted enamel clasp, picked out in the class spell colour.
+  if (armor || cape > 0) {
+    const clasp = T(armor ? 0 : -3, -4, 7.2);
+    point(clasp, 2.38, brass, 1);
+    point(add(clasp, 0, 0, 1.2), 1.72, magic, 2);
+    point(add(clasp, -0.55, 0.65, 2.65), 0.72, light, 3);
+  }
   for (let y of [-16, -18]) loop(T(0, y, 0), b * 0.89, 0, 6.2, leather, 1);
   line(T(-2, -17, 6.7), T(2, -17, 6.7), 1.5, brass);
   point(T(-b, -18, 2), 3, leather);
@@ -888,9 +908,12 @@ function person(i, f, grips) {
           0,
           5.9,
           q === 0 ? brass : steel,
-          0.61,
+          0.78,
         );
       }
+    }
+    if (armor) {
+      for (const d of [-1, 1]) point(add(A, s * 4, 1, d * 3.9), 0.96, brass, 2);
     }
     if ([9, 11, 19, 21].includes(i))
       for (let k = 0; k < 18; k++) {
@@ -1257,7 +1280,10 @@ function person(i, f, grips) {
         8 - u * 8 + 12 * p,
       );
     let ang = atk
-      ? tilt + u * (1.94 - tilt) + p * (cut - tilt) - (j === 5 ? 0.4 : 0)
+      ? tilt +
+        u * (1.94 - tilt) +
+        p * (cut - tilt) -
+        0.4 * max(0, 1 - abs(j - 5))
       : tilt;
     let yaw = atk ? -0.3 - u * 1.5 + (j >= 4 ? p * sweep : 0.3 * p) : -0.4;
     if (atk) {
@@ -2271,9 +2297,9 @@ function pack(id) {
   else colors(...profiles[i].slice(0, 5));
   const frames = [];
   for (let dir = 0; dir < 8; dir++)
-    for (let f = 0; f < (hero ? 18 : 16); f++) {
+    for (let f = 0; f < (hero ? 34 : 16); f++) {
       start(dir, hero ? 1 : 1.03);
-      if (hero) person(i, f);
+      if (hero) person(i, f < 32 ? f / 2 : f - 16);
       else foe(i, f);
       const out = finish();
       frames.push({ ...out, n: frames.length });
@@ -2323,7 +2349,7 @@ if (process.argv[2] === "proof") {
     for (let dir = 0; dir < 8; dir++)
       for (let [k, f] of [1, 10, 12, 15].entries()) {
         start(dir, scale);
-        if (hero) person(i, f);
+        if (hero) person(i, f < 32 ? f / 2 : f - 16);
         else foe(i, f);
         const q = finish();
         for (let j = 0; j < q.h; j++)

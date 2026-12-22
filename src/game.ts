@@ -1,3 +1,11 @@
+import {
+  armIndex,
+  armModes,
+  arsenal,
+  progress,
+  equipped,
+  type Arm,
+} from "./data";
 import { stages } from "./stages";
 import motions from "./data/motion.json";
 import db, {
@@ -32,6 +40,7 @@ export type Mob = V & {
   id: string;
   name: string;
   ai: string;
+  rank?: boolean;
   phase: number;
   hp: number;
   maxHp: number;
@@ -50,6 +59,7 @@ export type Mob = V & {
   age: number;
   hit: number;
   frozen: number;
+  freezeStart?: number; // Mob age at the first hit, preserved on refresh.
   slow: number;
   slowEnd: number;
   shield: number;
@@ -190,6 +200,11 @@ const minCycle: Record<string, number> = {
   unionEquinox: 11,
   unionSamsara: 9,
 };
+function weaponPower(id: string) {
+  const power: Record<string, number> = db.combat.weaponPower;
+  return power[id] ?? 1;
+}
+
 export class Run {
   x = 0;
   z = 0;
@@ -293,6 +308,10 @@ export class Run {
     deaths: 0,
     crit: 0,
     orbitKill: 0,
+    lights: 0,
+    chicken: 0,
+    rosary: 0,
+    clock: 0,
   };
 
   hits = 0;
@@ -304,12 +323,21 @@ export class Run {
   upgrades = 0;
   fast = false;
   clean = false;
-  won = false;
+  private survived = false;
+  private nextCascade = db.combat.finale.start;
+  private cascadeStep = 0;
+  private finaleProgress(t: number) {
+    const { start, peak } = db.combat.finale;
+    return min(1, max(0, (t - start) / (peak - start)));
+  }
   settled = false;
   rewards: string[] = [];
 
   seed: number;
   rng: () => number;
+  private aimRoll: () => number;
+  private nextSide: Record<string, number> = {};
+
   hero: (typeof roles)[number];
   map: (typeof maps)[number];
   role: number;
@@ -327,7 +355,7 @@ export class Run {
   nextNamed = 150;
   nextEvent = 135;
   eventIdx = 0;
-  nextReaper = 1080;
+  nextReaper = db.combat.survivalSeconds + 180;
   reaperWarn = false;
   reaperKills = 0;
   corridorCd = 0;
@@ -376,6 +404,8 @@ export class Run {
     const safeMap = cfg.map >= 0 && cfg.map < maps.length ? cfg.map : 0;
     this.cfg = { ...cfg, role: safeRole, map: safeMap };
     this.hero = roles[safeRole];
+    this.sidearm = equipped(save);
+    this.availableArms = arsenal.filter((w) => progress(save, w).open);
     this.role = [
       "ranger",
       "mage",
@@ -404,6 +434,7 @@ export class Run {
       cfg.salt,
     );
     this.rng = mulberry32(this.seed);
+    this.aimRoll = mulberry32(this.seed ^ 0x5321bc78);
 
     if (cfg.arc >= 0 && cfg.arc < arcs.length) {
       this.arcanas.push(cfg.arc);
@@ -486,6 +517,10 @@ export class Run {
     );
     this.raise(startW);
     this.raise(startP);
+    if (this.sidearm) {
+      this.raise(this.sidearm.id);
+      this.armReady[this.sidearm.id] = 1;
+    }
     this.hp = this.max;
 
     this.nextRelic = 30 + this.rng() * 25;
@@ -1018,6 +1053,7 @@ export class Run {
       entries.reduce((s, [, v]) => s + v.dmg, 0),
     );
     const specialLabels: Record<string, [string, number]> = {
+      cascade: ["星陨齐射", 12],
       burn: ["炽焰灼烧", 2],
       reflect: ["荆棘反伤", 111],
       corridor: ["时空裂隙（双环）", 119],
@@ -1028,13 +1064,16 @@ export class Run {
         const isUnion = this.unions.has(id) || !!U[id];
         const isEvo = this.evo.has(id);
         const sp = specialLabels[id];
-        const name = sp
-          ? sp[0]
-          : isUnion && U[id]
-            ? U[id].name
-            : isEvo && W[id]
-              ? W[id].evolveInto
-              : skillName(id);
+        const name =
+          id === this.sidearm?.id
+            ? this.sidearm.name
+            : sp
+              ? sp[0]
+              : isUnion && U[id]
+                ? U[id].name
+                : isEvo && W[id]
+                  ? W[id].evolveInto
+                  : skillName(id);
         const icon = sp ? sp[1] : skillIconIndex(id, isEvo || isUnion);
         const activeSecs = max(1, this.time - v.acquiredAt);
         return {
@@ -1051,6 +1090,8 @@ export class Run {
   }
 
   describeUpgrade(id: string): string {
+    const arm = armIndex.get(id);
+    if (arm) return this.armSummary(arm, this.n(id) + 1);
     const w = W[id];
     if (w) {
       const lv = this.n(id);
@@ -1061,7 +1102,7 @@ export class Run {
       const nl = lv + 1;
       const [base, inc, interval, short] = w.stats;
       const parts: string[] = [
-        `伤害 ${base + inc * lv} → ${base + inc * nl} (+${inc})`,
+        `伤害 ${+((base + inc * lv) * weaponPower(id)).toFixed(2)} → ${+((base + inc * nl) * weaponPower(id)).toFixed(2)} (+${+(inc * weaponPower(id)).toFixed(2)})`,
       ];
       if (short > 0) {
         const curCd = this.attackPeriod(id);
@@ -1107,6 +1148,11 @@ export class Run {
       } else if (id === "aura" || id === "thornRing" || id === "martyrHeart") {
         parts.push("光环覆盖半径扩大");
       }
+      if (
+        this.horizontal(id) &&
+        db.combat.sideRate[nl] !== db.combat.sideRate[lv]
+      )
+        parts.push("左右交替提速");
       if (nl === 8) parts.push("★ 满级就绪");
       return parts.join(" · ");
     }
@@ -1117,7 +1163,21 @@ export class Run {
 
   raise(id: string) {
     const prev = this.n(id);
-    if (prev >= (P[id]?.maxLevel ?? 8)) return;
+    const arm = armIndex.get(id);
+    if (prev >= (arm?.maxLevel ?? P[id]?.maxLevel ?? 8)) return;
+    if (arm) {
+      if (!prev) {
+        if (
+          !this.availableArms.includes(arm) ||
+          this.banished.has(id) ||
+          (arm !== this.sidearm && this.owned(false, true) >= 6)
+        )
+          return;
+        this.activeArms.push(arm);
+        this.trackWeapon(id);
+      }
+      this.armReady[id] = this.time;
+    }
     this.level[id] = prev + 1;
     // VS rule: upgrading an existing weapon resets its cooldown for immediate satisfaction
     if (W[id]) {
@@ -1171,7 +1231,11 @@ export class Run {
         !this.merged.has(w.id) &&
         (total || !this.evo.has(w.id)),
     ).length;
-    return activeW + (total ? this.unions.size : 0);
+    return (
+      activeW +
+      this.activeArms.filter((w) => w !== this.sidearm).length +
+      (total ? this.unions.size : 0)
+    );
   }
 
   private weightedPick<T extends { rarity: number }>(arr: T[]): T {
@@ -1203,6 +1267,22 @@ export class Run {
       else if (lv === 0 && canTakeNewW && allowed(this.save, w.id))
         pool.push({ id: w.id, rarity: w.rarity });
     }
+    // Bound the combined weight of new finds as the permanent collection grows.
+    const finds: Array<{ id: string; rarity: number }> = [];
+    let weight = 0;
+    for (const w of this.availableArms) {
+      if (this.banished.has(w.id)) continue;
+      const lv = this.n(w.id),
+        rarity = w.rarity ?? 50;
+      if (lv > 0 && lv < w.maxLevel)
+        pool.push({ id: w.id, rarity: max(60, rarity) * 1.4 });
+      else if (!lv && canTakeNewW) {
+        finds.push({ id: w.id, rarity });
+        weight += rarity;
+      }
+    }
+    const factor = 500 / max(500, weight);
+    for (const w of finds) pool.push({ id: w.id, rarity: w.rarity * factor });
     for (const p of passives) {
       if (this.banished.has(p.id) || this.save.sealed?.includes(p.id)) continue;
       const lv = this.n(p.id);
@@ -1524,6 +1604,9 @@ export class Run {
               !this.merged.has(w.id),
           )
           .map((w) => w.id),
+        ...this.activeArms
+          .filter((w) => this.n(w.id) < w.maxLevel)
+          .map((w) => w.id),
         ...passives
           .filter((p) => this.n(p.id) > 0 && this.n(p.id) < p.maxLevel)
           .map((p) => p.id),
@@ -1537,7 +1620,9 @@ export class Run {
           kind: "upgrade",
           id: pickId,
           name: `${skillName(pickId)} Lv.${this.n(pickId)}`,
-          desc: W[pickId]?.formula || P[pickId]?.perLevel || "强化提升",
+          desc: armIndex.has(pickId)
+            ? this.armSummary(armIndex.get(pickId)!, this.n(pickId))
+            : W[pickId]?.formula || P[pickId]?.perLevel || "强化提升",
           icon: skillIconIndex(pickId, false),
         });
         continue;
@@ -1587,7 +1672,9 @@ export class Run {
       m.push(this.pick(mods.filter((k) => !m.includes(k))));
     // P0-1: enemy toughness grows sublinearly and caps near 5× (was `1 + time/145`,
     // linear & unbounded — it outran player DPS and turned late game into a wall).
-    const hpMult = 1 + 4 * (1 - Math.exp(-this.time / 600));
+    const hpMult =
+      (1 + 4 * (1 - Math.exp(-this.time / 600))) *
+      (1 + db.combat.finale.healthBonus * this.finaleProgress(this.time));
     // Wave density already raises XP per minute.
     let hp =
       def.hp *
@@ -1732,6 +1819,7 @@ export class Run {
 
   kill(e: Mob, k: string) {
     if (e.tag === "light") {
+      this.stats.lights++;
       // Destructible Gothic Light Source (Candelabra / Brazier) — VS Light Source pickup table!
       const roll = this.rng() / (1 + this.luck * 0.45);
       const dropCode =
@@ -1801,7 +1889,7 @@ export class Run {
     this.effect(e, "kill", e.r);
 
     if (e.tag === "boss") {
-      this.won = true;
+      this.msg("中场首领已击败 · 坚守至 30:00");
       this.gold(220);
       return;
     }
@@ -2129,7 +2217,10 @@ export class Run {
     const mult = this.hero.id === "frostMage" ? 1.3 : 1;
     const wasFrozen = e.frozen > 0;
     e.frozen = max(e.frozen, dur * mult * (e.tag === "boss" ? 0.25 : 1));
-    if (!wasFrozen) this.stats.freeze++;
+    if (!wasFrozen) {
+      e.freezeStart = e.age;
+      this.stats.freeze++;
+    }
   }
 
   private index() {
@@ -2151,13 +2242,65 @@ export class Run {
       }
   }
 
+  horizontal(id: string) {
+    return (
+      W[id]?.kind === "melee" ||
+      id === "unionForge" ||
+      id === "bow" ||
+      id === "axe"
+    );
+  }
+
+  private side(id: string) {
+    return this.nextSide[id] ?? (this.facingLeft ? PI : 0);
+  }
+
+  get primaryFacing() {
+    return this.horizontal(this.activeMain)
+      ? this.side(this.activeMain)
+      : this.facingAngle;
+  }
+
+  private aim(id: string, fallback: number, level: number, evolved: boolean) {
+    if (this.horizontal(id)) return this.side(id);
+    if (id === "spear" || id === "unionEquinox") return this.aimRoll() * TAU;
+    if (id !== "frostStaff" && id !== "fireball") return fallback;
+    // Snapshot an in-range enemy at release. No homing or movement changes.
+    const range = min(
+      17.6 * this.durationMult * this.projSpeedMult,
+      evolved ? 23 : 15 + 0.72 * level,
+    );
+    let angle = fallback,
+      best = Infinity,
+      seen = 0;
+    this.near(this, range, (e) => {
+      if (e.tag === "light" || e.tag === "relic" || e.hidden > 0) return;
+      const d = dist(this, e);
+      if (id === "fireball" ? this.aimRoll() < 1 / ++seen : d < best) {
+        best = d;
+        angle = atan2(e.z - this.z, e.x - this.x);
+      }
+    });
+    return !isFinite(best) && id === "fireball" ? this.aimRoll() * TAU : angle;
+  }
+
   fire(p: V, id: string, a: number, n: number, dmg: number, bad = false) {
     const volley = new Set<Mob>();
     const l = this.n(id);
     const u = this.evo.has(id) || this.unions.has(id);
     for (let j = 0; j < n; j++) {
-      const angle =
-        a + (bad && n > 3 ? (TAU * j) / n : (j - (n - 1) * 0.5) * 0.14);
+      const horizontal = !bad && (id === "bow" || id === "axe");
+      const prism = !bad && (id === "spear" || id === "unionEquinox");
+      const lane = j - (n - 1) * 0.5;
+      // Keep a centre shot on the selected target even with an even projectile count.
+      const spread =
+        !bad && (id === "frostStaff" || id === "fireball")
+          ? (j % 2 ? 1 : -1) * Math.ceil(j / 2) * 0.11
+          : lane * 0.14;
+      const arc = prism && this.hasArc(1) ? PI : TAU;
+      const angle = horizontal
+        ? a
+        : a + ((bad && n > 3) || prism ? (arc * j) / n : spread);
       const life = bad
         ? 4
         : id === "axe"
@@ -2192,15 +2335,15 @@ export class Run {
       if (!bad) this.shots++;
       this.ammo.push({
         x: p.x,
-        z: p.z,
+        z: p.z + (horizontal ? lane * 0.32 : 0),
         id,
         a: angle,
         bad,
-        life,
-        total: life,
+        life: prism ? life * db.combat.prismRange : life,
+        total: prism ? life * db.combat.prismRange : life,
         damage: dmg,
-        left,
-        bounces,
+        left: left + (prism ? db.combat.prismPierce : 0),
+        bounces: bounces + (prism ? db.combat.prismBounces : 0),
         hit: new Map(),
         back: false,
         volley,
@@ -2208,11 +2351,12 @@ export class Run {
     }
   }
 
-  // STRICT MANUAL FACING DIRECTIONAL COMBAT (NO AUTO-AIM / NO AUTO-TURN!)
+  // Aim policies never overwrite player movement.
   get attackSpeed() {
     return 1 + 0.08 * this.n("cooldown");
   }
   get activeMain() {
+    if (!this.unions.size) return this.mainWeapon;
     return (
       [...this.unions].find(
         (id) => U[id].a === this.mainWeapon || U[id].b === this.mainWeapon,
@@ -2229,21 +2373,127 @@ export class Run {
   ) {
     const stats = W[id]?.stats;
     const base = stats ? stats[2] - stats[3] * n : (unionPeriod[id] ?? 0.5);
+    // One release is one side. Apply cadence before quantizing to simulation ticks.
+    const rate = this.horizontal(id)
+      ? (db.combat.sideRate[n] ?? 1) * (this.hasArc(1) ? 1.25 : 1)
+      : 1;
     const ticks = Math.max(
       Math.ceil((minCycle[id] ?? 15) * db.combat.cycleScale),
       Math.round(
-        (60 * db.combat.cycleScale * base * mult * max(0.4, 1 - bonus)) / speed,
+        (60 * db.combat.cycleScale * base * mult * max(0.4, 1 - bonus)) /
+          (speed * rate),
       ),
     );
     return ticks / 60;
   }
+  readonly sidearm: Arm | undefined;
+  readonly availableArms: Arm[];
+  readonly activeArms: Arm[] = [];
+  private armReady: Record<string, number> = {};
+  private armStats(w: Arm, lv: number) {
+    const rank = lv - 1;
+    return {
+      power: Math.round(w.power * (1 + rank * 0.22)),
+      interval: Math.round((w.interval * 100) / (1 + rank * 0.075)) * 0.01,
+      heal: 6 + rank * 2,
+      guard: (80 + rank * 6) / 100,
+    };
+  }
+  private armSummary(w: Arm, lv: number) {
+    const stats = this.armStats(w, lv);
+    const effect =
+      w.mode === "guard"
+        ? "无敌 " + stats.guard + " 秒"
+        : w.mode === "heal"
+          ? "恢复 " + stats.heal + " 点生命"
+          : armModes[w.mode] + " · " + stats.power + " 伤害";
+    return (
+      effect +
+      " · 基础间隔 " +
+      stats.interval.toFixed(2) +
+      " 秒 · 上限 " +
+      w.maxLevel +
+      " 级"
+    );
+  }
+  private useArm(w: Arm) {
+    const { id, mode } = w;
+    if (this.time < this.armReady[id]) return;
+    const { power, interval, heal, guard } = this.armStats(w, this.n(id));
+    this.armReady[id] =
+      this.time + (interval * this.cooldownMult) / this.attackSpeed;
+    if (mode === "heal") {
+      this.heal(heal);
+      this.effect(this, "healWave", 2);
+      return;
+    }
+    if (mode === "guard") {
+      this.inv = max(this.inv, guard);
+      this.effect(this, "block", 1);
+      return;
+    }
+    if (mode === "slash" || mode === "horizontal" || mode === "fan") {
+      const a = this.side(id);
+      this.nextSide[id] = a === 0 ? PI : 0;
+      if (mode === "slash") {
+        this.effect(this, "slash", 4, a, 1.2);
+        this.near(this, 5, (e) => {
+          if (
+            dist(this, e) <= 4 + e.r &&
+            cos(atan2(e.z - this.z, e.x - this.x) - a) >= cos(1.2)
+          )
+            this.hit(e, power, id);
+        });
+      } else this.fire(this, id, a, mode === "fan" ? 3 : 1, power);
+      return;
+    }
+    if (mode === "pulse") {
+      this.effect(this, "holyWave", 3.8);
+      this.near(this, 3.8, (e) => this.hit(e, power, id));
+      return;
+    }
+    if (mode === "scatter") {
+      const a = this.aimRoll() * TAU;
+      for (let i = 0; i < 3; i++) {
+        this.fire(this, id, a + (i * TAU) / 3, 1, power);
+        const shot = this.ammo[this.ammo.length - 1];
+        shot.left = 2;
+        shot.bounces = 1;
+      }
+      return;
+    }
+    const targets: Mob[] = [];
+    this.near(this, 14, (e) => {
+      if (e.tag !== "light" && e.tag !== "relic" && e.hidden <= 0)
+        targets.push(e);
+    });
+    if (!targets.length) {
+      this.armReady[id] = this.time + 0.2;
+      return;
+    }
+    if (mode === "bolt") {
+      for (let i = 0; i < 3 && targets.length; i++) {
+        const [e] = targets.splice(floor(this.aimRoll() * targets.length), 1);
+        this.effect(e, "bolt", 0.6);
+        this.hit(e, power, id);
+      }
+      return;
+    }
+    const target =
+      mode === "blast"
+        ? targets[floor(this.aimRoll() * targets.length)]
+        : targets.reduce((p, e) => (dist(this, e) < dist(this, p) ? e : p));
+    this.fire(this, id, atan2(target.z - this.z, target.x - this.x), 1, power);
+    if (mode === "pierce") this.ammo[this.ammo.length - 1].left = 5;
+  }
+
   private weapons(dt: number) {
     this.orbs = [];
     const area = this.areaMult;
     const extra = this.amountBonus;
     const cdMult = this.cooldownMult,
       speed = this.attackSpeed;
-    const face = this.facingAngle;
+    const facing = this.facingAngle;
 
     // Build list of active weapons (unmerged base/evolved weapons + active unions)
     const activeIds: string[] = [];
@@ -2269,7 +2519,7 @@ export class Run {
       const lb = this.lbBonus[id];
       const wArea = min(1.95, area * (1 + (lb?.area || 0)));
       const wExtra = extra + (lb?.amount || 0);
-      const dmg = (base + inc * n) * (1 + (lb?.might || 0));
+      const dmg = (base + inc * n) * (1 + (lb?.might || 0)) * weaponPower(id);
       const cooldown = this.attackPeriod(id, lb?.cd ?? 0, cdMult, speed);
 
       // Orbit weapons update every frame
@@ -2321,7 +2571,7 @@ export class Run {
             motions[this.cfg.role].wind / 1000,
             cooldown * 0.36,
           );
-          this.a = face;
+          this.a = this.primaryFacing;
         }
         this.wind = max(0, this.wind - dt);
         if (this.wind > 1e-8) continue;
@@ -2334,7 +2584,7 @@ export class Run {
           motions[this.cfg.role].recover / 1000,
           cooldown * 0.57,
         );
-        this.a = face;
+
         // NEVER overwrite this.facingLeft toward a monster!
         this.events.fire = true;
         this.events.weapon = id;
@@ -2343,9 +2593,12 @@ export class Run {
         if (!this.events.weapon) this.events.weapon = id;
       }
 
+      const face = this.aim(id, facing, n, u);
+      if (isMain) this.a = face;
+      const reverse = this.horizontal(id) ? (face === 0 ? PI : 0) : face + PI;
+      if (this.horizontal(id)) this.nextSide[id] = reverse;
       const dirs =
-        this.hasArc(1) && id !== "unionForge" ? [face, face + PI] : [face];
-      const swept = dirs.length > 1 ? new Set<Mob>() : null;
+        !this.horizontal(id) && this.hasArc(1) ? [face, reverse] : [face];
       let count = 0;
 
       switch (id) {
@@ -2364,10 +2617,13 @@ export class Run {
                 );
           const span =
             id === "unionForge"
-              ? PI
-              : (id === "bloodBlade" ? 0.71 : 0.83) +
-                0.06 * n +
-                (this.hasArc(10) && isMain ? 0.23 : 0);
+              ? 1.55
+              : min(
+                  1.55,
+                  (id === "bloodBlade" ? 1.08 : 1.12) +
+                    0.05 * n +
+                    (this.hasArc(10) && isMain ? 0.18 : 0),
+                );
           for (const dir of dirs) {
             this.effect(
               this,
@@ -2384,12 +2640,7 @@ export class Run {
             this.near(this, range + 1.6, (e) => {
               const b = atan2(e.z - this.z, e.x - this.x),
                 d = dist(e, this);
-              if (
-                !swept?.has(e) &&
-                d <= range + e.r &&
-                (d < 1.1 || cos(b - dir) >= cos(span))
-              ) {
-                swept?.add(e);
+              if (d <= range + e.r && cos(b - dir) >= cos(span)) {
                 this.hit(e, (dmg + 5 * this.n("edge")) * (u ? 1.4 : 1), id);
                 if (id === "unionForge") {
                   e.vuln = max(e.vuln, 0.25);
@@ -2414,7 +2665,7 @@ export class Run {
             8,
             (4.2 + 0.18 * n + 0.17 * this.n("edge")) * wArea,
           );
-          const span = 0.86 + 0.055 * n;
+          const span = 1.11 + 0.05 * n;
           for (const dir of dirs) {
             const impactPt = {
               x: this.x + cos(dir) * (range * 0.58),
@@ -2425,12 +2676,7 @@ export class Run {
             this.near(this, range + 1.4, (e) => {
               const b = atan2(e.z - this.z, e.x - this.x),
                 d = dist(e, this);
-              if (
-                !swept?.has(e) &&
-                d <= range + e.r &&
-                (d < 1.2 || cos(b - dir) >= cos(span))
-              ) {
-                swept?.add(e);
+              if (d <= range + e.r && cos(b - dir) >= cos(span)) {
                 this.hit(e, dmg * (u ? 1.35 : 1), id);
                 if (u) {
                   e.vuln = max(e.vuln, 0.25);
@@ -2453,19 +2699,15 @@ export class Run {
             6,
             (3.12 + 0.14 * n + 0.14 * this.n("edge")) * wArea,
           );
+          const span = db.combat.daggerSpan + 0.04 * n;
           const strikes = (n >= 7 ? 3 : n >= 4 ? 2 : 1) + wExtra;
           for (const dir of dirs) {
-            this.effect(this, "slash", range, dir, 0.55, isMain);
+            this.effect(this, "slash", range, dir, span, isMain);
             const hits: Mob[] = [];
             this.near(this, range + 1.0, (e) => {
               const b = atan2(e.z - this.z, e.x - this.x),
                 d = dist(e, this);
-              if (
-                !swept?.has(e) &&
-                d <= range + e.r &&
-                (d < 1.1 || cos(b - dir) >= cos(0.55))
-              ) {
-                swept?.add(e);
+              if (d <= range + e.r && cos(b - dir) >= cos(span)) {
                 hits.push(e);
               }
             });
@@ -2532,16 +2774,25 @@ export class Run {
         case "curseBrand": {
           const range = min(15, (8.6 + 0.42 * n) * wArea);
           const targets: Mob[] = [];
-          this.near(this, range, (e) => targets.push(e));
+          this.near(this, range, (e) => {
+            if (e.tag !== "light" && e.tag !== "relic" && e.hidden <= 0)
+              targets.push(e);
+          });
           const maxTargets =
             n +
             1 +
             wExtra +
             (u ? 2 : 0) +
             (id === "bolt" && this.has(4) ? 1 : 0);
-          for (const e of targets
-            .sort((p, q) => dist(p, this) - dist(q, this))
-            .slice(0, maxTargets)) {
+          const limit = min(targets.length, maxTargets);
+          if (id === "bolt") {
+            // Sample without replacement, leaving spawn and loot RNG untouched.
+            for (let j = 0; j < limit; j++) {
+              const k = j + floor(this.aimRoll() * (targets.length - j));
+              [targets[j], targets[k]] = [targets[k], targets[j]];
+            }
+          } else targets.sort((p, q) => dist(p, this) - dist(q, this));
+          for (const e of targets.slice(0, limit)) {
             this.effect(
               e,
               id === "bolt" ? "bolt" : "curseMark",
@@ -2586,7 +2837,7 @@ export class Run {
           break;
         }
         default: {
-          // Projectile & boomerang weapons strictly fire along player's facingAngle!
+          // Horizontal volleys use parallel lanes. Prisms spread around a random axis.
           const mainExtra = this.hasArc(10) && isMain ? 2 : 0;
           const num =
             (id === "bow" || id === "unionEquinox"
@@ -2603,6 +2854,7 @@ export class Run {
                     (u ? 2 : 0)
                   : 1) +
             wExtra +
+            (id === "spear" ? 2 : 0) +
             mainExtra;
           for (const dir of dirs) {
             this.fire(
@@ -2694,7 +2946,10 @@ export class Run {
         if (b.hit.size) this.pierce++;
         b.hit.set(e, this.time);
 
-        if (id === "fireball") {
+        if (armIndex.get(id)?.mode === "blast") {
+          this.effect(b, "fireWave", 2.1);
+          this.near(b, 2.1, (q) => this.hit(q, b.damage, id));
+        } else if (id === "fireball") {
           const n = this.n(id),
             r =
               (1.1 + 0.12 * n) *
@@ -2718,6 +2973,7 @@ export class Run {
             id,
           );
           b.volley.add(e);
+          if (armIndex.get(id)?.mode === "frost") this.freezeMob(e, 0.75);
 
           if (id === "frostStaff" || id === "unionEquinox") {
             e.slow = max(e.slow, 0.35);
@@ -2739,7 +2995,7 @@ export class Run {
 
         if (b.bounces > 0) {
           b.bounces--;
-          b.a += PI * (0.45 + this.rng() * 0.5);
+          b.a += PI * (0.45 + this.aimRoll() * 0.5);
         } else if (--b.left <= 0 && !(id === "axe" && u && !b.back)) {
           b.life = 0;
         }
@@ -2762,8 +3018,25 @@ export class Run {
   }
   getWaveSpec(t = this.time) {
     const base = this.getSpawnSpec(t);
+    const end = db.combat.finale;
+    if (t >= end.start) {
+      const p = this.finaleProgress(t);
+      const minute = floor(t / 60);
+      const surge = minute % 3 === 2 || t >= end.peak;
+      const factor = surge ? 1 : 0.86;
+      return {
+        cap: this.map.entityCap - 26,
+        interval: base.interval + (end.interval - base.interval) * p,
+        batch: Math.round(
+          (base.batch + (end.batch - base.batch) * p) *
+            factor *
+            Math.sqrt(this.stage.density),
+        ),
+        mobs: this.stage.mobs[12 + (minute % 5)],
+      };
+    }
     const minute = Math.min(17, floor(max(t, 0) / 60));
-    const pressure = t >= 1080 ? 1 : this.stage.pressure[minute] / 100;
+    const pressure = this.stage.pressure[minute] / 100;
     const scale =
       this.stage.density * pressure * (this.cfg.siege && t < 120 ? 2 : 1);
     const cap = min(this.map.entityCap - 26, Math.ceil(base.cap * scale));
@@ -2771,10 +3044,48 @@ export class Run {
       cap,
       interval: max(0.16, base.interval / sqrt(pressure)),
       batch: max(1, Math.round((base.batch * scale) / sqrt(pressure))),
-      mobs: this.stage.mobs[t >= 1080 ? 16 : minute],
+      mobs: this.stage.mobs[minute],
     };
   }
 
+  // Distribute strikes around the player, one living target per angular sector.
+  private cascade() {
+    if (this.time < this.nextCascade) return;
+    const p = this.finaleProgress(this.time);
+    if (!this.cascadeStep) this.msg("星陨齐射觉醒 · 持续轰击周围敌群");
+    this.nextCascade = this.time + 0.66 - 0.52 * p;
+    const count = 3 + floor(p * 6),
+      phase = this.cascadeStep++ * 2.4;
+    const targets: Mob[] = [];
+    const radius = 5 + ((this.cascadeStep * 7) % 10);
+    for (const e of this.en) {
+      if (e.hp <= 0 || e.hidden > 0 || e.tag === "light" || e.tag === "relic")
+        continue;
+      const d = dist(this, e);
+      if (d > 23) continue;
+      const index = floor(
+        (((((atan2(e.z - this.z, e.x - this.x) - phase) % TAU) + TAU) % TAU) *
+          count) /
+          TAU,
+      );
+      const last = targets[index];
+      if (!last || abs(d - radius) < abs(dist(this, last) - radius))
+        targets[index] = e;
+    }
+    targets.forEach((e, i) => {
+      const kind = (i + this.cascadeStep) % 4;
+      const r = kind === 0 ? 2.4 : 3.1;
+      this.effect(e, ["bolt", "fireWave", "iceFall", "holyWave"][kind], r);
+      this.effect(e, "starfall", r, kind);
+      this.near(e, r, (q) => {
+        this.hit(
+          q,
+          [12, 30, 22, 46][kind] + min(80, this.lv) * 0.15,
+          "cascade",
+        );
+      });
+    });
+  }
   private assault(idx: number) {
     const map = this.cfg.map,
       alt = idx % 2,
@@ -2875,6 +3186,7 @@ export class Run {
       const local = this.pool.filter((f) =>
         spec.mobs.includes(String(this.map.enemies.indexOf(f.id))),
       );
+      const finale = this.finaleProgress(t);
       const lane = this.cfg.map === 1 || this.cfg.map === 3;
       for (let j = 0; j < spec.batch && this.en.length < spec.cap; j++) {
         const mob = this.pick(
@@ -2885,12 +3197,24 @@ export class Run {
             (this.rng() < 0.5 ? PI : 0) +
             (this.rng() - 0.5) * 1.15
           : this.rng() * TAU;
-        this.spawn(
+        const mass =
+          finale > 0 && j < Math.round(spec.batch * sqrt(finale) * 0.94);
+        const e = this.spawn(
           mob.id,
           a,
-          19 + this.rng() * 7,
-          t >= 45 && this.rng() < min(0.08, 0.015 + 0.005 * T) ? "elite" : "",
+          mass ? 15 + this.rng() * 8 : 19 + this.rng() * 7,
+          !mass && t >= 45 && this.rng() < min(0.08, 0.015 + 0.005 * T)
+            ? "elite"
+            : "",
         );
+        // Slow front ranks stay visible while faster flankers break through.
+        if (mass) {
+          e.ai = "追踪";
+          e.speed = db.combat.finale.driftSpeed + this.rng() * 1.6;
+          e.xp = 1;
+          e.rank = true;
+          e.hp = e.maxHp = max(350, e.maxHp) * (1 + finale * 1.6);
+        }
       }
     }
     if (t >= this.nextEvent - 4 && t < this.nextEvent && !this.eventWarn) {
@@ -3016,10 +3340,10 @@ export class Run {
         "boss",
         this.cfg.map,
       );
-      this.msg(this.map.boss + " · 可选征服");
+      this.msg(this.map.boss + " · 中场挑战");
     }
 
-    // 18:00+ Endless Endgame Reaper Challenge (VS Red Death counterpart!)
+    // 33:00+ Endless Endgame Reaper Challenge (VS Red Death counterpart!)
     if (!this.reaperWarn && t >= this.nextReaper - 10) {
       this.reaperWarn = true;
       this.msg("☠ 终焉钟声 · 十秒后【烬夜死神】降临！");
@@ -3237,7 +3561,8 @@ export class Run {
         ? d > 6
           ? 7.8
           : 3.6
-        : e.speed + (e.speed ? this.time * 0.007 : 0);
+        : e.speed + (e.speed && !e.rank ? min(1080, this.time) * 0.007 : 0);
+    if (e.rank && d > 17) speed += min(10, (d - 17) * 1.5);
     speed *= this.enemyPace;
     if (this.cfg.inverse) speed *= 1 + 0.005 * this.T;
     if (e.mods.includes("迅捷")) speed *= 1.35;
@@ -3363,6 +3688,7 @@ export class Run {
           this.msg("聚魂磁铁 · 吸附全图晶石与金币");
         }
         if (n === -5) {
+          this.stats.clock++;
           for (const e of this.en) this.freezeMob(e, 3.5);
           this.msg("时滞之钟 · 冻结全场 3.5 秒");
         }
@@ -3386,11 +3712,13 @@ export class Run {
           }
         }
         if (n === -9) {
+          this.stats.chicken++;
           this.heal(40);
           this.inv = max(this.inv, 1);
           this.msg("灰烬鸡腿 · 恢复 40 生命");
         }
         if (n === -10) {
+          this.stats.rosary++;
           this.effect(this, "ring", 22);
           for (const e of this.en) {
             if (e.tag === "relic") continue;
@@ -3716,7 +4044,9 @@ export class Run {
       return;
     }
 
+    this.cascade();
     this.weapons(dt);
+    for (const w of this.activeArms) this.useArm(w);
     this.bullets(dt);
 
     this.marks = this.marks.filter((m) => {
@@ -3755,9 +4085,10 @@ export class Run {
     }
 
     if (this.time >= 600 && this.hits === 0) this.clean = true;
-    if (this.won) {
+    if (!this.survived && this.time + 1e-7 >= db.combat.survivalSeconds) {
+      this.time = db.combat.survivalSeconds;
       this.state = "conquered";
-      this.won = false;
+      this.survived = true;
       return;
     }
 
@@ -3791,7 +4122,7 @@ export class Run {
   }
 
   get conquered() {
-    return !!this.boss && this.boss.hp <= 0;
+    return this.survived;
   }
 
   evacuate() {
@@ -3802,6 +4133,7 @@ export class Run {
   settle() {
     if (this.settled) return;
     this.settled = true;
+    const locked = arsenal.filter((w) => !progress(this.save, w).open);
     const s = this.save,
       i = this.cfg.map,
       t = this.time,
@@ -3825,6 +4157,17 @@ export class Run {
     s.stones = this.stones;
     for (const k of Object.keys(m) as (keyof typeof m)[]) m[k] += this.stats[k];
 
+    s.bestLevel = max(s.bestLevel, this.lv);
+    const obtained = locked.filter((w) => progress(s, w).open);
+    if (obtained.length)
+      this.rewards.push(
+        "武器库 · " +
+          obtained
+            .slice(0, 3)
+            .map((w) => w.name)
+            .join("、") +
+          (obtained.length > 3 ? " 等 " + obtained.length + " 件" : ""),
+      );
     // Record discovered Collection entries (evolutions, unions, gear, hidden relics)
     const markSeen = (key: string) => {
       if (!s.done.includes(key)) s.done.push(key);
