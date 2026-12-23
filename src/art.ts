@@ -1095,7 +1095,12 @@ function drawVsSlotBar(r: Run, x0: number, y0: number, slotSize: number) {
   const gap = 2;
   const weaponIds = [
     ...Object.keys(r.level).filter(
-      (id) => (W[id] || armIndex.has(id)) && !r.merged.has(id),
+      (id) =>
+        (W[id] || armIndex.has(id)) &&
+        !["selector", "familiar"].includes(
+          armIndex.get(id)?.spec?.archetype || "",
+        ) &&
+        !r.merged.has(id),
     ),
     ...Array.from(r.unions),
   ].slice(0, 8);
@@ -1271,7 +1276,7 @@ function paintActor(
           "#609aca44",
           "#ed591c38",
           "#7741be40",
-          "#fff6e0c8",
+          "#ffffff",
           "#dc143c5c",
           "#ff0808ea",
         ][tone],
@@ -1281,6 +1286,95 @@ function paintActor(
     stamps.set(key, image);
   }
   ctx.drawImage(image, left, top, width, height);
+}
+function breakActor(
+  id: number,
+  facing: number,
+  frame: number,
+  x: number,
+  y: number,
+  scale: number,
+  age: number,
+  dense: boolean,
+) {
+  if (age < 0.067) {
+    paintActor(id, facing, frame, x, y, scale, "flash");
+    return;
+  }
+  const t = Math.min(1, (age - 0.067) / 0.35),
+    [u, v, w, h, dx, dy] = frames[id][16 * octant(facing) + frame];
+  const alpha = ctx.globalAlpha;
+  ctx.globalAlpha *= vfxPrefs.opacity * Math.min(1, (1 - t) * 2);
+  const n = scale > 0.45 ? 5 : dense ? 2 : 4;
+  for (let i = 0; i < n * n; i++) {
+    const col = i % n,
+      row = floor(i / n),
+      l = floor((w * col) / n),
+      top = floor((h * row) / n),
+      sw = floor((w * (col + 1)) / n) - l,
+      sh = floor((h * (row + 1)) / n) - top;
+    const a =
+      atan2(row - (n - 1) / 2, col - (n - 1) / 2) + 0.38 * sin(i * 13 + id);
+    const speed = (10 + ((i * 17 + id) % 16)) * (0.8 + scale);
+    const X = x + (dx + l) * scale + cos(a) * speed * t,
+      Y =
+        y +
+        (dy + top) * scale +
+        sin(a) * speed * t * 0.72 -
+        23 * t +
+        38 * t * t;
+    const k = scale * (1 - 0.65 * t);
+    ctx.drawImage(
+      actors[id],
+      u + l,
+      v + top,
+      sw,
+      sh,
+      Math.round(X),
+      Math.round(Y),
+      Math.max(1, Math.round(sw * k)),
+      Math.max(1, Math.round(sh * k)),
+    );
+    if (i % 3 === 0 && t < 0.6)
+      rect(X, Y, 1.5, 1.5, t < 0.22 ? "#fffce3" : "#d8ae70");
+  }
+  ctx.globalAlpha = alpha;
+}
+function sprayBlood(x: number, y: number, dir: number, t: number) {
+  if (t < 0 || t >= 1) return;
+  const alpha = ctx.globalAlpha;
+  ctx.globalAlpha *= vfxPrefs.opacity * Math.min(1, (1 - t) * 2.4);
+  for (let j = 0; j < 88; j++) {
+    const a = dir + (j % 3 === 0 ? j * 2.4 : sin(j * 13.1) * 1.2);
+    const speed = 15 + ((j * 17) % 47);
+    const d = speed * (1 - (1 - t) ** 3);
+    const X = x + cos(a) * d,
+      Y = y - 4 + sin(a) * d * 0.68 - (12 + (j % 25)) * t + 66 * t * t;
+    const size = j % 6 === 0 ? 2.8 : j % 3 === 0 ? 1.8 : 1.1;
+    const color = j % 5 === 0 ? "#8a071b" : j % 2 ? "#ff2618" : "#d60617";
+    if (j % 4 === 0 && t < 0.36)
+      rect(X - 3 * cos(a), Y - 2 * sin(a), size, size, "#a50915");
+    rect(X, Y, size, size, color);
+  }
+  ctx.globalAlpha = alpha;
+}
+function chestBadge(x: number, y: number, tier?: string) {
+  const c =
+    tier === "bronze"
+      ? "#ed9357"
+      : tier === "gold"
+        ? "#ffdd38"
+        : tier === "multi"
+          ? "#78ffff"
+          : "#edf6ff";
+  glow(x, y, 16, c + "55");
+  drawItemSlot(14, x, y, 20);
+  for (let j = 0; j < (tier === "multi" ? 3 : 1); j++) {
+    const dx = x + (tier === "multi" ? (j - 1) * 6 : 0);
+    rect(dx - 3, y - 14, 6, 6, "#211426");
+    rect(dx - 2, y - 13, 4, 4, c);
+    rect(dx - 1, y - 13, 2, 1, "#ffffff");
+  }
 }
 function biomeTintMode(id: string) {
   if (/ice|frost|snow/i.test(id)) return "ice";
@@ -1537,6 +1631,8 @@ function fieldScene(r: Run, moving: boolean) {
     ox = Math.round(x - r.x * s),
     oy = Math.round(y - r.z * s);
 
+  r.viewX = W_PX / (2 * s);
+  r.viewZ = H_PX / (2 * s);
   const skin = getBiomeSkin(r.cfg.map);
   for (let i = ((ox - 192) % 384) - 384; i < W_PX; i += 384)
     for (let j = ((oy - 192) % 384) - 384; j < H_PX; j += 384)
@@ -1706,6 +1802,109 @@ function fieldScene(r: Run, moving: boolean) {
     }
   }
 
+  if (r.shieldReady) {
+    drawZone("ice", x, y, 1.15 * s, 1);
+    for (let i = 0; i < r.shieldCharges; i++)
+      rect(x - 2 * r.shieldCharges + 4 * i, y - 19, 3, 3, "#91f4ff");
+  }
+  for (const p of r.arsenalCombat.pets) {
+    if (p.down > 0) continue;
+    const fx = Math.round(ox + p.x * s),
+      fy = Math.round(oy + p.z * s) - 5 + Math.round(2 * Math.sin(r.time * 6)),
+      color = p.inv > 0.52 ? "#ffffff" : p.info.color;
+    rect(fx - 8, fy + 8, 16, 2, "#121326");
+    rect(fx - 8, fy + 8, (16 * p.hp) / p.maxHp, 2, "#5ce8a3");
+    glow(fx, fy, 14, color + "77");
+    const shape = [
+      "0246642",
+      "1246643",
+      "2166642",
+      "5046645",
+      "0136631",
+      "1366631",
+      "6026626",
+      "0126630",
+      "6426646",
+      "0036630",
+    ][Number(p.info.id.slice(4))];
+    for (let j = 0; j < 7; j++) {
+      const h = Number(shape[j]);
+      if (!h) continue;
+      const x = fx - 7 + j * 2,
+        y = fy + 5 - h * 2;
+      rect(x - 1, y - 1, 4, 2 * h + 2, "#24172d");
+      rect(x, y, 2, h * 2, color);
+      rect(x, y, 2, 2, "#fffacd");
+    }
+    rect(fx - 3, fy - 2, 2, 3, "#261735");
+    rect(fx + 2, fy - 2, 2, 3, "#261735");
+  }
+  for (const q of r.arsenalCombat.fields) {
+    const arm = armIndex.get(q.id)!;
+    const px = Math.round(ox + q.x * s),
+      py = Math.round(oy + q.z * s);
+    if (q.kind === "scuffle") {
+      for (let j = 0; j < 14; j++) {
+        const a = j * 2.4 + r.time * 7,
+          rad = q.r * s * (0.4 + 0.45 * Math.sin(j * 45 + r.time * 5));
+        const x = px + rad * Math.cos(a),
+          y = py + rad * Math.sin(a);
+        rect(x - 4, y - 3, 9, 7, j % 3 ? "#d9c8baae" : "#fff4cfcc");
+        rect(x + 1, y - 5, 4, 3, "#fff4cf");
+      }
+      continue;
+    }
+    if (q.kind === "cat") {
+      const c = q.frozen && q.frozen > 0 ? "#81dbff" : "#443252",
+        dir = Math.cos(q.a) > 0 ? 1 : -1;
+      rect(px - 6, py - 3, 12, 7, c);
+      rect(px + dir * 5 - 4, py - 6, 8, 7, c);
+      for (const i of [-1, 1]) {
+        rect(px + dir * 5 + i * 3 - 1, py - 8, 2, 3, c);
+        rect(
+          px + i * 4,
+          py + 3,
+          2,
+          2 + Number(Math.sin(r.time * 16) * i > 0),
+          c,
+        );
+      }
+      rect(px + dir * 6 - 1, py - 4, 3, 2, "#ffe866");
+      rect(px - dir * 7 - 1, py - 6, 2, 6, c);
+      continue;
+    }
+    if (["orbit", "pet"].includes(arm.spec!.archetype) || q.kind === "saw") {
+      glow(px, py, 11, "#ffc25c66");
+      ctx.drawImage(
+        arsenalSheet,
+        (arm.icon % 19) * 32,
+        floor(arm.icon / 19) * 32,
+        32,
+        32,
+        px - 8,
+        py - 8,
+        16,
+        16,
+      );
+    } else
+      drawZone(
+        [
+          "ice",
+          "mirage",
+          "water",
+          "bubbles",
+          "moon",
+          "heal",
+          "follow",
+        ].includes(q.kind)
+          ? "ice"
+          : "fire",
+        px,
+        py,
+        r.arsenalCombat.radius(q) * s,
+        q.life,
+      );
+  }
   // Hazard / fire / ice zones
   for (const q of r.zones)
     drawZone(q.type, ox + q.x * s, oy + q.z * s, q.r * s, q.life);
@@ -1714,8 +1913,7 @@ function fieldScene(r: Run, moving: boolean) {
   for (const c of r.chests) {
     const dx = Math.round(ox + c.x * s),
       dy = Math.round(oy + c.z * s);
-    glow(dx, dy, 18, "#ffcf4a55");
-    drawItemSlot(14, dx, dy, 20);
+    chestBadge(dx, dy, c.tier);
     drawOffscreenPointer(r.x, r.z, c.x, c.z, s, "#ffdb77");
     if (r.en.some((q) => q.guard === c.id))
       rect(dx - 5, dy - 14, 10, 3, "#e93930");
@@ -1741,10 +1939,13 @@ function fieldScene(r: Run, moving: boolean) {
   }
 
   // Enemies, Relics & Destructible Light Sources (100% crisp pixel sprites!)
-  for (const e of r.en) {
+  for (let i = 0; i < r.en.length + r.fragments.length; i++) {
+    const death = i >= r.en.length ? r.fragments[i - r.en.length] : undefined,
+      e = death ? death.mob : r.en[i];
+    if (!death && e.hp <= 0) continue;
     const X = Math.round(ox + e.x * s),
       Y = Math.round(oy + e.z * s);
-    if (e.hidden > 0) continue;
+    if (!death && e.hidden > 0) continue;
 
     if (e.tag === "light") {
       if (X < -28 || X > W_PX + 28 || Y < -28 || Y > H_PX + 28) continue;
@@ -1858,9 +2059,22 @@ function fieldScene(r: Run, moving: boolean) {
                     ? 0.38
                     : 0.32;
     const base = major ? 24 : elite ? 16 : group === 1 ? 9 : 12;
+    if (death) {
+      breakActor(
+        row + 22,
+        facing,
+        frame,
+        X,
+        Y + base,
+        scale,
+        r.time - death.at,
+        r.fragments.length > 24,
+      );
+      continue;
+    }
     if (e.tag === "reaper") glow(X, Y + 4, 30, "#dc143c66");
     const actorTint =
-      e.hit > 0.035
+      e.hit > 0.022
         ? "flash"
         : e.tag === "reaper"
           ? "reaper"
@@ -1889,6 +2103,8 @@ function fieldScene(r: Run, moving: boolean) {
         );
     }
     const recoil = e.hit > 0 ? (major ? 1 : 3) * sin((e.hit / 0.09) * PI) : 0;
+    if (actorTint === "flash" && r.en.length < 250 && vfxPrefs.opacity > 0.3)
+      glow(X, Y, base * 1.3, "#dcffff77");
     paintActor(
       row + 22,
       facing,
@@ -1986,8 +2202,16 @@ function fieldScene(r: Run, moving: boolean) {
     } else if (d.n === -1) drawItemSlot(3, dx, dy, 15);
     else if (d.n === -2) drawItemSlot(4, dx, dy, 12);
     else if (d.n === -3) drawItemSlot(5, dx, dy, 16);
-    else if (d.n === -4) drawItemSlot(6, dx, dy, 16);
-    else if (d.n === -5) drawItemSlot(7, dx, dy, 16);
+    else if (d.n === -4) {
+      if (r.tuna.completed.length) {
+        glow(dx, dy, 19, "#49eaffaa");
+        for (let j = 0; j < 8; j++) {
+          const a = r.time * 4 + j * 0.785;
+          rect(dx + 11 * Math.cos(a), dy + 11 * Math.sin(a), 2, 2, "#83faff");
+        }
+      }
+      drawItemSlot(6, dx, dy, 16);
+    } else if (d.n === -5) drawItemSlot(7, dx, dy, 16);
     else if (d.n === -6) drawItemSlot(8, dx, dy, 16);
     else if (d.n === -7) drawItemSlot(9, dx, dy, 16);
     else if (d.n === -9) drawItemSlot(10, dx, dy, 16);
@@ -1995,8 +2219,10 @@ function fieldScene(r: Run, moving: boolean) {
       glow(dx, dy, 14, "#fff2aa66");
       drawItemSlot(11, dx, dy, 16);
     } else if (d.n === -11) {
-      glow(dx, dy, 16, "#ffd24d66");
-      drawItemSlot(14, dx, dy, 20);
+      chestBadge(dx, dy, d.tier);
+    } else if (d.n === -16) {
+      glow(dx, dy, 17, "#ffdd6688");
+      drawSkillAtlasIcon(ctx, d.item, dx - 10, dy - 10, 20, 20);
     } else if (d.n === -12) {
       glow(dx, dy, 20, "#b864ff88");
       drawItemSlot(15, dx, dy, 20);
@@ -2052,10 +2278,40 @@ function fieldScene(r: Run, moving: boolean) {
         : "#da2222",
   );
 
+  const flash = r.arsenalCombat.glimmer;
+  if (flash && flash.until > r.time) {
+    const yy = y - 32 - Math.floor((1 + r.time - flash.until) * 6);
+    if (r.time >= flash.release && r.time < flash.release + 0.15) {
+      const t = (r.time - flash.release) / 0.15;
+      for (let j = 0; j < 8; j++)
+        rect(
+          x + cos((j * PI) / 4) * (8 + 20 * t),
+          y + sin((j * PI) / 4) * (8 + 20 * t),
+          2,
+          2,
+          "#ffde66",
+        );
+    }
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.font = "bold 11px sans-serif";
+    ctx.fillStyle = "#251629";
+    ctx.fillText(flash.name, x + 1, yy + 1);
+    ctx.fillStyle = "#ffec8a";
+    ctx.fillText(flash.name, x, yy);
+    if (flash.first && r.time < flash.release + 0.12) {
+      glow(x, yy - 19, 13, "#ffe65b99");
+      rect(x - 4, yy - 23, 8, 7, "#ffdf55");
+      rect(x - 2, yy - 16, 4, 3, "#fff2bc");
+      rect(x - 2, yy - 22, 2, 3, "#fff");
+    }
+    ctx.restore();
+  }
   const signature = signatures[r.cfg.role],
     main = r.activeMain;
   // Projectiles (enemy bullets always render at 100% visibility!)
   for (const b of r.ammo) {
+    if (b.delay && b.delay > 0) continue;
     const X = ox + b.x * s,
       Y = oy + b.z * s;
 
@@ -2077,12 +2333,19 @@ function fieldScene(r: Run, moving: boolean) {
         : enhanced || b.id === "spear"
           ? 1
           : 0;
-    const arm = armIndex.get(b.id);
+    const arm = armIndex.get(b.form ?? b.id);
     if (arm) {
       const idx = arm.icon;
       ctx.save();
       ctx.translate(Math.round(X), Math.round(Y));
-      ctx.rotate(b.a + PI / 4);
+      ctx.rotate(
+        b.a +
+          PI / 4 +
+          (["spin", "upward", "axe"].includes(arm.spec?.trait || "")
+            ? r.time * 13
+            : 0),
+      );
+      if (b.size) ctx.scale(b.size, b.size);
       ctx.drawImage(
         arsenalSheet,
         (idx % 19) * 32,
@@ -2108,6 +2371,10 @@ function fieldScene(r: Run, moving: boolean) {
   }
   ctx.globalAlpha = 1;
 
+  if (r.bloodSpray) {
+    const q = r.bloodSpray;
+    sprayBlood(ox + q.x * s, oy + q.z * s, q.dir, (r.time - q.at) / 0.45);
+  }
   // Visual effects (hardware-accelerated crescent paths — >95% faster under 760-mob load!)
   for (const f of r.fx) {
     const X = ox + f.x * s,
@@ -2176,26 +2443,6 @@ function fieldScene(r: Run, moving: boolean) {
     } else if (f.type === "contact") {
       if (f.primary && p < 0.45) glow(X, Y, 10, signature.color + "99");
       burst(f.r, X, Y, p, f.r === 2 ? 48 : 32, 0.85, f.r < 3 ? f.a : 0);
-    } else if (f.type === "wound" || f.type === "kill") {
-      const wound = f.type === "wound";
-      const count = wound ? 52 : 11;
-      for (let j = 0; j < count; j++) {
-        const a = j * 2.4 + f.x,
-          d = (wound ? 44 : 18) * Math.sqrt(p) * (0.33 + ((j * 17) % 31) / 43);
-        rect(
-          X + cos(a) * d,
-          Y + sin(a) * d * 0.78 + p * p * 12,
-          1 + (j % 2),
-          1 + (j % 2),
-          wound
-            ? j % 2
-              ? "#ec1b12"
-              : "#a00b12"
-            : j % 4
-              ? "#241924"
-              : "#a7c3c6",
-        );
-      }
     } else if (f.type === "starfall") {
       const k = f.a,
         rad = f.r * s;

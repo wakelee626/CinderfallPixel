@@ -273,7 +273,7 @@ for (const w of weapons) {
     r.can(w.id),
     `Weapon ${w.id} should be evolvable with Lv.1 ${w.evolveWith}`,
   );
-  r.openChest();
+  r.openChest("silver");
   assert(r.evo.has(w.id), `Chest should evolve ${w.id}`);
   assert.equal(r.n(w.id), 1);
   assert.equal(
@@ -294,7 +294,7 @@ for (const u of unions) {
   r.evo.add(u.b);
   assert.equal(r.owned(false, true), 2);
   assert(r.canUnion(u.id));
-  r.openChest();
+  r.openChest("silver");
   assert(r.unions.has(u.id), `Chest should forge union ${u.id}`);
   assert(r.merged.has(u.a) && r.merged.has(u.b));
   assert.equal(
@@ -747,7 +747,7 @@ for (let map = 0; map < 5; map++) {
   r.lv = 3;
   for (let i = 0; i < 100; i++) assert(!r.candidates().includes("aura"));
   r.rng = () => 0.99;
-  r.openChest();
+  r.openChest("silver");
   assert.equal(r.n("sword"), 1);
   const item = r.stageItems[0];
   r.level[item.id] = P[item.id].maxLevel;
@@ -1166,7 +1166,16 @@ console.log(
   assert.equal(r.n(w.id), w.maxLevel);
   assert.equal(r.activeArms.length, 5);
   assert(r.armStats(w, w.maxLevel).power > before.power);
-  assert(r.armStats(w, w.maxLevel).interval < before.interval);
+  assert.equal(w.id, "archive-whip");
+  assert.equal(r.armStats(w, w.maxLevel).interval, 1.35);
+  assert.equal(before.interval, 1.35);
+  const wand = arsenal.find((a) => a.id === "archive-magic-wand");
+  assert(
+    r.armStats(wand, wand.maxLevel).interval < r.armStats(wand, 1).interval,
+  );
+  assert(
+    r.armStats({ ...w, spec: undefined }, w.maxLevel).interval < w.interval,
+  );
   r.banished.add(open[1].id);
   const after = rolls();
   assert(!after.has(w.id) && !after.has(open[1].id));
@@ -1205,3 +1214,428 @@ for (let map = 0; map < 5; map++) {
   assert(r.conquered && r.state === "conquered" && r.time === 1800);
 }
 console.log("Final waves and survival victory verified on all five maps");
+
+// Exercise the public acquisition path, then simulate casts without main-weapon interference.
+{
+  const trial = (key) => {
+    const save = fresh();
+    save.wins = [0, 1, 2, 3, 4];
+    save.bestLevel = 999;
+    save.best.fill(99999);
+    save.times.fill(2000);
+    for (const k in save.stats) save.stats[k] = 1e6;
+    save.sidearm = "archive-" + key;
+    const r = new Run(
+      { role: 0, map: 0, arc: -1, diff: 0, salt: "arsenal" },
+      save,
+    );
+    assert.equal(r.sidearm?.id, save.sidearm);
+    r.en = [];
+    r.time = 2;
+    return r;
+  };
+  const enemy = (r, x = 2, z = 0) => {
+    const e = r.spawn("armor", 0, 0, "", -1, { x, z });
+    e.hp = 1e6;
+    r.index();
+    return e;
+  };
+  const cast = (r) => r.useArm(r.sidearm);
+  const ids = new Set();
+  for (const w of arsenal) {
+    assert(w.spec?.text, w.id);
+    ids.add(w.spec.archetype);
+    const r = trial(w.id.slice(8));
+    if (w.spec.archetype === "familiar") {
+      r.step(1 / 60, 0, 0);
+      assert.equal(r.choices.length, 10);
+      continue;
+    }
+    if (w.spec.archetype === "selector") {
+      r.step(1 / 60, 0, 0);
+      assert.equal(r.selector, w);
+      assert.equal(r.state, "upgrade");
+      assert(r.choices.length, w.id);
+      assert(
+        !r.skipChoices() && !r.rerollChoices() && !r.banishChoice(r.choices[0]),
+      );
+      for (const id of r.choices) {
+        const a = arsenal.find((o) => o.id === id);
+        if (w.spec.trait === "passive")
+          assert(passives.some((p) => p.id === id));
+        else if (w.spec.trait === "tuna")
+          assert.equal(a.spec.archetype, "tuna");
+        else if (a) assert(a.belongsTo.includes(w.spec.trait));
+        else assert(w.spec.trait === "Candybox" && W[id]);
+      }
+      const choice = r.choices[0],
+        slots = r.owned(false, true);
+      r.choose(choice);
+      assert.equal(r.n(choice), 1);
+      assert.equal(r.owned(false, true), slots);
+      assert.equal(r.state, "play");
+      if (w.spec.trait === "tuna") {
+        for (let j = 1; j < 6; j++) r.raise(choice);
+        r.step(1 / 60, 0, 0);
+        assert(!r.selector);
+        r.openChest("silver");
+        r.state = "play";
+        r.step(1 / 60, 0, 0);
+        assert.equal(r.selector, w);
+        const swap = r.choices[1];
+        r.choose(swap);
+        assert.equal(r.n(choice), 0);
+        assert.equal(r.n(swap), 1);
+        assert.equal(r.activeArms.length, 1);
+      }
+      continue;
+    }
+    for (let i = 0; i < 8; i++)
+      enemy(
+        r,
+        2 * Math.cos((i * Math.PI) / 4),
+        2 * Math.sin((i * Math.PI) / 4),
+      );
+    r.facingAngle = 0.21;
+    r.facingLeft = false;
+    r.moving = true;
+    for (let i = 0; i < 150; i++) {
+      if (i === 50) {
+        r.hits++;
+        r.hurtFlash = 0.3;
+        r.moving = false;
+      }
+      if (i % 30 === 0) r.armReady[w.id] = 0;
+      r.arsenalCombat.update(1 / 60);
+      cast(r);
+      r.bullets(1 / 60);
+      r.time += 1 / 60;
+      assert(
+        r.en.every((e) => Number.isFinite(e.hp + e.x + e.z)) &&
+          [...r.ammo, ...r.arsenalCombat.fields].every((q) =>
+            Number.isFinite(q.x + q.z + q.life + q.damage),
+          ),
+        w.id,
+      );
+    }
+    assert.equal(r.facingAngle, 0.21, w.id);
+    assert(!r.facingLeft, w.id);
+    assert(
+      r.arsenalCombat.casts[w.id] ||
+        [
+          "heal",
+          "shield",
+          "buff",
+          "freeze",
+          "teleport",
+          "erase",
+          "familiar",
+        ].includes(w.spec.archetype),
+      w.id,
+    );
+  }
+  const extra = trial("arma-dio");
+  for (const p of passives.slice(0, 6)) extra.raise(p.id);
+  extra.step(1 / 60, 0, 0);
+  assert(extra.selector);
+  const bonus = extra.choices[0];
+  extra.choose(bonus);
+  assert.equal(extra.owned(true), 6);
+  assert.equal(extra.n(bonus), 1);
+  const blocked = trial("morning-star");
+  for (const a of arsenal.filter((a) => a.belongsTo.includes("Morning Star")))
+    blocked.banished.add(a.id);
+  blocked.step(1 / 60, 0, 0);
+  assert.equal(blocked.state, "play");
+  assert.equal(blocked.coins, 25);
+  const nested = trial("candybox");
+  nested.step(1 / 60, 0, 0);
+  nested.choose("archive-penshin-fatcha");
+  nested.step(1 / 60, 0, 0);
+  assert.equal(nested.selector.id, "archive-penshin-fatcha");
+  nested.choose(nested.choices[0]);
+  assert.equal(nested.owned(false, true), 1);
+  const shield = trial("laurel");
+  cast(shield);
+  shield.inv = 0;
+  shield.hurt(20);
+  assert(!shield.shieldReady && shield.hp === shield.max && shield.inv > 0);
+  const heal = trial("lifesign-scan");
+  heal.hp -= 20;
+  const before = heal.hp;
+  cast(heal);
+  assert(heal.hp > before);
+  const agony = trial("dominus-agony"),
+    base = trial("whip");
+  for (const key of ["areaMult", "projSpeedMult", "mightMult", "durationMult"])
+    assert(agony[key] > base[key], key);
+  agony.step(1 / 60, 0, 0);
+  assert(agony.hp < agony.max);
+  const clock = trial("clock-lancet"),
+    north = enemy(clock, 0, -3),
+    east = enemy(clock);
+  clock.aimRoll = () => 0;
+  cast(clock);
+  assert(north.frozen > 0 && !east.frozen);
+  const tp = trial("emerald-rapture"),
+    victim = enemy(tp);
+  cast(tp);
+  assert(!victim.hp && !tp.drops.length && !tp.stats.kill);
+  const erase = trial("pentagram"),
+    near = enemy(erase),
+    far = enemy(erase, 40);
+  erase.drop(near, 5);
+  erase.drop(far, 8);
+  erase.fire(near, "ice", 0, 1, 1, true);
+  erase.aimRoll = () => 0.99;
+  cast(erase);
+  assert(!near.hp && far.hp && erase.drops.length === 1 && !erase.ammo.length);
+  const pet = trial("familiar-forge");
+  enemy(pet);
+  pet.step(1 / 60, 0, 0);
+  pet.choose("pet:4");
+  pet.arsenalCombat.update(0.01);
+  assert(pet.arsenalCombat.pets.length && pet.ammo.length);
+  const boomerang = trial("cross");
+  enemy(boomerang, 5);
+  cast(boomerang);
+  for (let i = 0; i < 40; i++) boomerang.bullets(1 / 60);
+  assert(boomerang.ammo[0]?.back);
+  const pool = trial("santa-water");
+  cast(pool);
+  const q = pool.arsenalCombat.fields[0];
+  const target = enemy(pool, q.x, q.z);
+  pool.arsenalCombat.update(0.01);
+  assert(target.hp < 1e6);
+  const magic = trial("magic-wand");
+  enemy(magic, 4, 0);
+  enemy(magic, 0, 2);
+  cast(magic);
+  assert.equal(magic.ammo[0].a, Math.PI / 2);
+  // Same input and seed must survive linked casts, field overlap and critical effects.
+  function simulateGroup(names) {
+    const r = trial(names[0]);
+    for (const name of names) {
+      const id = "archive-" + name;
+      const arm = arsenal.find((w) => w.id === id);
+      for (let j = r.n(id); j < arm.maxLevel; j++) r.raise(id);
+      assert.equal(r.n(id), arm.maxLevel, id);
+    }
+    for (let i = 0; i < 36; i++)
+      enemy(r, ((i % 6) - 2.5) * 1.5, (Math.floor(i / 6) - 2.5) * 1.5);
+    r.inv = 20;
+    r.level.edge = 5;
+    r.level.amount = 2;
+    for (let i = 0; i < 360; i++) {
+      r.step(1 / 60, Math.cos(i / 20), Math.sin(i / 20));
+      if (r.selector) r.choose(r.choices[0]);
+      assert(r.arsenalCombat.fields.length <= 128);
+      assert(Number.isFinite(r.hp + r.x + r.z) && r.ammo.length < 1000);
+    }
+    assert.equal(r.state, "play");
+    assert(
+      r
+        .getWeaponReport()
+        .some((row) => row.id.startsWith("archive-") && row.dmg > 0),
+    );
+    return [r.stats, r.getWeaponReport(), r.arsenalCombat.casts, r.ammo.length];
+  }
+  for (const names of [
+    [
+      "endo-gears",
+      "peri-pendulum",
+      "myo-lift",
+      "epi-head",
+      "fibonacci-spritz",
+      "gros-michel",
+    ],
+    [
+      "king-bible",
+      "108-responsive-prayers",
+      "santa-water",
+      "guardian-s-targe",
+      "familiar-forge",
+      "clear-debris",
+    ],
+    [
+      "arrow-of-goth",
+      "chaos-rune",
+      "unearthly-bolt",
+      "homing-miss",
+      "runetracer",
+      "jet-black-whip",
+    ],
+  ])
+    assert.deepEqual(simulateGroup(names), simulateGroup(names));
+  for (const version of [5, 6]) {
+    const old = fresh();
+    old.version = version;
+    old.sidearm = "archive-whip";
+    old.coins = 523;
+    globalThis.localStorage.pixelSave = JSON.stringify(old);
+    const migrated = readSave();
+    assert.equal(migrated.version, 6);
+    assert.equal(migrated.sidearm, old.sidearm);
+    assert.equal(migrated.coins, 523);
+  }
+  console.log(
+    "Repeated six-arm simulations and v5/v6 sidearm migration passed",
+  );
+  const leveled = (key, lv) => {
+    const r = trial(key);
+    for (let i = 1; i < lv; i++) r.raise(r.sidearm.id);
+    return r;
+  };
+  for (const [key, lv, shots, pierce] of [
+    ["magic-wand", 1, 1, 1],
+    ["magic-wand", 8, 4, 2],
+    ["knife", 8, 6, 3],
+    ["axe", 8, 3, 7],
+    ["fire-wand", 1, 3, 1],
+    ["phiera-der-tuphello", 8, 12, 7],
+    ["eight-the-sparrow", 8, 12, 7],
+    ["runetracer", 8, 3, 999],
+    ["pako-battiliar", 8, 15, 8],
+  ]) {
+    const r = leveled(key, lv);
+    enemy(r);
+    cast(r);
+    assert.equal(r.ammo.length, shots, key);
+    assert.equal(r.ammo[0].left, pierce, key);
+  }
+  for (const lv of [1, 2]) {
+    const r = leveled("whip", lv),
+      right = enemy(r),
+      left = enemy(r, -2);
+    cast(r);
+    assert(right.hp < 1e6);
+    assert.equal(left.hp < 1e6, lv === 2);
+  }
+  for (const [lv, capacity, recharge] of [
+    [1, 1, 10],
+    [4, 2, 9],
+    [7, 3, 8],
+  ]) {
+    const r = leveled("laurel", lv);
+    assert.equal(r.shieldCapacity, capacity);
+    for (let j = 0; j < capacity; j++) {
+      cast(r);
+      assert.equal(r.armReady[r.sidearm.id] - r.time, recharge);
+      r.time += recharge;
+    }
+    assert.equal(r.shieldCharges, capacity);
+    for (let j = 0; j < capacity; j++) {
+      r.inv = 0;
+      r.hurt(20);
+      assert.equal(r.hp, r.max);
+    }
+    assert.equal(r.shieldCharges, 0);
+    r.inv = 0;
+    r.hurt(20);
+    assert(r.hp < r.max);
+  }
+  for (const [lv, cd, roll, kept] of [
+    [1, 90, 0.3, false],
+    [3, 80, 0.24, true],
+    [5, 70, 0.44, true],
+    [7, 65, 0.64, true],
+    [8, 60, 0.66, false],
+  ]) {
+    const r = leveled("pentagram", lv);
+    r.aimRoll = () => roll;
+    r.drop(r, 99);
+    r.drop(r, -11);
+    const e = enemy(r);
+    cast(r);
+    assert.equal(r.armReady[r.sidearm.id] - r.time, cd);
+    assert.equal(e.hp, 0);
+    assert.equal(
+      r.drops.some((d) => d.n === 99),
+      kept,
+    );
+    assert(r.drops.some((d) => d.n === -11));
+  }
+  const lucky = leveled("pentagram", 8);
+  lucky.level.luck = 4;
+  lucky.aimRoll = () => 0.75;
+  lucky.drop(lucky, 99);
+  cast(lucky);
+  assert(lucky.drops.some((d) => d.n === 99));
+  const behind = trial("cross");
+  enemy(behind, 2);
+  const rear = enemy(behind, -4);
+  cast(behind);
+  behind.z = 4;
+  for (let i = 0; i < 78; i++) behind.bullets(1 / 60);
+  assert(rear.hp < 1e6);
+  const book = leveled("king-bible", 8);
+  cast(book);
+  assert.equal(book.arsenalCombat.fields.length, 4);
+  const hand = leveled("clock-lancet", 7);
+  hand.aimRoll = () => 0.999;
+  const cold = enemy(hand, 0, -4);
+  cast(hand);
+  assert.equal(cold.frozen, 6);
+  assert.equal(hand.armReady[hand.sidearm.id] - hand.time, 1);
+  const cat = trial("gatti-amari");
+  cast(cat);
+  cat.drop(cat.arsenalCombat.fields[0], -9);
+  cat.arsenalCombat.update(1 / 60);
+  assert(!cat.drops.some((d) => d.n === -9));
+  const soul = leveled("soul-steal", 8);
+  const weak = enemy(soul);
+  weak.hp = 1;
+  cast(soul);
+  assert(soul.drops.some((d) => d.n === -1));
+  const stone = leveled("magi-stone", 5);
+  stone.level.might = 5;
+  const armored = enemy(stone);
+  stone.hit(armored, 9999, stone.sidearm.id);
+  assert.equal(armored.hp, 1e6 - 50);
+  console.log(
+    "Archive levels, charges, loot, reverse path, cat, hearts and fixed damage passed",
+  );
+  const mine = trial("diver-mines");
+  const edge = enemy(mine, mine.viewX - 0.6, -2),
+    center = enemy(mine);
+  cast(mine);
+  for (let i = 0; i < 35; i++) mine.bullets(1 / 60);
+  assert(edge.hp < 1e6 && center.hp === 1e6);
+  const fire = trial("incineration"),
+    front = enemy(fire),
+    back = enemy(fire, -2);
+  cast(fire);
+  assert.equal(front.hp, 0);
+  assert(back.hp > 0);
+  const vent = trial("just-vent");
+  for (let i = 0; i < 5; i++) enemy(vent, i + 1);
+  cast(vent);
+  assert.equal(vent.en.filter((e) => !e.hp).length, 3);
+  const wandShort = trial("magic-wand"),
+    wandLong = trial("magic-wand");
+  wandLong.level.duration = 5;
+  for (const r of [wandShort, wandLong]) {
+    enemy(r);
+    cast(r);
+  }
+  assert.equal(wandShort.ammo[0].life, wandLong.ammo[0].life);
+  for (const w of arsenal) {
+    for (let lv = 1; lv <= w.maxLevel; lv++) {
+      const stats = base.armStats(w, lv);
+      assert(stats.interval > 0 && Number.isFinite(stats.power), w.id);
+    }
+  }
+  console.log(
+    "Wall mines, frontal erasure, vents, ignored duration and all level schedules passed",
+  );
+  const legacy = trial("whip");
+  legacy.useArm({ ...legacy.sidearm, spec: undefined, mode: "guard" });
+  assert(legacy.inv > 0);
+  console.log(
+    "Arsenal multi-frame checks passed",
+    arsenal.length,
+    "weapons",
+    ids.size,
+    "archetypes",
+  );
+}

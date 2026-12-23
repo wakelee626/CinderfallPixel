@@ -138,3 +138,10 @@ fs.writeFileSync(
     () => "<script>" + js + "</script>",
   ),
 );
+
+fs.writeFileSync(
+  "dist/Cinderfall-Test.html",
+  fs.readFileSync("dist/Cinderfall.html", "utf8")
+    .replace('<html lang="zh-CN">', '<html lang="zh-CN" data-testing>')
+    .replace("<title>", "<title>全解锁测试 · "),
+);

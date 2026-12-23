@@ -23,7 +23,25 @@
       "metric": "start",
       "target": 0
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "whip",
+      "text": "先向面朝侧横扫，二级起追加反向鞭击",
+      "noSpeed": true,
+      "noDuration": true,
+      "recast": 1.35,
+      "count": 1,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1
+        },
+        "area": {
+          "4": 10,
+          "6": 10
+        }
+      }
+    }
   },
   {
     "id": "archive-magic-wand",
@@ -49,7 +67,29 @@
       "metric": "start",
       "target": 0
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "aim",
+      "text": "追击最近敌人",
+      "noDuration": true,
+      "recast": 1.2,
+      "count": 1,
+      "pierce": 1,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "4": 1,
+          "6": 1
+        },
+        "cooldown": {
+          "3": 0.2
+        },
+        "pierce": {
+          "7": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-knife",
@@ -75,7 +115,30 @@
       "metric": "start",
       "target": 0
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "gun",
+      "text": "朝移动朝向快速投刀",
+      "trait": "quick",
+      "noDuration": true,
+      "recast": 1,
+      "count": 1,
+      "pierce": 1,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "6": 1,
+          "7": 1
+        },
+        "pierce": {
+          "5": 1,
+          "8": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-axe",
@@ -101,7 +164,28 @@
       "metric": "start",
       "target": 0
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "arc",
+      "text": "上抛巨斧，范围加倍成长",
+      "trait": "axe",
+      "count": 1,
+      "pierce": 3,
+      "speed": 0.7,
+      "noDuration": true,
+      "recast": 4,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "5": 1
+        },
+        "pierce": {
+          "4": 2,
+          "7": 2
+        }
+      }
+    }
   },
   {
     "id": "archive-cross",
@@ -127,7 +211,31 @@
       "metric": "rosary",
       "target": 1
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "return",
+      "text": "锁定最近目标，沿原轨迹折返穿过身后",
+      "trait": "cross",
+      "count": 1,
+      "pierce": 999,
+      "noDuration": true,
+      "recast": 2,
+      "addAmount": true,
+      "growth": {
+        "area": {
+          "3": 10,
+          "6": 10
+        },
+        "speed": {
+          "3": 25,
+          "6": 25
+        },
+        "amount": {
+          "4": 1,
+          "7": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-king-bible",
@@ -153,7 +261,34 @@
       "metric": "start",
       "target": 0
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "orbit",
+      "text": "经书环绕护身",
+      "trait": "bible",
+      "count": 1,
+      "recast": 3,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "5": 1,
+          "8": 1
+        },
+        "area": {
+          "3": 25,
+          "6": 25
+        },
+        "speed": {
+          "3": 30,
+          "6": 30
+        },
+        "duration": {
+          "4": 0.5,
+          "7": 0.5
+        }
+      }
+    }
   },
   {
     "id": "archive-fire-wand",
@@ -179,7 +314,23 @@
       "metric": "lights",
       "target": 20
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "random",
+      "text": "重火球随机锁敌",
+      "trait": "heavy",
+      "noDuration": true,
+      "recast": 3,
+      "count": 3,
+      "addAmount": true,
+      "growth": {
+        "speed": {
+          "3": 20,
+          "5": 20,
+          "7": 20
+        }
+      }
+    }
   },
   {
     "id": "archive-garlic",
@@ -205,7 +356,28 @@
       "metric": "chicken",
       "target": 5
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "aura",
+      "text": "周身灼伤，削弱击退与冰冻抗性",
+      "trait": "garlic",
+      "noSpeed": true,
+      "noDuration": true,
+      "recast": 1.3,
+      "growth": {
+        "area": {
+          "2": 40,
+          "4": 20,
+          "6": 20,
+          "8": 20
+        },
+        "cooldown": {
+          "3": 0.1,
+          "5": 0.1,
+          "7": 0.1
+        }
+      }
+    }
   },
   {
     "id": "archive-santa-water",
@@ -231,7 +403,34 @@
       "metric": "start",
       "target": 0
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "pool",
+      "text": "随机落下持续伤害圣水",
+      "trait": "water",
+      "noSpeed": true,
+      "recast": 4.5,
+      "count": 1,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "4": 1,
+          "6": 1
+        },
+        "area": {
+          "2": 20,
+          "4": 20,
+          "6": 20,
+          "8": 20
+        },
+        "duration": {
+          "3": 0.5,
+          "5": 0.25,
+          "7": 0.25
+        }
+      }
+    }
   },
   {
     "id": "archive-runetracer",
@@ -257,7 +456,32 @@
       "metric": "time",
       "target": 300
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "bounce",
+      "text": "穿透敌群，在视野边缘反射",
+      "trait": "rune",
+      "count": 1,
+      "pierce": 999,
+      "bounce": 0,
+      "recast": 3,
+      "addAmount": true,
+      "growth": {
+        "speed": {
+          "2": 20,
+          "5": 20
+        },
+        "duration": {
+          "3": 0.25,
+          "6": 0.25,
+          "8": 0.5
+        },
+        "amount": {
+          "4": 1,
+          "7": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-lightning-ring",
@@ -283,7 +507,30 @@
       "metric": "kill",
       "target": 5000
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "strike",
+      "text": "随机雷击多个敌人",
+      "trait": "random",
+      "count": 2,
+      "noSpeed": true,
+      "noDuration": true,
+      "recast": 4.5,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "4": 1,
+          "6": 1,
+          "8": 1
+        },
+        "area": {
+          "3": 100,
+          "5": 100,
+          "7": 100
+        }
+      }
+    }
   },
   {
     "id": "archive-pentagram",
@@ -309,7 +556,20 @@
       "metric": "orbitKill",
       "target": 30
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "erase",
+      "text": "抹除视野内杂兵，等级和幸运提高保留掉落的概率",
+      "recast": 90,
+      "growth": {
+        "cooldown": {
+          "2": 10,
+          "4": 10,
+          "6": 5,
+          "8": 5
+        }
+      }
+    }
   },
   {
     "id": "archive-peachone",
@@ -335,7 +595,35 @@
       "metric": "time",
       "target": 600
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "bird",
+      "text": "顺时针环形轰炸",
+      "trait": "white",
+      "count": 4,
+      "recast": 1,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "5": 1,
+          "6": 1,
+          "7": 1,
+          "8": 1
+        },
+        "area": {
+          "2": 40,
+          "5": 40,
+          "8": 40
+        },
+        "cooldown": {
+          "4": 0.25,
+          "7": 0.25
+        }
+      }
+    }
   },
   {
     "id": "archive-ebony-wings",
@@ -361,7 +649,35 @@
       "metric": "best",
       "target": 50
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "bird",
+      "text": "逆时针环形轰炸",
+      "trait": "black",
+      "count": 4,
+      "recast": 1,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "5": 1,
+          "6": 1,
+          "7": 1,
+          "8": 1
+        },
+        "area": {
+          "2": 40,
+          "5": 40,
+          "8": 40
+        },
+        "cooldown": {
+          "4": 0.25,
+          "7": 0.25
+        }
+      }
+    }
   },
   {
     "id": "archive-phiera-der-tuphello",
@@ -387,7 +703,31 @@
       "metric": "crit",
       "target": 20
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "fixed",
+      "text": "四角连射",
+      "trait": "diagonal",
+      "count": 1,
+      "noDuration": true,
+      "recast": 1.4,
+      "pierce": 1,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "4": 1
+        },
+        "pierce": {
+          "3": 2,
+          "6": 2,
+          "8": 2
+        },
+        "speed": {
+          "7": 50
+        }
+      }
+    }
   },
   {
     "id": "archive-eight-the-sparrow",
@@ -413,7 +753,31 @@
       "metric": "crit",
       "target": 40
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "fixed",
+      "text": "十字连射",
+      "trait": "cardinal",
+      "count": 1,
+      "noDuration": true,
+      "recast": 1.4,
+      "pierce": 1,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "4": 1
+        },
+        "pierce": {
+          "3": 2,
+          "6": 2,
+          "8": 2
+        },
+        "speed": {
+          "7": 50
+        }
+      }
+    }
   },
   {
     "id": "archive-gatti-amari",
@@ -439,7 +803,30 @@
       "metric": "level",
       "target": 2
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "pet",
+      "text": "猫群游走、争斗或误伤，吃鸡腿强化本局猫群",
+      "trait": "cat",
+      "count": 1,
+      "recast": 5,
+      "addAmount": true,
+      "growth": {
+        "speed": {
+          "2": 20,
+          "4": 20,
+          "7": 20
+        },
+        "duration": {
+          "3": 1.5,
+          "6": 1.5
+        },
+        "amount": {
+          "5": 1,
+          "8": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-song-of-mana",
@@ -465,7 +852,27 @@
       "metric": "gold",
       "target": 200
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "line",
+      "text": "纵向贯穿战场",
+      "trait": "vertical",
+      "noSpeed": true,
+      "recast": 2,
+      "growth": {
+        "area": {
+          "2": 100,
+          "4": 25,
+          "6": 25,
+          "8": 25
+        },
+        "duration": {
+          "3": 0.5,
+          "5": 0.5,
+          "7": 0.5
+        }
+      }
+    }
   },
   {
     "id": "archive-shadow-pinion",
@@ -491,7 +898,23 @@
       "metric": "move",
       "target": 200
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "trail",
+      "text": "移动布阵，停步射出钻头",
+      "trait": "drill",
+      "recast": 6,
+      "growth": {
+        "amount": {
+          "2": 1
+        },
+        "duration": {
+          "4": 0.25,
+          "6": 0.25,
+          "8": 0.25
+        }
+      }
+    }
   },
   {
     "id": "archive-clock-lancet",
@@ -517,7 +940,25 @@
       "metric": "clock",
       "target": 1
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "freeze",
+      "text": "十二向顺时针扫射，冻结沿线目标",
+      "noSpeed": true,
+      "recast": 2,
+      "growth": {
+        "duration": {
+          "2": 1,
+          "4": 1,
+          "5": 1,
+          "7": 1
+        },
+        "cooldown": {
+          "3": 0.5,
+          "6": 0.5
+        }
+      }
+    }
   },
   {
     "id": "archive-laurel",
@@ -543,7 +984,20 @@
       "metric": "start",
       "target": 0
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "shield",
+      "text": "受击消耗护盾，四级与七级各增加一层容量",
+      "recast": 10,
+      "growth": {
+        "cooldown": {
+          "2": 0.5,
+          "3": 0.5,
+          "5": 0.5,
+          "6": 0.5
+        }
+      }
+    }
   },
   {
     "id": "archive-vento-sacro",
@@ -569,7 +1023,27 @@
       "metric": "kill",
       "target": 160
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "whip",
+      "text": "连续移动蓄力，暴击强化",
+      "trait": "sprint",
+      "recast": 2,
+      "count": 4,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "3": 1,
+          "5": 1,
+          "7": 1
+        },
+        "area": {
+          "3": 20,
+          "5": 20,
+          "7": 20
+        }
+      }
+    }
   },
   {
     "id": "archive-bone",
@@ -595,7 +1069,36 @@
       "metric": "gold",
       "target": 300
     },
-    "merchantPrice": 1000
+    "merchantPrice": 1000,
+    "spec": {
+      "archetype": "bounce",
+      "text": "骨片弹射",
+      "trait": "bone",
+      "count": 1,
+      "pierce": 1,
+      "bounce": 4,
+      "recast": 3,
+      "addAmount": true,
+      "growth": {
+        "area": {
+          "2": 20,
+          "4": 20
+        },
+        "duration": {
+          "2": 0.2,
+          "6": 0.2,
+          "8": 0.2
+        },
+        "amount": {
+          "3": 1,
+          "5": 1
+        },
+        "speed": {
+          "4": 50,
+          "8": 50
+        }
+      }
+    }
   },
   {
     "id": "archive-cherry-bomb",
@@ -621,7 +1124,32 @@
       "metric": "burn",
       "target": 10
     },
-    "merchantPrice": 1000
+    "merchantPrice": 1000,
+    "spec": {
+      "archetype": "bounce",
+      "text": "弹跳樱桃，概率爆裂",
+      "trait": "cherry",
+      "count": 1,
+      "pierce": 1,
+      "bounce": 3,
+      "recast": 3,
+      "addAmount": true,
+      "growth": {
+        "area": {
+          "2": 25,
+          "5": 25,
+          "7": 25,
+          "8": 25
+        },
+        "speed": {
+          "2": 30,
+          "7": 30
+        },
+        "amount": {
+          "4": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-carrello",
@@ -647,7 +1175,27 @@
       "metric": "level",
       "target": 4
     },
-    "merchantPrice": 1000
+    "merchantPrice": 1000,
+    "spec": {
+      "archetype": "bounce",
+      "text": "横向冲撞，数量增加反弹次数",
+      "trait": "cart",
+      "count": 2,
+      "pierce": 2,
+      "bounce": 2,
+      "noDuration": true,
+      "recast": 5.5,
+      "growth": {
+        "area": {
+          "2": 20,
+          "6": 20
+        },
+        "speed": {
+          "4": 50,
+          "8": 50
+        }
+      }
+    }
   },
   {
     "id": "archive-celestial-dusting",
@@ -673,7 +1221,30 @@
       "metric": "time",
       "target": 20
     },
-    "merchantPrice": 1000
+    "merchantPrice": 1000,
+    "spec": {
+      "archetype": "bounce",
+      "text": "移动加速抛射，满级击杀有机会掉落血石",
+      "trait": "flowers",
+      "count": 1,
+      "pierce": 1,
+      "bounce": 2,
+      "noSpeed": true,
+      "recast": 6,
+      "growth": {
+        "duration": {
+          "2": 1
+        },
+        "speed": {
+          "3": 30,
+          "5": 30,
+          "7": 30
+        },
+        "amount": {
+          "6": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-la-robba",
@@ -699,7 +1270,34 @@
       "metric": "best",
       "target": 100
     },
-    "merchantPrice": 1000
+    "merchantPrice": 1000,
+    "spec": {
+      "archetype": "bounce",
+      "text": "从上方落下弹跳杂物",
+      "trait": "furniture",
+      "count": 3,
+      "pierce": 1,
+      "bounce": 3,
+      "recast": 4.5,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "4": 1,
+          "6": 1,
+          "8": 1
+        },
+        "duration": {
+          "2": 0.25,
+          "4": 0.25,
+          "6": 0.25,
+          "8": 0.25
+        },
+        "speed": {
+          "5": 50
+        }
+      }
+    }
   },
   {
     "id": "archive-greatest-jubilee",
@@ -725,7 +1323,32 @@
       "metric": "move",
       "target": 400
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "burst",
+      "text": "烟火轰炸，偶尔生成光源",
+      "trait": "lights",
+      "count": 1,
+      "noSpeed": true,
+      "recast": 3,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "4": 1,
+          "6": 1,
+          "8": 1
+        },
+        "cooldown": {
+          "3": 0.5,
+          "7": 0.5
+        },
+        "area": {
+          "5": 25,
+          "7": 25
+        }
+      }
+    }
   },
   {
     "id": "archive-bracelet",
@@ -751,7 +1374,28 @@
       "metric": "orbitKill",
       "target": 40
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "random",
+      "text": "随机目标三连射",
+      "trait": "bracelet",
+      "count": 3,
+      "recast": 1.4,
+      "pierce": 1,
+      "addAmount": true,
+      "growth": {
+        "pierce": {
+          "3": 1,
+          "5": 1
+        },
+        "amount": {
+          "4": 1
+        },
+        "area": {
+          "4": 10
+        }
+      }
+    }
   },
   {
     "id": "archive-candybox",
@@ -777,7 +1421,12 @@
       "metric": "gems",
       "target": 120
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "selector",
+      "text": "自选已解锁基础武器",
+      "trait": "Candybox"
+    }
   },
   {
     "id": "archive-victory-sword",
@@ -803,7 +1452,34 @@
       "metric": "kill",
       "target": 240
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "strike",
+      "text": "最近目标连斩，受伤反击",
+      "trait": "combo",
+      "count": 2,
+      "noSpeed": true,
+      "noDuration": true,
+      "recast": 1.85,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "4": 1,
+          "6": 1
+        },
+        "area": {
+          "3": 20,
+          "5": 20,
+          "7": 20
+        },
+        "cooldown": {
+          "10": 0.25,
+          "11": 0.25,
+          "12": 0.25
+        }
+      }
+    }
   },
   {
     "id": "archive-flames-of-misspell",
@@ -829,7 +1505,28 @@
       "metric": "time",
       "target": 40
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "cone",
+      "text": "向前喷吐烈焰",
+      "trait": "flame",
+      "recast": 4,
+      "growth": {
+        "speed": {
+          "2": 25,
+          "5": 25
+        },
+        "area": {
+          "4": 50,
+          "7": 50
+        },
+        "cooldown": {
+          "4": 0.5,
+          "7": 0.5,
+          "8": 0.5
+        }
+      }
+    }
   },
   {
     "id": "archive-pako-battiliar",
@@ -855,7 +1552,39 @@
       "metric": "level",
       "target": 6
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "gun",
+      "text": "蝙蝠突袭，受伤概率反击",
+      "trait": "bat",
+      "count": 10,
+      "noDuration": true,
+      "recast": 8,
+      "addAmount": true,
+      "growth": {
+        "pierce": {
+          "2": 1,
+          "5": 2,
+          "7": 3
+        },
+        "speed": {
+          "2": 30,
+          "5": 30
+        },
+        "amount": {
+          "3": 1,
+          "4": 1,
+          "6": 1,
+          "7": 1,
+          "8": 1
+        },
+        "cooldown": {
+          "3": 0.5,
+          "6": 0.5
+        }
+      },
+      "pierce": 2
+    }
   },
   {
     "id": "archive-ammo-appalate",
@@ -881,7 +1610,32 @@
       "metric": "gems",
       "target": 180
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "aim",
+      "text": "索敌前方，无目标时蓄弹",
+      "trait": "stock",
+      "noDuration": true,
+      "recast": 2,
+      "count": 3,
+      "addAmount": true,
+      "growth": {
+        "pierce": {
+          "2": 3,
+          "5": 3
+        },
+        "area": {
+          "2": 10,
+          "5": 10
+        },
+        "amount": {
+          "3": 1,
+          "4": 1,
+          "6": 1,
+          "8": 2
+        }
+      }
+    }
   },
   {
     "id": "archive-garneton",
@@ -907,7 +1661,16 @@
       "metric": "move",
       "target": 600
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "bounce",
+      "text": "齐射反弹炮弹",
+      "trait": "cannon",
+      "count": 4,
+      "pierce": 2,
+      "bounce": 3,
+      "addAmount": true
+    }
   },
   {
     "id": "archive-unearthly-bolt",
@@ -933,7 +1696,32 @@
       "metric": "kill",
       "target": 320
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "aim",
+      "text": "暴击留下伤害区，复活增强连暴",
+      "trait": "criticalZone",
+      "recast": 4,
+      "count": 1,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "3": 1,
+          "5": 1,
+          "6": 1,
+          "7": 1
+        },
+        "area": {
+          "3": 10,
+          "6": 10
+        },
+        "cooldown": {
+          "4": 0.1,
+          "8": 0.1
+        }
+      }
+    }
   },
   {
     "id": "archive-glass-fandango",
@@ -959,7 +1747,30 @@
       "metric": "gold",
       "target": 400
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "cone",
+      "text": "移动、时停与冻结目标增伤",
+      "trait": "glass",
+      "noSpeed": true,
+      "noDuration": true,
+      "recast": 1.4,
+      "count": 1,
+      "addAmount": true,
+      "growth": {
+        "area": {
+          "2": 10,
+          "4": 10,
+          "6": 10
+        },
+        "amount": {
+          "3": 1,
+          "5": 1,
+          "7": 1,
+          "8": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-penshin-fatcha",
@@ -985,7 +1796,12 @@
       "metric": "time",
       "target": 60
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "selector",
+      "text": "金枪鱼满级开宝箱进化，六次后可选增殖奇迹",
+      "trait": "tuna"
+    }
   },
   {
     "id": "archive-tonno-subito",
@@ -1011,7 +1827,26 @@
       "metric": "wins",
       "target": 2
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "tuna",
+      "text": "逐级加速的鱼雷",
+      "trait": "speed",
+      "recast": 1.2,
+      "count": 1,
+      "pierce": 1,
+      "addAmount": true,
+      "growth": {
+        "speed": {
+          "2": 10,
+          "4": 10,
+          "6": 20
+        },
+        "amount": {
+          "5": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-tonnado",
@@ -1037,7 +1872,25 @@
       "metric": "best",
       "target": 150
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "tuna",
+      "text": "延长存续的旋鱼",
+      "trait": "duration",
+      "recast": 4,
+      "count": 1,
+      "addAmount": true,
+      "growth": {
+        "duration": {
+          "2": 0.25,
+          "4": 0.25,
+          "6": 0.5
+        },
+        "speed": {
+          "5": 10
+        }
+      }
+    }
   },
   {
     "id": "archive-tonn-omoto",
@@ -1063,7 +1916,25 @@
       "metric": "level",
       "target": 8
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "tuna",
+      "text": "随等级加快投掷",
+      "trait": "cooldown",
+      "recast": 4,
+      "count": 1,
+      "addAmount": true,
+      "growth": {
+        "cooldown": {
+          "2": 0.2,
+          "4": 0.2,
+          "6": 0.4
+        },
+        "duration": {
+          "5": 0.25
+        }
+      }
+    }
   },
   {
     "id": "archive-tonn-oddeeo",
@@ -1089,7 +1960,25 @@
       "metric": "move",
       "target": 800
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "tuna",
+      "text": "随等级增加鱼群",
+      "trait": "amount",
+      "recast": 4,
+      "count": 2,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "4": 1,
+          "6": 2
+        },
+        "area": {
+          "5": 10
+        }
+      }
+    }
   },
   {
     "id": "archive-tonne",
@@ -1115,7 +2004,24 @@
       "metric": "move",
       "target": 1000
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "tuna",
+      "text": "巨鱼逐级变大，数量加快命中",
+      "trait": "area",
+      "recast": 4,
+      "count": 1,
+      "growth": {
+        "area": {
+          "2": 10,
+          "4": 10,
+          "6": 20
+        },
+        "duration": {
+          "3": 0.25
+        }
+      }
+    }
   },
   {
     "id": "archive-unsurpassed",
@@ -1141,7 +2047,23 @@
       "metric": "time",
       "target": 80
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "tuna",
+      "text": "随等级提高威力",
+      "trait": "might",
+      "recast": 4,
+      "count": 2,
+      "addAmount": true,
+      "growth": {
+        "speed": {
+          "3": 10
+        },
+        "cooldown": {
+          "5": 0.2
+        }
+      }
+    }
   },
   {
     "id": "archive-santa-javelin",
@@ -1167,7 +2089,31 @@
       "metric": "gold",
       "target": 500
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "gun",
+      "text": "持续加成长矛数量，强化暴击",
+      "trait": "javelin",
+      "count": 1,
+      "pierce": 3,
+      "noSpeed": true,
+      "recast": 6.5,
+      "growth": {
+        "area": {
+          "2": 50,
+          "5": 50
+        },
+        "amount": {
+          "3": 1,
+          "6": 1
+        },
+        "cooldown": {
+          "3": 0.5,
+          "5": 0.5,
+          "7": 0.5
+        }
+      }
+    }
   },
   {
     "id": "archive-gaze-of-gaea",
@@ -1193,7 +2139,30 @@
       "metric": "gold",
       "target": 600
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "aim",
+      "text": "凝视概率缴械",
+      "trait": "defang",
+      "noSpeed": true,
+      "recast": 2,
+      "count": 1,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "6": 1
+        },
+        "duration": {
+          "4": 0.2,
+          "7": 0.2
+        },
+        "area": {
+          "5": 15,
+          "8": 15
+        }
+      }
+    }
   },
   {
     "id": "archive-magi-stone",
@@ -1219,7 +2188,35 @@
       "metric": "gold",
       "target": 700
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "aim",
+      "text": "按等级造成固定伤害",
+      "trait": "fixed",
+      "noDuration": true,
+      "recast": 3.5,
+      "count": 1,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "5": 1
+        },
+        "area": {
+          "3": 10,
+          "6": 10,
+          "8": 20
+        },
+        "speed": {
+          "4": 20,
+          "7": 20
+        },
+        "cooldown": {
+          "4": 0.2,
+          "7": 0.2
+        }
+      }
+    }
   },
   {
     "id": "archive-mart-hello",
@@ -1245,7 +2242,16 @@
       "metric": "kill",
       "target": 400
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "bounce",
+      "text": "幸运连发，击退并提高暴击",
+      "trait": "luck",
+      "count": 1,
+      "pierce": 1,
+      "bounce": 2,
+      "addAmount": true
+    }
   },
   {
     "id": "archive-vergamena",
@@ -1271,7 +2277,13 @@
       "metric": "level",
       "target": 10
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "aim",
+      "text": "强项决定毒弹威力、弹速或持续",
+      "trait": "venom",
+      "addAmount": true
+    }
   },
   {
     "id": "archive-phas3r",
@@ -1297,7 +2309,28 @@
       "metric": "time",
       "target": 100
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "line",
+      "text": "数量强化细束光线",
+      "trait": "phaser",
+      "noSpeed": true,
+      "noDuration": true,
+      "recast": 5,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "4": 1,
+          "6": 1,
+          "8": 1
+        },
+        "area": {
+          "3": 50,
+          "5": 50,
+          "7": 50
+        }
+      }
+    }
   },
   {
     "id": "archive-chaos-rune",
@@ -1323,7 +2356,25 @@
       "metric": "move",
       "target": 1200
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "burst",
+      "text": "弹速与持续增加符文爆点",
+      "trait": "chaos",
+      "recast": 3,
+      "count": 1,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "4": 1,
+          "6": 1
+        },
+        "pierce": {
+          "3": 1,
+          "7": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-arma-dio",
@@ -1349,7 +2400,12 @@
       "metric": "gems",
       "target": 240
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "selector",
+      "text": "自选额外被动",
+      "trait": "passive"
+    }
   },
   {
     "id": "archive-silver-wind",
@@ -1375,7 +2431,30 @@
       "metric": "best",
       "target": 200
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "orbit",
+      "text": "风刃环绕，击败概率掉血石",
+      "trait": "heart",
+      "count": 2,
+      "recast": 3,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 2,
+          "5": 2,
+          "8": 2
+        },
+        "speed": {
+          "3": 10,
+          "6": 10
+        },
+        "duration": {
+          "4": 0.25,
+          "7": 0.25
+        }
+      }
+    }
   },
   {
     "id": "archive-four-seasons",
@@ -1401,7 +2480,26 @@
       "metric": "heal",
       "target": 50
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "burst",
+      "text": "四方爆破，数量与持续增伤",
+      "trait": "seasons",
+      "count": 4,
+      "noSpeed": true,
+      "recast": 4,
+      "growth": {
+        "area": {
+          "2": 100,
+          "3": 50,
+          "4": 50,
+          "5": 50,
+          "6": 50,
+          "7": 50,
+          "8": 50
+        }
+      }
+    }
   },
   {
     "id": "archive-summon-night",
@@ -1427,7 +2525,27 @@
       "metric": "orbitKill",
       "target": 50
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "pool",
+      "text": "头顶展开暗夜区域",
+      "trait": "above",
+      "count": 1,
+      "noSpeed": true,
+      "recast": 3,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "5": 1,
+          "8": 1
+        },
+        "duration": {
+          "3": 0.25,
+          "6": 0.25
+        }
+      }
+    }
   },
   {
     "id": "archive-mirage-robe",
@@ -1453,7 +2571,23 @@
       "metric": "time",
       "target": 120
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "pool",
+      "text": "定身幻影冻结，概率爆炸",
+      "trait": "mirage",
+      "noSpeed": true,
+      "recast": 3,
+      "count": 1,
+      "growth": {
+        "duration": {
+          "2": 1,
+          "3": 1,
+          "5": 1,
+          "6": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-night-sword",
@@ -1479,7 +2613,29 @@
       "metric": "level",
       "target": 12
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "cone",
+      "text": "受伤反击，贪婪增伤并概率吸血",
+      "trait": "night",
+      "noSpeed": true,
+      "noDuration": true,
+      "recast": 2.2,
+      "count": 2,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "4": 1,
+          "6": 1
+        },
+        "area": {
+          "3": 20,
+          "5": 20,
+          "7": 20
+        }
+      }
+    }
   },
   {
     "id": "archive-mille-bolle-blu",
@@ -1505,7 +2661,35 @@
       "metric": "wins",
       "target": 3
     },
-    "merchantPrice": 1000
+    "merchantPrice": 1000,
+    "spec": {
+      "archetype": "aim",
+      "text": "缓慢漂浮的滞留泡沫",
+      "trait": "linger",
+      "count": 4,
+      "pierce": 6,
+      "speed": 0.23,
+      "recast": 2.6,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "4": 1,
+          "6": 1,
+          "8": 1
+        },
+        "area": {
+          "2": 10,
+          "4": 10,
+          "6": 10
+        },
+        "cooldown": {
+          "3": 0.2,
+          "5": 0.2,
+          "7": 0.2
+        }
+      }
+    }
   },
   {
     "id": "archive-108-bocce",
@@ -1531,7 +2715,23 @@
       "metric": "orbitKill",
       "target": 60
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "orbit",
+      "text": "八珠环绕，诅咒与幸运差值增伤",
+      "trait": "beads",
+      "count": 8,
+      "noSpeed": true,
+      "noDuration": true,
+      "recast": 8,
+      "growth": {
+        "cooldown": {
+          "3": 0.1,
+          "5": 0.1,
+          "7": 0.1
+        }
+      }
+    }
   },
   {
     "id": "archive-lunarmight",
@@ -1557,7 +2757,23 @@
       "metric": "orbitKill",
       "target": 70
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "pool",
+      "text": "月光区域内提升威力",
+      "trait": "moon",
+      "recast": 5,
+      "count": 1,
+      "growth": {
+        "cooldown": {
+          "3": 0.5,
+          "5": 0.5
+        },
+        "duration": {
+          "4": 0.5
+        }
+      }
+    }
   },
   {
     "id": "archive-lunarsight",
@@ -1583,7 +2799,21 @@
       "metric": "gold",
       "target": 800
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "pool",
+      "text": "月光区域偶尔跟随角色",
+      "trait": "follow",
+      "count": 8,
+      "recast": 1,
+      "addAmount": true,
+      "growth": {
+        "duration": {
+          "3": 1,
+          "5": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-lunarbight",
@@ -1609,7 +2839,21 @@
       "metric": "time",
       "target": 140
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "aim",
+      "text": "弯月概率减速",
+      "trait": "slow",
+      "count": 1,
+      "recast": 5,
+      "addAmount": true,
+      "growth": {
+        "duration": {
+          "3": 0.5,
+          "5": 0.5
+        }
+      }
+    }
   },
   {
     "id": "archive-scarlet-needle",
@@ -1635,7 +2879,34 @@
       "metric": "gold",
       "target": 900
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "aim",
+      "text": "飞针钉住最近敌人",
+      "trait": "pin",
+      "count": 1,
+      "recast": 2,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "4": 1,
+          "6": 1,
+          "8": 1
+        },
+        "cooldown": {
+          "3": 0.25,
+          "7": 0.25
+        },
+        "area": {
+          "4": 15,
+          "7": 15
+        },
+        "duration": {
+          "5": 0.5
+        }
+      }
+    }
   },
   {
     "id": "archive-ashella",
@@ -1661,7 +2932,29 @@
       "metric": "gems",
       "target": 300
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "gun",
+      "text": "贝刃暴击强化",
+      "trait": "crit",
+      "count": 1,
+      "recast": 2.25,
+      "addAmount": true,
+      "growth": {
+        "speed": {
+          "2": 10,
+          "5": 10,
+          "7": 10
+        },
+        "cooldown": {
+          "2": 0.25
+        },
+        "amount": {
+          "3": 1,
+          "6": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-incineration",
@@ -1687,7 +2980,28 @@
       "metric": "level",
       "target": 14
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "cone",
+      "text": "抹除前方杂兵",
+      "trait": "erase",
+      "recast": 8,
+      "count": 1,
+      "growth": {
+        "cooldown": {
+          "2": 0.5,
+          "4": 0.5,
+          "6": 0.5,
+          "8": 0.5
+        },
+        "area": {
+          "3": 20,
+          "5": 20,
+          "7": 20,
+          "8": 20
+        }
+      }
+    }
   },
   {
     "id": "archive-screams-from-the-void",
@@ -1713,7 +3027,28 @@
       "metric": "best",
       "target": 250
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "aura",
+      "text": "强力震退，受伤时反击",
+      "trait": "scream",
+      "recast": 7.5,
+      "growth": {
+        "area": {
+          "2": 20,
+          "5": 20,
+          "6": 20
+        },
+        "cooldown": {
+          "2": 0.5,
+          "7": 0.5
+        },
+        "amount": {
+          "3": 1,
+          "8": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-blacken-firmament",
@@ -1739,7 +3074,33 @@
       "metric": "orbitKill",
       "target": 80
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "strike",
+      "text": "随机抹除并概率留下裂隙",
+      "trait": "rift",
+      "recast": 6,
+      "count": 2,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "4": 1,
+          "6": 1,
+          "8": 1
+        },
+        "area": {
+          "2": 10,
+          "4": 10,
+          "6": 10
+        },
+        "duration": {
+          "3": 0.5,
+          "5": 0.25,
+          "7": 0.25
+        }
+      }
+    }
   },
   {
     "id": "archive-108-responsive-prayers",
@@ -1765,7 +3126,24 @@
       "metric": "time",
       "target": 160
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "orbit",
+      "text": "十六珠环绕，诅咒与幸运差值增伤",
+      "trait": "beads",
+      "count": 16,
+      "recast": 8,
+      "growth": {
+        "duration": {
+          "3": 0.5,
+          "6": 0.5
+        },
+        "area": {
+          "4": 20,
+          "7": 20
+        }
+      }
+    }
   },
   {
     "id": "archive-firefall",
@@ -1791,7 +3169,24 @@
       "metric": "burn",
       "target": 20
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "strike",
+      "text": "轰击最远目标，威力额外增伤",
+      "trait": "far",
+      "recast": 4,
+      "count": 2,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "5": 1,
+          "6": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-fireball",
@@ -1817,7 +3212,33 @@
       "metric": "burn",
       "target": 30
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "pool",
+      "text": "扩张火焰，范围增伤",
+      "trait": "expandFire",
+      "recast": 6,
+      "count": 1,
+      "growth": {
+        "speed": {
+          "2": 20,
+          "4": 20,
+          "6": 20
+        },
+        "area": {
+          "3": 25,
+          "5": 25
+        },
+        "duration": {
+          "3": 0.5,
+          "5": 0.5
+        },
+        "cooldown": {
+          "4": 0.5,
+          "6": 0.5
+        }
+      }
+    }
   },
   {
     "id": "archive-firewall",
@@ -1843,7 +3264,20 @@
       "metric": "burn",
       "target": 40
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "line",
+      "text": "向前铺设火墙，数量延长火墙",
+      "trait": "firewall",
+      "recast": 6,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "4": 2,
+          "6": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-descent-into-misery",
@@ -1869,7 +3303,20 @@
       "metric": "orbitKill",
       "target": 90
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "cone",
+      "text": "数量增伤，转向和暴击追加斩击",
+      "trait": "misery",
+      "recast": 8,
+      "count": 1,
+      "growth": {
+        "cooldown": {
+          "4": 1,
+          "8": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-spellstring",
@@ -1895,7 +3342,25 @@
       "metric": "level",
       "target": 16
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "strike",
+      "text": "电弦连击附近敌人，弹速增伤",
+      "trait": "string",
+      "count": 1,
+      "noDuration": true,
+      "recast": 0.9,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "5": 1,
+          "6": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-spellstream",
@@ -1921,7 +3386,29 @@
       "metric": "time",
       "target": 180
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "pool",
+      "text": "扩张法阵，范围增伤",
+      "trait": "expand",
+      "recast": 1.8,
+      "count": 1,
+      "growth": {
+        "area": {
+          "2": 20,
+          "3": 40,
+          "5": 40
+        },
+        "duration": {
+          "3": 0.5,
+          "5": 0.5
+        },
+        "speed": {
+          "4": 25,
+          "6": 25
+        }
+      }
+    }
   },
   {
     "id": "archive-spellstrike",
@@ -1947,7 +3434,23 @@
       "metric": "gold",
       "target": 1000
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "strike",
+      "text": "锁定最近目标，威力额外增伤",
+      "trait": "might",
+      "noDuration": true,
+      "recast": 3.6,
+      "count": 1,
+      "addAmount": true,
+      "growth": {
+        "cooldown": {
+          "2": 0.3,
+          "4": 0.3,
+          "6": 0.3
+        }
+      }
+    }
   },
   {
     "id": "archive-eskizzibur",
@@ -1973,7 +3476,25 @@
       "metric": "kill",
       "target": 480
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "aura",
+      "text": "近身剑阵，受击反击",
+      "trait": "sword",
+      "noSpeed": true,
+      "noDuration": true,
+      "recast": 2.7,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1
+        },
+        "area": {
+          "4": 10,
+          "6": 10
+        }
+      }
+    }
   },
   {
     "id": "archive-flash-arrow",
@@ -1999,7 +3520,37 @@
       "metric": "wins",
       "target": 4
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "gun",
+      "text": "暴击穿云箭，数量转化为伤害",
+      "trait": "arrow",
+      "count": 1,
+      "pierce": 7,
+      "noDuration": true,
+      "recast": 4,
+      "growth": {
+        "speed": {
+          "2": 25,
+          "8": 25
+        },
+        "cooldown": {
+          "2": 0.5,
+          "4": 0.5,
+          "6": 0.5,
+          "8": 0.5
+        },
+        "pierce": {
+          "3": 7,
+          "5": 7,
+          "7": 7
+        },
+        "area": {
+          "4": 20,
+          "6": 20
+        }
+      }
+    }
   },
   {
     "id": "archive-prismatic-missile",
@@ -2025,7 +3576,36 @@
       "metric": "burn",
       "target": 50
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "burst",
+      "text": "奥术决定环爆附加效果",
+      "trait": "prism",
+      "count": 2,
+      "noDuration": true,
+      "recast": 2,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "3": 1,
+          "5": 1,
+          "6": 1,
+          "8": 1
+        },
+        "area": {
+          "2": 40,
+          "5": 40
+        },
+        "cooldown": {
+          "4": 0.25,
+          "7": 0.25
+        },
+        "speed": {
+          "8": 40
+        }
+      }
+    }
   },
   {
     "id": "archive-shadow-servant",
@@ -2051,7 +3631,24 @@
       "metric": "best",
       "target": 300
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "pet",
+      "text": "暗影随从概率减速",
+      "trait": "shadow",
+      "recast": 2,
+      "count": 1,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "6": 1
+        },
+        "area": {
+          "5": 50
+        }
+      }
+    }
   },
   {
     "id": "archive-party-popper",
@@ -2077,7 +3674,28 @@
       "metric": "time",
       "target": 200
     },
-    "merchantPrice": 1000
+    "merchantPrice": 1000,
+    "spec": {
+      "archetype": "bounce",
+      "text": "彩带多向反弹",
+      "trait": "confetti",
+      "count": 7,
+      "pierce": 1,
+      "bounce": 2,
+      "recast": 3,
+      "addAmount": true,
+      "growth": {
+        "duration": {
+          "2": 0.5,
+          "5": 0.5,
+          "8": 1
+        },
+        "speed": {
+          "3": 20,
+          "6": 20
+        }
+      }
+    }
   },
   {
     "id": "archive-report",
@@ -2103,7 +3721,21 @@
       "metric": "level",
       "target": 18
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "aura",
+      "text": "推开并伤害周围敌人",
+      "trait": "push",
+      "noDuration": true,
+      "recast": 2.2,
+      "growth": {
+        "cooldown": {
+          "3": 0.2,
+          "5": 0.2,
+          "7": 0.2
+        }
+      }
+    }
   },
   {
     "id": "archive-lucky-swipe",
@@ -2129,7 +3761,31 @@
       "metric": "gold",
       "target": 300
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "whip",
+      "text": "幸运越低挥击越多",
+      "trait": "swipe",
+      "noDuration": true,
+      "recast": 6,
+      "count": 1,
+      "growth": {
+        "area": {
+          "2": 25,
+          "8": 25
+        },
+        "speed": {
+          "3": 10,
+          "5": 10,
+          "7": 10
+        },
+        "amount": {
+          "4": 1,
+          "6": 1,
+          "8": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-lifesign-scan",
@@ -2155,7 +3811,31 @@
       "metric": "level",
       "target": 15
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "heal",
+      "text": "按额外数量和自然恢复回复生命",
+      "noSpeed": true,
+      "noDuration": true,
+      "recast": 30,
+      "count": 1,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "4": 1,
+          "6": 1
+        },
+        "cooldown": {
+          "2": 2,
+          "3": 2,
+          "4": 2,
+          "5": 2,
+          "6": 2,
+          "7": 2,
+          "8": 3
+        }
+      }
+    }
   },
   {
     "id": "archive-just-vent",
@@ -2181,7 +3861,31 @@
       "metric": "best",
       "target": 200
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "burst",
+      "text": "数量增加处决次数",
+      "trait": "vent",
+      "noSpeed": true,
+      "recast": 5,
+      "count": 3,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "4": 2,
+          "6": 2,
+          "8": 2
+        },
+        "area": {
+          "3": 50,
+          "7": 50
+        },
+        "cooldown": {
+          "5": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-clear-debris",
@@ -2207,7 +3911,35 @@
       "metric": "time",
       "target": 240
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "pool",
+      "text": "跟随角色的区域持续发射弹丸",
+      "trait": "debris",
+      "recast": 8,
+      "growth": {
+        "pierce": {
+          "2": 2,
+          "4": 2,
+          "6": 2,
+          "8": 2
+        },
+        "duration": {
+          "2": 0.5,
+          "4": 0.5,
+          "6": 0.5
+        },
+        "speed": {
+          "3": 30,
+          "5": 30
+        },
+        "amount": {
+          "7": 5,
+          "8": 5
+        }
+      },
+      "count": 2
+    }
   },
   {
     "id": "archive-sharp-tongue",
@@ -2233,7 +3965,29 @@
       "metric": "heal",
       "target": 100
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "cone",
+      "text": "正面刺击，恢复增伤",
+      "trait": "tongue",
+      "noDuration": true,
+      "recast": 2,
+      "count": 1,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "4": 1,
+          "6": 1
+        },
+        "area": {
+          "2": 20,
+          "4": 20,
+          "6": 20,
+          "8": 20
+        }
+      }
+    }
   },
   {
     "id": "archive-science-rocks",
@@ -2259,7 +4013,31 @@
       "metric": "burn",
       "target": 80
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "pool",
+      "text": "踩中矿石引起连环爆炸",
+      "trait": "mine",
+      "noSpeed": true,
+      "recast": 12,
+      "count": 1,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "5": 1,
+          "6": 1,
+          "7": 1,
+          "8": 1
+        },
+        "area": {
+          "2": 30,
+          "4": 30,
+          "6": 30
+        }
+      }
+    }
   },
   {
     "id": "archive-hats",
@@ -2285,7 +4063,37 @@
       "metric": "gems",
       "target": 300
     },
-    "merchantPrice": 1000
+    "merchantPrice": 1000,
+    "spec": {
+      "archetype": "bounce",
+      "text": "随机弹速、反弹次数与伤害",
+      "trait": "hats",
+      "count": 3,
+      "pierce": 1,
+      "bounce": 3,
+      "recast": 2,
+      "addAmount": true,
+      "growth": {
+        "area": {
+          "2": 10,
+          "4": 10,
+          "6": 10
+        },
+        "duration": {
+          "2": 0.4,
+          "4": 0.4,
+          "6": 0.4
+        },
+        "amount": {
+          "3": 1,
+          "5": 1,
+          "7": 1
+        },
+        "speed": {
+          "8": 50
+        }
+      }
+    }
   },
   {
     "id": "archive-long-gun",
@@ -2311,7 +4119,29 @@
       "metric": "kill",
       "target": 100
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "gun",
+      "text": "朝前连续扫射",
+      "trait": "rifle",
+      "count": 1,
+      "noDuration": true,
+      "recast": 0.2,
+      "pierce": 1,
+      "addAmount": true,
+      "growth": {
+        "cooldown": {
+          "2": 0.02,
+          "3": 0.02,
+          "4": 0.02,
+          "6": 0.02,
+          "8": 0.02
+        },
+        "pierce": {
+          "7": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-short-gun",
@@ -2337,7 +4167,27 @@
       "metric": "crit",
       "target": 60
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "horizontal",
+      "text": "水平短程衰减连射",
+      "trait": "decay",
+      "count": 3,
+      "noDuration": true,
+      "recast": 2,
+      "pierce": 1,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 2,
+          "5": 2
+        },
+        "pierce": {
+          "4": 1,
+          "7": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-spread-shot",
@@ -2363,7 +4213,34 @@
       "metric": "best",
       "target": 250
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "gun",
+      "text": "正面宽幅散射",
+      "trait": "wide",
+      "count": 3,
+      "noDuration": true,
+      "recast": 1.9,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 2,
+          "3": 2,
+          "5": 2,
+          "7": 2
+        },
+        "speed": {
+          "3": 50,
+          "5": 50,
+          "7": 50
+        },
+        "cooldown": {
+          "4": 0.2,
+          "6": 0.2,
+          "8": 0.2
+        }
+      }
+    }
   },
   {
     "id": "archive-c-u-laser",
@@ -2389,7 +4266,32 @@
       "metric": "time",
       "target": 360
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "gun",
+      "text": "前方贯穿激光",
+      "trait": "laser",
+      "count": 1,
+      "pierce": 30,
+      "speed": 1.6,
+      "recast": 3.6,
+      "addAmount": true,
+      "growth": {
+        "speed": {
+          "2": 20,
+          "5": 20
+        },
+        "duration": {
+          "3": 0.2,
+          "6": 0.2,
+          "8": 0.4
+        },
+        "amount": {
+          "4": 1,
+          "7": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-firearm",
@@ -2415,7 +4317,26 @@
       "metric": "burn",
       "target": 120
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "aim",
+      "text": "向最近敌人发射旋转弹",
+      "trait": "spin",
+      "count": 4,
+      "recast": 1.2,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "5": 1
+        },
+        "speed": {
+          "3": 30,
+          "6": 30,
+          "8": 40
+        }
+      }
+    }
   },
   {
     "id": "archive-sonic-bloom",
@@ -2441,7 +4362,40 @@
       "metric": "level",
       "target": 30
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "gun",
+      "text": "向前发射逐渐变大的声波",
+      "trait": "grow",
+      "count": 1,
+      "pierce": 1,
+      "recast": 3,
+      "addAmount": true,
+      "growth": {
+        "pierce": {
+          "2": 1,
+          "5": 1
+        },
+        "area": {
+          "2": 50,
+          "4": 50,
+          "7": 50
+        },
+        "amount": {
+          "3": 1,
+          "6": 1
+        },
+        "duration": {
+          "3": 0.4,
+          "6": 0.4,
+          "8": 0.4
+        },
+        "cooldown": {
+          "5": 0.5,
+          "8": 0.5
+        }
+      }
+    }
   },
   {
     "id": "archive-homing-miss",
@@ -2467,7 +4421,29 @@
       "metric": "kill",
       "target": 1000
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "homing",
+      "text": "追踪并爆炸",
+      "trait": "missile",
+      "noDuration": true,
+      "recast": 2,
+      "count": 3,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "6": 1
+        },
+        "cooldown": {
+          "3": 0.2
+        },
+        "pierce": {
+          "4": 1,
+          "7": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-diver-mines",
@@ -2493,7 +4469,37 @@
       "metric": "gold",
       "target": 1200
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "arc",
+      "text": "贴着战场边缘移动的爆雷",
+      "trait": "wall",
+      "recast": 3,
+      "count": 1,
+      "growth": {
+        "cooldown": {
+          "2": 0.5,
+          "6": 0.5
+        },
+        "amount": {
+          "3": 1,
+          "5": 1,
+          "7": 1
+        },
+        "speed": {
+          "3": 40,
+          "8": 20
+        },
+        "area": {
+          "4": 30
+        },
+        "duration": {
+          "5": 0.5,
+          "7": 0.5,
+          "8": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-blade-crossbow",
@@ -2519,7 +4525,34 @@
       "metric": "crit",
       "target": 150
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "homing",
+      "text": "追踪并在命中点旋转切割",
+      "trait": "saw",
+      "recast": 3.2,
+      "count": 1,
+      "addAmount": true,
+      "growth": {
+        "speed": {
+          "3": 25,
+          "6": 25
+        },
+        "duration": {
+          "3": 0.05,
+          "6": 0.05,
+          "8": 0.15
+        },
+        "amount": {
+          "4": 1,
+          "7": 1
+        },
+        "cooldown": {
+          "4": 0.1,
+          "7": 0.1
+        }
+      }
+    }
   },
   {
     "id": "archive-prism-lass",
@@ -2545,7 +4578,31 @@
       "metric": "freeze",
       "target": 100
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "aim",
+      "text": "棱镜光束概率冻结",
+      "trait": "frost",
+      "count": 1,
+      "pierce": 4,
+      "recast": 3,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1
+        },
+        "cooldown": {
+          "4": 0.5,
+          "7": 0.5
+        },
+        "area": {
+          "6": 20
+        },
+        "speed": {
+          "6": 20
+        }
+      }
+    }
   },
   {
     "id": "archive-metal-claw",
@@ -2571,7 +4628,34 @@
       "metric": "kill",
       "target": 720
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "cone",
+      "text": "失血时加快爪击",
+      "trait": "claw",
+      "noSpeed": true,
+      "noDuration": true,
+      "recast": 3,
+      "count": 1,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "4": 1,
+          "6": 1,
+          "8": 1
+        },
+        "cooldown": {
+          "2": 0.5,
+          "4": 0.5
+        },
+        "area": {
+          "3": 50,
+          "5": 50,
+          "7": 50
+        }
+      }
+    }
   },
   {
     "id": "archive-alchemy-whip",
@@ -2597,7 +4681,27 @@
       "metric": "kill",
       "target": 800
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "whip",
+      "text": "每次击败首领永久强化本局鞭击",
+      "trait": "boss",
+      "noSpeed": true,
+      "noDuration": true,
+      "recast": 1.5,
+      "count": 1,
+      "addAmount": true,
+      "growth": {
+        "area": {
+          "2": 20,
+          "4": 20,
+          "6": 20
+        },
+        "amount": {
+          "8": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-wind-whip",
@@ -2623,7 +4727,27 @@
       "metric": "kill",
       "target": 880
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "whip",
+      "text": "成长增幅强化风鞭",
+      "trait": "growth",
+      "recast": 1.55,
+      "count": 1,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1
+        },
+        "area": {
+          "4": 20,
+          "6": 20
+        },
+        "cooldown": {
+          "8": 0.2
+        }
+      }
+    }
   },
   {
     "id": "archive-platinum-whip",
@@ -2649,7 +4773,37 @@
       "metric": "kill",
       "target": 960
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "whip",
+      "text": "每三次挥击追加四向弹",
+      "trait": "platinum",
+      "recast": 3,
+      "count": 1,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "4": 1,
+          "6": 1
+        },
+        "pierce": {
+          "2": 2,
+          "4": 2,
+          "6": 2,
+          "8": 6
+        },
+        "area": {
+          "3": 20
+        },
+        "speed": {
+          "5": 20
+        },
+        "cooldown": {
+          "7": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-dragon-water-whip",
@@ -2675,7 +4829,28 @@
       "metric": "kill",
       "target": 1040
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "whip",
+      "text": "每七次挥击追加蛇形龙弹",
+      "trait": "dragon",
+      "recast": 1.5,
+      "count": 1,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1
+        },
+        "duration": {
+          "3": 0.3,
+          "6": 0.3
+        },
+        "area": {
+          "4": 20,
+          "7": 20
+        }
+      }
+    }
   },
   {
     "id": "archive-sonic-whip",
@@ -2701,7 +4876,25 @@
       "metric": "time",
       "target": 260
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "whip",
+      "text": "诅咒提高处决概率",
+      "trait": "sonic",
+      "recast": 4,
+      "count": 1,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "3": 1,
+          "6": 1
+        },
+        "area": {
+          "4": 30,
+          "7": 30
+        }
+      }
+    }
   },
   {
     "id": "archive-jet-black-whip",
@@ -2727,7 +4920,26 @@
       "metric": "best",
       "target": 450
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "line",
+      "text": "锁敌鞭击留下直线伤害区",
+      "trait": "black",
+      "recast": 2.5,
+      "growth": {
+        "amount": {
+          "3": 2,
+          "6": 2,
+          "8": 2
+        },
+        "area": {
+          "4": 30
+        },
+        "cooldown": {
+          "7": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-vibhuti-whip",
@@ -2753,7 +4965,23 @@
       "metric": "kill",
       "target": 1120
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "burst",
+      "text": "锁敌鞭击引发连环爆炸",
+      "trait": "cluster",
+      "count": 3,
+      "noDuration": true,
+      "recast": 2.5,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "3": 1,
+          "5": 1,
+          "7": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-vanitas-whip",
@@ -2779,7 +5007,30 @@
       "metric": "kill",
       "target": 1200
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "line",
+      "text": "锁敌鞭击留下垂直伤害区，生命上限增伤",
+      "trait": "vanitas",
+      "noSpeed": true,
+      "noDuration": true,
+      "recast": 2.5,
+      "growth": {
+        "area": {
+          "2": 20,
+          "5": 20,
+          "7": 20
+        },
+        "cooldown": {
+          "3": 0.5,
+          "6": 0.5
+        },
+        "amount": {
+          "5": 2,
+          "8": 2
+        }
+      }
+    }
   },
   {
     "id": "archive-shuriken",
@@ -2805,7 +5056,29 @@
       "metric": "move",
       "target": 1400
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "gun",
+      "text": "朝前投掷手里剑",
+      "trait": "star",
+      "count": 1,
+      "pierce": 2,
+      "recast": 1.2,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "4": 1,
+          "6": 1,
+          "8": 2
+        },
+        "pierce": {
+          "3": 1,
+          "5": 1,
+          "7": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-curved-knife",
@@ -2831,7 +5104,31 @@
       "metric": "crit",
       "target": 100
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "random",
+      "text": "随机锁敌旋转飞刀",
+      "trait": "spin",
+      "count": 1,
+      "pierce": 1,
+      "recast": 2.5,
+      "addAmount": true,
+      "growth": {
+        "pierce": {
+          "2": 1,
+          "5": 1,
+          "8": 2
+        },
+        "duration": {
+          "3": 0.5,
+          "6": 0.5
+        },
+        "amount": {
+          "4": 1,
+          "7": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-javelin",
@@ -2857,7 +5154,29 @@
       "metric": "time",
       "target": 280
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "fixed",
+      "text": "固定向右贯穿",
+      "trait": "lance",
+      "count": 1,
+      "pierce": 2,
+      "recast": 1.5,
+      "addAmount": true,
+      "growth": {
+        "pierce": {
+          "2": 2,
+          "5": 2,
+          "7": 2,
+          "8": 2
+        },
+        "amount": {
+          "3": 1,
+          "6": 1,
+          "8": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-discus",
@@ -2883,7 +5202,29 @@
       "metric": "move",
       "target": 1600
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "orbit",
+      "text": "防御飞盘拦截弹丸",
+      "trait": "block",
+      "recast": 4,
+      "count": 1,
+      "addAmount": true,
+      "growth": {
+        "area": {
+          "3": 20,
+          "6": 20
+        },
+        "cooldown": {
+          "3": 0.3,
+          "6": 0.3
+        },
+        "amount": {
+          "4": 1,
+          "7": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-iron-ball",
@@ -2909,7 +5250,28 @@
       "metric": "gold",
       "target": 1300
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "arc",
+      "text": "护甲强化铁球",
+      "trait": "iron",
+      "count": 1,
+      "pierce": 4,
+      "recast": 4,
+      "addAmount": true,
+      "growth": {
+        "area": {
+          "2": 25,
+          "4": 25,
+          "6": 25
+        },
+        "cooldown": {
+          "2": 0.2,
+          "4": 0.2,
+          "6": 0.2
+        }
+      }
+    }
   },
   {
     "id": "archive-silver-revolver",
@@ -2935,7 +5297,21 @@
       "metric": "level",
       "target": 24
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "gun",
+      "text": "重型左轮六连射",
+      "trait": "six",
+      "count": 6,
+      "recast": 4,
+      "pierce": 1,
+      "growth": {
+        "cooldown": {
+          "2": 0.5,
+          "5": 0.5
+        }
+      }
+    }
   },
   {
     "id": "archive-hand-grenade",
@@ -2961,7 +5337,28 @@
       "metric": "burn",
       "target": 80
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "arc",
+      "text": "投掷爆炸手雷",
+      "trait": "grenade",
+      "recast": 3.3,
+      "count": 1,
+      "pierce": 1,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "7": 1
+        },
+        "area": {
+          "3": 20
+        },
+        "cooldown": {
+          "5": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-wine-glass",
@@ -2987,7 +5384,31 @@
       "metric": "wins",
       "target": 5
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "random",
+      "text": "随机投掷爆裂酒杯",
+      "trait": "wine",
+      "recast": 3,
+      "count": 1,
+      "pierce": 1,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "5": 1,
+          "8": 1
+        },
+        "speed": {
+          "3": 30,
+          "6": 30
+        },
+        "area": {
+          "4": 20,
+          "7": 20
+        }
+      }
+    }
   },
   {
     "id": "archive-raging-fire",
@@ -3013,7 +5434,34 @@
       "metric": "time",
       "target": 300
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "pool",
+      "text": "持续灼烧，消散时爆炸",
+      "trait": "rage",
+      "recast": 7,
+      "count": 3,
+      "addAmount": true,
+      "growth": {
+        "area": {
+          "2": 20,
+          "4": 30,
+          "5": 20,
+          "7": 30
+        },
+        "cooldown": {
+          "2": 0.5,
+          "5": 0.5
+        },
+        "duration": {
+          "3": 0.25,
+          "6": 0.25
+        },
+        "amount": {
+          "8": 3
+        }
+      }
+    }
   },
   {
     "id": "archive-ice-fang",
@@ -3039,7 +5487,31 @@
       "metric": "freeze",
       "target": 30
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "line",
+      "text": "直线生成寒冰区域",
+      "trait": "ice",
+      "recast": 7,
+      "growth": {
+        "area": {
+          "2": 10,
+          "4": 10,
+          "5": 10
+        },
+        "cooldown": {
+          "2": 0.5,
+          "5": 0.5
+        },
+        "amount": {
+          "3": 1,
+          "8": 1
+        },
+        "duration": {
+          "6": 0.5
+        }
+      }
+    }
   },
   {
     "id": "archive-gale-force",
@@ -3065,7 +5537,32 @@
       "metric": "best",
       "target": 500
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "gun",
+      "text": "向后发射风弹",
+      "trait": "back",
+      "count": 1,
+      "recast": 7,
+      "addAmount": true,
+      "growth": {
+        "speed": {
+          "2": 50,
+          "4": 50,
+          "6": 50
+        },
+        "amount": {
+          "3": 1,
+          "5": 1,
+          "7": 1
+        },
+        "area": {
+          "3": 30,
+          "5": 30,
+          "7": 30
+        }
+      }
+    }
   },
   {
     "id": "archive-rock-riot",
@@ -3091,7 +5588,33 @@
       "metric": "move",
       "target": 1800
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "fixed",
+      "text": "从固定位置发射岩石",
+      "trait": "rock",
+      "count": 1,
+      "recast": 10,
+      "growth": {
+        "area": {
+          "2": 20,
+          "4": 20,
+          "5": 10,
+          "7": 30
+        },
+        "cooldown": {
+          "2": 0.5,
+          "5": 0.5
+        },
+        "duration": {
+          "3": 0.25,
+          "6": 0.25
+        },
+        "amount": {
+          "8": 3
+        }
+      }
+    }
   },
   {
     "id": "archive-fulgur",
@@ -3117,7 +5640,35 @@
       "metric": "kill",
       "target": 1280
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "burst",
+      "text": "固定方位落雷",
+      "trait": "fulgur",
+      "count": 3,
+      "recast": 8,
+      "addAmount": true,
+      "growth": {
+        "area": {
+          "2": 10,
+          "5": 10,
+          "8": 10
+        },
+        "cooldown": {
+          "2": 0.5,
+          "5": 0.5,
+          "8": 0.5
+        },
+        "duration": {
+          "3": 0.25,
+          "6": 0.25
+        },
+        "amount": {
+          "4": 3,
+          "7": 3
+        }
+      }
+    }
   },
   {
     "id": "archive-keremet-bubbles",
@@ -3143,7 +5694,36 @@
       "metric": "level",
       "target": 26
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "pool",
+      "text": "缓慢漂移的气泡",
+      "trait": "bubbles",
+      "count": 1,
+      "recast": 7,
+      "addAmount": true,
+      "growth": {
+        "duration": {
+          "2": 0.25,
+          "6": 0.25
+        },
+        "cooldown": {
+          "2": 0.5,
+          "4": 0.5
+        },
+        "amount": {
+          "3": 1,
+          "5": 1,
+          "8": 1
+        },
+        "area": {
+          "4": 20
+        },
+        "speed": {
+          "7": 20
+        }
+      }
+    }
   },
   {
     "id": "archive-hex",
@@ -3169,7 +5749,36 @@
       "metric": "time",
       "target": 320
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "pool",
+      "text": "移动诅咒区，诅咒增伤",
+      "trait": "hex",
+      "recast": 10,
+      "count": 3,
+      "addAmount": true,
+      "growth": {
+        "cooldown": {
+          "2": 0.5,
+          "5": 0.5,
+          "8": 0.5
+        },
+        "area": {
+          "3": 10,
+          "6": 10
+        },
+        "speed": {
+          "3": 10,
+          "6": 10
+        },
+        "amount": {
+          "4": 3
+        },
+        "duration": {
+          "7": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-refectio",
@@ -3195,7 +5804,30 @@
       "metric": "heal",
       "target": 150
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "pool",
+      "text": "圣光阵伤敌并治疗",
+      "trait": "heal",
+      "recast": 7,
+      "count": 1,
+      "growth": {
+        "area": {
+          "2": 20,
+          "4": 30,
+          "5": 20,
+          "7": 30
+        },
+        "cooldown": {
+          "2": 0.5,
+          "5": 0.5
+        },
+        "duration": {
+          "3": 0.25,
+          "6": 0.25
+        }
+      }
+    }
   },
   {
     "id": "archive-mace",
@@ -3221,7 +5853,27 @@
       "metric": "kill",
       "target": 1360
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "cone",
+      "text": "数量增加重锤打击次数",
+      "trait": "mace",
+      "recast": 3.5,
+      "count": 1,
+      "growth": {
+        "duration": {
+          "2": 0.2,
+          "5": 0.15,
+          "6": 0.1,
+          "8": 0.1
+        },
+        "area": {
+          "4": 20,
+          "7": 10,
+          "8": 10
+        }
+      }
+    }
   },
   {
     "id": "archive-star-flail",
@@ -3247,7 +5899,39 @@
       "metric": "gold",
       "target": 1400
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "gun",
+      "text": "滞留链球，恢复增伤",
+      "trait": "flail",
+      "count": 1,
+      "pierce": 1,
+      "speed": 0.25,
+      "recast": 4,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "5": 1
+        },
+        "speed": {
+          "3": 30,
+          "6": 30
+        },
+        "cooldown": {
+          "3": 0.5,
+          "6": 0.5
+        },
+        "area": {
+          "4": 10,
+          "7": 10
+        },
+        "duration": {
+          "4": 0.5,
+          "7": 0.5
+        }
+      }
+    }
   },
   {
     "id": "archive-alucard-spear",
@@ -3273,7 +5957,28 @@
       "metric": "gold",
       "target": 1500
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "cone",
+      "text": "横向转身时追加回旋斩",
+      "trait": "turn",
+      "recast": 3,
+      "count": 1,
+      "addAmount": true,
+      "growth": {
+        "area": {
+          "2": 30,
+          "5": 30
+        },
+        "amount": {
+          "3": 1,
+          "6": 1
+        },
+        "cooldown": {
+          "8": 0.5
+        }
+      }
+    }
   },
   {
     "id": "archive-trident",
@@ -3299,7 +6004,29 @@
       "metric": "gold",
       "target": 1600
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "burst",
+      "text": "三叉戟在固定位置刺击",
+      "trait": "trident",
+      "count": 3,
+      "recast": 2,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "5": 1,
+          "8": 1
+        },
+        "area": {
+          "3": 20,
+          "6": 20
+        },
+        "cooldown": {
+          "4": 0.2,
+          "7": 0.2
+        }
+      }
+    }
   },
   {
     "id": "archive-iron-shield",
@@ -3325,7 +6052,34 @@
       "metric": "time",
       "target": 340
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "gun",
+      "text": "受伤反击滞留弹",
+      "trait": "shield",
+      "count": 1,
+      "pierce": 5,
+      "speed": 0.25,
+      "recast": 7,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "4": 1,
+          "6": 1
+        },
+        "duration": {
+          "3": 0.5,
+          "8": 0.5
+        },
+        "area": {
+          "5": 20
+        },
+        "speed": {
+          "5": 20
+        }
+      }
+    }
   },
   {
     "id": "archive-guardian-s-targe",
@@ -3351,7 +6105,13 @@
       "metric": "level",
       "target": 28
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "pet",
+      "text": "防御随从，过量治疗追加攻击",
+      "trait": "guard",
+      "count": 2
+    }
   },
   {
     "id": "archive-tyrfing",
@@ -3377,7 +6137,36 @@
       "metric": "kill",
       "target": 1440
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "return",
+      "text": "回旋魔剑，强化暴击",
+      "trait": "crit",
+      "count": 1,
+      "pierce": 8,
+      "recast": 4,
+      "addAmount": true,
+      "growth": {
+        "area": {
+          "2": 20,
+          "5": 20
+        },
+        "speed": {
+          "2": 25,
+          "5": 25
+        },
+        "amount": {
+          "3": 1,
+          "6": 1,
+          "7": 1,
+          "8": 1
+        },
+        "cooldown": {
+          "4": 0.5,
+          "7": 0.5
+        }
+      }
+    }
   },
   {
     "id": "archive-alucart-sworb",
@@ -3403,7 +6192,22 @@
       "metric": "best",
       "target": 550
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "strike",
+      "text": "锁定最近目标斩击",
+      "trait": "sword",
+      "recast": 2,
+      "count": 1,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "3": 1,
+          "5": 1,
+          "7": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-confodere",
@@ -3429,7 +6233,27 @@
       "metric": "kill",
       "target": 1520
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "cone",
+      "text": "近刺，弹速增伤",
+      "trait": "speed",
+      "recast": 2.2,
+      "count": 6,
+      "addAmount": true,
+      "growth": {
+        "cooldown": {
+          "2": 0.2
+        },
+        "amount": {
+          "3": 1,
+          "5": 1
+        },
+        "area": {
+          "6": 10
+        }
+      }
+    }
   },
   {
     "id": "archive-globus",
@@ -3455,7 +6279,33 @@
       "metric": "gold",
       "target": 1700
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "bounce",
+      "text": "双弹反射，数量延长持续",
+      "trait": "globus",
+      "count": 2,
+      "pierce": 1,
+      "bounce": 5,
+      "recast": 5,
+      "growth": {
+        "speed": {
+          "2": 50,
+          "4": 50,
+          "5": 50,
+          "7": 50
+        },
+        "duration": {
+          "3": 0.25,
+          "6": 0.25,
+          "8": 0.5
+        },
+        "area": {
+          "4": 25,
+          "7": 25
+        }
+      }
+    }
   },
   {
     "id": "archive-optical-shot",
@@ -3481,7 +6331,26 @@
       "metric": "wins",
       "target": 5
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "gun",
+      "text": "双发贯穿光弹",
+      "trait": "optical",
+      "count": 2,
+      "pierce": 10,
+      "noDuration": true,
+      "recast": 4,
+      "growth": {
+        "area": {
+          "3": 25,
+          "7": 25
+        },
+        "speed": {
+          "3": 20,
+          "7": 20
+        }
+      }
+    }
   },
   {
     "id": "archive-dextro-custos",
@@ -3507,7 +6376,27 @@
       "metric": "kill",
       "target": 1600
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "pet",
+      "text": "召唤前方火焰犬首",
+      "trait": "fire",
+      "noSpeed": true,
+      "noDuration": true,
+      "recast": 3,
+      "count": 1,
+      "growth": {
+        "area": {
+          "2": 10,
+          "5": 10,
+          "6": 20
+        },
+        "amount": {
+          "4": 1,
+          "6": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-sinestro-custos",
@@ -3533,7 +6422,27 @@
       "metric": "kill",
       "target": 1680
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "pet",
+      "text": "召唤前方冰霜犬首",
+      "trait": "ice",
+      "noSpeed": true,
+      "noDuration": true,
+      "recast": 3,
+      "count": 1,
+      "growth": {
+        "area": {
+          "2": 10,
+          "5": 10,
+          "6": 20
+        },
+        "amount": {
+          "4": 1,
+          "6": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-centralis-custos",
@@ -3559,7 +6468,27 @@
       "metric": "level",
       "target": 30
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "pet",
+      "text": "复仇犬首，受伤强化护甲、恢复和冷却",
+      "trait": "vengeance",
+      "noSpeed": true,
+      "recast": 1.3,
+      "count": 1,
+      "growth": {
+        "area": {
+          "2": 10,
+          "4": 10,
+          "6": 20
+        },
+        "cooldown": {
+          "3": 0.1,
+          "5": 0.1,
+          "6": 0.1
+        }
+      }
+    }
   },
   {
     "id": "archive-dominus-anger",
@@ -3585,7 +6514,27 @@
       "metric": "burn",
       "target": 90
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "gun",
+      "text": "贯穿血矛，消耗生命",
+      "trait": "drain",
+      "count": 1,
+      "pierce": 10,
+      "recast": 6,
+      "addAmount": true,
+      "growth": {
+        "speed": {
+          "2": 50
+        },
+        "amount": {
+          "4": 2
+        },
+        "cooldown": {
+          "6": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-dominus-hatred",
@@ -3611,7 +6560,37 @@
       "metric": "gold",
       "target": 1800
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "rain",
+      "text": "上空落下血雨，消耗生命",
+      "trait": "drain",
+      "count": 2,
+      "recast": 6,
+      "pierce": 3,
+      "addAmount": true,
+      "growth": {
+        "pierce": {
+          "2": 1,
+          "3": 2,
+          "4": 3,
+          "5": 4,
+          "6": 5
+        },
+        "speed": {
+          "2": 50
+        },
+        "area": {
+          "4": 30
+        },
+        "amount": {
+          "5": 2
+        },
+        "cooldown": {
+          "6": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-dominus-agony",
@@ -3637,7 +6616,12 @@
       "metric": "time",
       "target": 360
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "buff",
+      "text": "每级提升威力、弹速、持续和范围，持续消耗生命",
+      "recast": 1
+    }
   },
   {
     "id": "archive-sonic-dash",
@@ -3663,7 +6647,26 @@
       "metric": "kill",
       "target": 1760
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "aura",
+      "text": "每级加快移动，范围与速度增伤",
+      "trait": "dash",
+      "recast": 10,
+      "growth": {
+        "cooldown": {
+          "2": 0.5,
+          "3": 0.5,
+          "5": 0.5,
+          "6": 0.5
+        },
+        "duration": {
+          "4": 0.5,
+          "7": 0.5,
+          "8": 0.5
+        }
+      }
+    }
   },
   {
     "id": "archive-luminatio",
@@ -3689,7 +6692,30 @@
       "metric": "move",
       "target": 2000
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "spiral",
+      "text": "顺旋光弹",
+      "trait": "light",
+      "count": 1,
+      "pierce": 3,
+      "recast": 6,
+      "addAmount": true,
+      "growth": {
+        "area": {
+          "3": 20
+        },
+        "speed": {
+          "4": 20
+        },
+        "duration": {
+          "5": 0.4
+        },
+        "amount": {
+          "6": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-umbra",
@@ -3715,7 +6741,30 @@
       "metric": "orbitKill",
       "target": 100
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "spiral",
+      "text": "逆旋暗弹",
+      "trait": "dark",
+      "count": 1,
+      "pierce": 3,
+      "recast": 6,
+      "addAmount": true,
+      "growth": {
+        "area": {
+          "3": 20
+        },
+        "speed": {
+          "4": 20
+        },
+        "duration": {
+          "5": 0.4
+        },
+        "amount": {
+          "6": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-morning-star",
@@ -3741,7 +6790,12 @@
       "metric": "best",
       "target": 600
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "selector",
+      "text": "自选魔法鞭",
+      "trait": "Morning Star"
+    }
   },
   {
     "id": "archive-coat-of-arms",
@@ -3767,7 +6821,12 @@
       "metric": "level",
       "target": 32
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "selector",
+      "text": "自选猎魔工具",
+      "trait": "Coat of Arms"
+    }
   },
   {
     "id": "archive-belnades-spellbook",
@@ -3793,7 +6852,12 @@
       "metric": "time",
       "target": 380
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "selector",
+      "text": "自选法术",
+      "trait": "Belnades' Spellbook"
+    }
   },
   {
     "id": "archive-spectral-sword",
@@ -3819,7 +6883,12 @@
       "metric": "kill",
       "target": 1840
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "selector",
+      "text": "自选魔法武器",
+      "trait": "Spectral Sword"
+    }
   },
   {
     "id": "archive-ebony-diabologue",
@@ -3845,7 +6914,12 @@
       "metric": "orbitKill",
       "target": 110
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "selector",
+      "text": "自选歧义之力",
+      "trait": "Ebony Diabologue"
+    }
   },
   {
     "id": "archive-valmanway",
@@ -3871,7 +6945,28 @@
       "metric": "kill",
       "target": 1920
     },
-    "merchantPrice": 2800
+    "merchantPrice": 2800,
+    "spec": {
+      "archetype": "cone",
+      "text": "移动加快剑击",
+      "trait": "haste",
+      "recast": 1.4,
+      "count": 1,
+      "addAmount": true,
+      "growth": {
+        "area": {
+          "2": 10,
+          "4": 10,
+          "6": 10
+        },
+        "amount": {
+          "3": 1,
+          "5": 1,
+          "7": 1,
+          "8": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-icebrand",
@@ -3897,7 +6992,41 @@
       "metric": "freeze",
       "target": 45
     },
-    "merchantPrice": 2800
+    "merchantPrice": 2800,
+    "spec": {
+      "archetype": "gun",
+      "text": "滞留冰刃概率冰冻",
+      "trait": "ice",
+      "count": 1,
+      "pierce": 2,
+      "speed": 0.3,
+      "recast": 3,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "5": 1,
+          "8": 1
+        },
+        "pierce": {
+          "2": 1,
+          "5": 1,
+          "8": 1
+        },
+        "area": {
+          "3": 25,
+          "6": 25
+        },
+        "speed": {
+          "3": 30,
+          "6": 30
+        },
+        "duration": {
+          "4": 0.5,
+          "7": 0.5
+        }
+      }
+    }
   },
   {
     "id": "archive-arrow-of-goth",
@@ -3923,7 +7052,28 @@
       "metric": "crit",
       "target": 120
     },
-    "merchantPrice": 2800
+    "merchantPrice": 2800,
+    "spec": {
+      "archetype": "gun",
+      "text": "暴击后追加满额箭雨",
+      "trait": "goth",
+      "count": 1,
+      "noDuration": true,
+      "recast": 5,
+      "pierce": 1,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 2,
+          "5": 2,
+          "8": 2
+        },
+        "speed": {
+          "3": 50,
+          "6": 50
+        }
+      }
+    }
   },
   {
     "id": "archive-aura-blast",
@@ -3949,7 +7099,36 @@
       "metric": "time",
       "target": 400
     },
-    "merchantPrice": 2800
+    "merchantPrice": 2800,
+    "spec": {
+      "archetype": "burst",
+      "text": "左右同时爆破",
+      "trait": "sides",
+      "count": 2,
+      "noSpeed": true,
+      "noDuration": true,
+      "recast": 5,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "4": 1,
+          "6": 1
+        },
+        "cooldown": {
+          "2": 0.2,
+          "4": 0.2,
+          "6": 0.2,
+          "8": 0.2
+        },
+        "area": {
+          "3": 20,
+          "5": 20,
+          "7": 20,
+          "8": 20
+        }
+      }
+    }
   },
   {
     "id": "archive-kaiser-knuckle",
@@ -3975,7 +7154,29 @@
       "metric": "wins",
       "target": 5
     },
-    "merchantPrice": 2800
+    "merchantPrice": 2800,
+    "spec": {
+      "archetype": "cone",
+      "text": "近身连拳",
+      "trait": "fist",
+      "count": 5,
+      "recast": 2,
+      "growth": {
+        "amount": {
+          "2": 2,
+          "5": 1
+        },
+        "area": {
+          "4": 20,
+          "6": 20,
+          "8": 10
+        },
+        "cooldown": {
+          "5": 0.25,
+          "8": 0.25
+        }
+      }
+    }
   },
   {
     "id": "archive-pocket-knife",
@@ -4001,7 +7202,30 @@
       "metric": "crit",
       "target": 140
     },
-    "merchantPrice": 2800
+    "merchantPrice": 2800,
+    "spec": {
+      "archetype": "gun",
+      "text": "短程小刀",
+      "trait": "short",
+      "recast": 1.4,
+      "count": 1,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "6": 1,
+          "8": 1
+        },
+        "pierce": {
+          "3": 1,
+          "5": 1
+        },
+        "cooldown": {
+          "4": 0.2,
+          "7": 0.2
+        }
+      }
+    }
   },
   {
     "id": "archive-svarog-statue",
@@ -4027,7 +7251,28 @@
       "metric": "gold",
       "target": 1900
     },
-    "merchantPrice": 2800
+    "merchantPrice": 2800,
+    "spec": {
+      "archetype": "trail",
+      "text": "移动留下火焰",
+      "trait": "statue",
+      "noSpeed": true,
+      "recast": 10,
+      "growth": {
+        "area": {
+          "2": 30,
+          "5": 30
+        },
+        "cooldown": {
+          "3": 1,
+          "6": 1
+        },
+        "duration": {
+          "4": 0.5,
+          "7": 0.5
+        }
+      }
+    }
   },
   {
     "id": "archive-troll-bomb",
@@ -4053,7 +7298,25 @@
       "metric": "burn",
       "target": 100
     },
-    "merchantPrice": 2800
+    "merchantPrice": 2800,
+    "spec": {
+      "archetype": "arc",
+      "text": "落地爆炸，无反弹",
+      "trait": "bomb",
+      "recast": 120,
+      "count": 1,
+      "addAmount": true,
+      "growth": {
+        "cooldown": {
+          "2": 10,
+          "3": 10,
+          "4": 10,
+          "5": 10,
+          "6": 10,
+          "7": 10
+        }
+      }
+    }
   },
   {
     "id": "archive-hydro-storm",
@@ -4079,7 +7342,24 @@
       "metric": "best",
       "target": 650
     },
-    "merchantPrice": 2800
+    "merchantPrice": 2800,
+    "spec": {
+      "archetype": "aura",
+      "text": "弹速与持续增强浪潮",
+      "trait": "hydro",
+      "recast": 10,
+      "growth": {
+        "duration": {
+          "2": 0.5,
+          "5": 0.5,
+          "8": 0.5
+        },
+        "speed": {
+          "3": 25,
+          "7": 25
+        }
+      }
+    }
   },
   {
     "id": "archive-grand-cross",
@@ -4105,7 +7385,26 @@
       "metric": "time",
       "target": 420
     },
-    "merchantPrice": 2800
+    "merchantPrice": 2800,
+    "spec": {
+      "archetype": "line",
+      "text": "十字圣光",
+      "trait": "holy",
+      "recast": 36,
+      "growth": {
+        "cooldown": {
+          "2": 3,
+          "3": 3,
+          "4": 3,
+          "6": 3,
+          "7": 3,
+          "8": 3
+        },
+        "amount": {
+          "5": 3
+        }
+      }
+    }
   },
   {
     "id": "archive-summon-spirit",
@@ -4131,7 +7430,27 @@
       "metric": "gems",
       "target": 420
     },
-    "merchantPrice": 2800
+    "merchantPrice": 2800,
+    "spec": {
+      "archetype": "homing",
+      "text": "追魂灵弹",
+      "trait": "spirit",
+      "count": 1,
+      "pierce": 1,
+      "recast": 1.2,
+      "addAmount": true,
+      "growth": {
+        "pierce": {
+          "2": 1,
+          "4": 1,
+          "6": 1,
+          "7": 1
+        },
+        "cooldown": {
+          "3": 0.2
+        }
+      }
+    }
   },
   {
     "id": "archive-soul-steal",
@@ -4157,7 +7476,20 @@
       "metric": "gold",
       "target": 2000
     },
-    "merchantPrice": 2800
+    "merchantPrice": 2800,
+    "spec": {
+      "archetype": "strike",
+      "text": "全屏吸魂，击杀转化血石的概率随等级提升",
+      "trait": "soul",
+      "recast": 120,
+      "growth": {
+        "cooldown": {
+          "3": 20,
+          "4": 20,
+          "7": 20
+        }
+      }
+    }
   },
   {
     "id": "archive-dark-rift",
@@ -4183,7 +7515,29 @@
       "metric": "level",
       "target": 34
     },
-    "merchantPrice": 2800
+    "merchantPrice": 2800,
+    "spec": {
+      "archetype": "line",
+      "text": "纵向持续裂隙",
+      "trait": "dark",
+      "recast": 3,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "4": 1,
+          "6": 1,
+          "8": 1
+        },
+        "cooldown": {
+          "3": 0.5,
+          "5": 0.5
+        },
+        "area": {
+          "6": 20,
+          "8": 20
+        }
+      }
+    }
   },
   {
     "id": "archive-sword-brothers",
@@ -4209,7 +7563,22 @@
       "metric": "kill",
       "target": 2000
     },
-    "merchantPrice": 2800
+    "merchantPrice": 2800,
+    "spec": {
+      "archetype": "aura",
+      "text": "短暂无敌并释放剑波",
+      "trait": "invincible",
+      "noSpeed": true,
+      "noDuration": true,
+      "recast": 20,
+      "growth": {
+        "cooldown": {
+          "3": 2,
+          "5": 2,
+          "7": 2
+        }
+      }
+    }
   },
   {
     "id": "archive-summon-spirit-tornado",
@@ -4235,7 +7604,29 @@
       "metric": "move",
       "target": 2200
     },
-    "merchantPrice": 2800
+    "merchantPrice": 2800,
+    "spec": {
+      "archetype": "pet",
+      "text": "召唤精灵，偶尔收集魂晶",
+      "trait": "xp",
+      "count": 1,
+      "recast": 8,
+      "addAmount": true,
+      "growth": {
+        "duration": {
+          "3": 0.5,
+          "6": 0.5
+        },
+        "speed": {
+          "4": 50,
+          "7": 50
+        },
+        "amount": {
+          "5": 1,
+          "8": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-anura",
@@ -4261,7 +7652,27 @@
       "metric": "time",
       "target": 440
     },
-    "merchantPrice": 2800
+    "merchantPrice": 2800,
+    "spec": {
+      "archetype": "pet",
+      "text": "跳蛙落地伤敌",
+      "trait": "frog",
+      "count": 1,
+      "recast": 8,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "4": 1,
+          "6": 1,
+          "8": 1
+        },
+        "cooldown": {
+          "4": 0.5,
+          "7": 0.5
+        }
+      }
+    }
   },
   {
     "id": "archive-endo-gears",
@@ -4287,7 +7698,31 @@
       "metric": "move",
       "target": 2400
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "clock",
+      "text": "齿轮联动，数量与时停拾取增伤",
+      "trait": "gear",
+      "recast": 10,
+      "growth": {
+        "area": {
+          "2": 10,
+          "4": 10,
+          "6": 10,
+          "8": 10
+        },
+        "speed": {
+          "3": 10,
+          "5": 10,
+          "7": 10
+        },
+        "cooldown": {
+          "3": 0.5,
+          "5": 0.5,
+          "7": 0.5
+        }
+      }
+    }
   },
   {
     "id": "archive-peri-pendulum",
@@ -4313,7 +7748,31 @@
       "metric": "gold",
       "target": 2100
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "clock",
+      "text": "摆锤联动，数量与时停拾取增伤",
+      "trait": "pendulum",
+      "recast": 10,
+      "growth": {
+        "area": {
+          "2": 10,
+          "4": 10,
+          "6": 10,
+          "8": 10
+        },
+        "speed": {
+          "3": 10,
+          "5": 10,
+          "7": 10
+        },
+        "cooldown": {
+          "3": 0.5,
+          "5": 0.5,
+          "7": 0.5
+        }
+      }
+    }
   },
   {
     "id": "archive-myo-lift",
@@ -4339,7 +7798,21 @@
       "metric": "gold",
       "target": 2200
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "clock",
+      "text": "升降联动，数量与时停拾取增伤",
+      "trait": "lift",
+      "recast": 10,
+      "growth": {
+        "speed": {
+          "3": 50,
+          "5": 50,
+          "7": 50,
+          "9": 50
+        }
+      }
+    }
   },
   {
     "id": "archive-epi-head",
@@ -4365,7 +7838,31 @@
       "metric": "gold",
       "target": 2300
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "clock",
+      "text": "机首联动，数量与时停拾取增伤",
+      "trait": "head",
+      "recast": 10,
+      "growth": {
+        "duration": {
+          "2": 0.5,
+          "4": 0.5,
+          "6": 0.5,
+          "8": 0.5
+        },
+        "speed": {
+          "3": 20,
+          "5": 20,
+          "7": 20
+        },
+        "cooldown": {
+          "3": 0.5,
+          "5": 0.5,
+          "7": 0.5
+        }
+      }
+    }
   },
   {
     "id": "archive-familiar-forge",
@@ -4391,7 +7888,11 @@
       "metric": "level",
       "target": 36
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "familiar",
+      "text": "选择一名随行使魔，每20级追加攻击，最多三次"
+    }
   },
   {
     "id": "archive-fleuret",
@@ -4417,7 +7918,26 @@
       "metric": "best",
       "target": 700
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "cone",
+      "text": "弹速增伤，闪悟晶刻",
+      "trait": "carve",
+      "tech": true,
+      "noDuration": true,
+      "recast": 2.35,
+      "count": 2,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1
+        },
+        "cooldown": {
+          "4": 0.5,
+          "6": 0.5
+        }
+      }
+    }
   },
   {
     "id": "archive-town-sword",
@@ -4443,7 +7963,27 @@
       "metric": "kill",
       "target": 2080
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "cone",
+      "text": "向前斩击，闪悟燕返",
+      "trait": "swallow",
+      "tech": true,
+      "noSpeed": true,
+      "noDuration": true,
+      "recast": 3,
+      "count": 2,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "6": 1
+        },
+        "area": {
+          "4": 20
+        }
+      }
+    }
   },
   {
     "id": "archive-splashers",
@@ -4469,7 +8009,33 @@
       "metric": "wins",
       "target": 5
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "aura",
+      "text": "持续增伤，闪悟双旋",
+      "trait": "whirlwind",
+      "tech": true,
+      "recast": 4,
+      "growth": {
+        "area": {
+          "2": 25,
+          "4": 25,
+          "6": 25
+        },
+        "duration": {
+          "3": 0.5,
+          "5": 0.5,
+          "7": 0.5,
+          "8": 0.5
+        },
+        "cooldown": {
+          "3": 0.25,
+          "5": 0.25,
+          "7": 0.25,
+          "8": 0.25
+        }
+      }
+    }
   },
   {
     "id": "archive-flamberge",
@@ -4495,7 +8061,28 @@
       "metric": "kill",
       "target": 2160
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "gun",
+      "text": "向上抛旋剑，闪悟猛牛",
+      "trait": "upward",
+      "count": 1,
+      "pierce": 4,
+      "tech": true,
+      "noSpeed": true,
+      "noDuration": true,
+      "recast": 4,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1
+        },
+        "area": {
+          "4": 20,
+          "6": 20
+        }
+      }
+    }
   },
   {
     "id": "archive-punch",
@@ -4521,7 +8108,29 @@
       "metric": "kill",
       "target": 2240
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "horizontal",
+      "text": "侧向出拳，闪悟罗刹",
+      "trait": "punch",
+      "count": 1,
+      "tech": true,
+      "recast": 4,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "6": 1
+        },
+        "cooldown": {
+          "3": 0.4,
+          "5": 0.4
+        },
+        "area": {
+          "4": 10
+        }
+      }
+    }
   },
   {
     "id": "archive-kick",
@@ -4547,7 +8156,31 @@
       "metric": "kill",
       "target": 2320
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "cone",
+      "text": "满血增伤，闪悟雷踢",
+      "trait": "kick",
+      "tech": true,
+      "noSpeed": true,
+      "noDuration": true,
+      "recast": 2.5,
+      "count": 1,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "5": 1
+        },
+        "area": {
+          "4": 10,
+          "6": 10
+        },
+        "cooldown": {
+          "8": 0.5
+        }
+      }
+    }
   },
   {
     "id": "archive-saber-machine-gun",
@@ -4573,7 +8206,26 @@
       "metric": "time",
       "target": 460
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "gun",
+      "text": "向前扫射，闪悟冲击波",
+      "trait": "machine",
+      "count": 1,
+      "tech": true,
+      "recast": 4,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "6": 1
+        },
+        "duration": {
+          "3": 0.012,
+          "5": 0.012
+        }
+      }
+    }
   },
   {
     "id": "archive-super-missile",
@@ -4599,7 +8251,27 @@
       "metric": "level",
       "target": 38
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "aim",
+      "text": "爆裂弹，闪悟弹道齐射",
+      "trait": "ballistic",
+      "count": 1,
+      "tech": true,
+      "recast": 3.25,
+      "addAmount": true,
+      "growth": {
+        "pierce": {
+          "3": 1
+        },
+        "speed": {
+          "4": 10
+        },
+        "cooldown": {
+          "6": 0.25
+        }
+      }
+    }
   },
   {
     "id": "archive-eagle-gun",
@@ -4625,7 +8297,37 @@
       "metric": "crit",
       "target": 160
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "aim",
+      "text": "近敌连射，闪悟鹰火",
+      "trait": "eagle",
+      "count": 1,
+      "tech": true,
+      "noDuration": true,
+      "recast": 4,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "5": 1,
+          "6": 1,
+          "7": 1,
+          "8": 1
+        },
+        "area": {
+          "2": 25,
+          "5": 25
+        },
+        "cooldown": {
+          "3": 0.25,
+          "6": 0.25,
+          "8": 0.25
+        }
+      }
+    }
   },
   {
     "id": "archive-khukuri",
@@ -4651,7 +8353,34 @@
       "metric": "crit",
       "target": 180
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "strike",
+      "text": "分身袭击近敌，闪悟月落",
+      "trait": "clone",
+      "count": 1,
+      "tech": true,
+      "recast": 4,
+      "addAmount": true,
+      "growth": {
+        "area": {
+          "2": 25,
+          "8": 25
+        },
+        "duration": {
+          "3": 0.1,
+          "7": 0.1
+        },
+        "cooldown": {
+          "3": 0.25,
+          "7": 0.25
+        },
+        "amount": {
+          "4": 1,
+          "6": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-twin-dragon",
@@ -4677,7 +8406,31 @@
       "metric": "move",
       "target": 2600
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "whip",
+      "text": "水平双击，闪悟掘墓",
+      "trait": "twin",
+      "count": 1,
+      "tech": true,
+      "noSpeed": true,
+      "noDuration": true,
+      "recast": 4,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "4": 1
+        },
+        "cooldown": {
+          "3": 0.5,
+          "6": 0.5
+        },
+        "area": {
+          "5": 10
+        }
+      }
+    }
   },
   {
     "id": "archive-bullova",
@@ -4703,7 +8456,32 @@
       "metric": "gold",
       "target": 2400
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "gun",
+      "text": "贯穿战斧，闪悟狱火",
+      "trait": "fury",
+      "count": 1,
+      "pierce": 14,
+      "tech": true,
+      "noSpeed": true,
+      "recast": 2.3,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "4": 1,
+          "6": 1
+        },
+        "cooldown": {
+          "4": 0.2,
+          "7": 0.2
+        },
+        "duration": {
+          "8": 0.5
+        }
+      }
+    }
   },
   {
     "id": "archive-sanguine-star",
@@ -4729,7 +8507,29 @@
       "metric": "time",
       "target": 480
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "strike",
+      "text": "近敌连击，闪悟血怒使范围与伤害翻倍",
+      "trait": "rage",
+      "count": 2,
+      "tech": true,
+      "noSpeed": true,
+      "noDuration": true,
+      "recast": 4,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "4": 1,
+          "6": 1,
+          "8": 1
+        },
+        "cooldown": {
+          "5": 1
+        }
+      }
+    }
   },
   {
     "id": "archive-glaive",
@@ -4755,7 +8555,26 @@
       "metric": "best",
       "target": 750
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "cone",
+      "text": "向前突刺，闪悟神枪",
+      "trait": "divine",
+      "tech": true,
+      "noDuration": true,
+      "recast": 2.8,
+      "count": 1,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "5": 1
+        },
+        "speed": {
+          "4": 20
+        }
+      }
+    }
   },
   {
     "id": "archive-spirit-rings",
@@ -4781,7 +8600,25 @@
       "metric": "orbitKill",
       "target": 120
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "burst",
+      "text": "范围、弹速、持续或成长达155%时追加对应招式",
+      "trait": "rings",
+      "recast": 4,
+      "count": 1,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "5": 1,
+          "8": 1
+        },
+        "duration": {
+          "3": 0.25,
+          "6": 0.25
+        }
+      }
+    }
   },
   {
     "id": "archive-emerald-rapture",
@@ -4807,7 +8644,33 @@
       "metric": "level",
       "target": 40
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "teleport",
+      "text": "随机放逐普通敌人，不掉经验",
+      "recast": 3,
+      "count": 1,
+      "growth": {
+        "area": {
+          "2": 20,
+          "4": 20
+        },
+        "duration": {
+          "2": 0.2,
+          "6": 0.2,
+          "8": 0.2
+        },
+        "amount": {
+          "3": 1,
+          "5": 1,
+          "7": 1
+        },
+        "speed": {
+          "4": 50,
+          "8": 50
+        }
+      }
+    }
   },
   {
     "id": "archive-intuition",
@@ -4833,7 +8696,12 @@
       "metric": "gold",
       "target": 2500
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "selector",
+      "text": "自选翡翠立景武器",
+      "trait": "Intuition"
+    }
   },
   {
     "id": "archive-infernolatro",
@@ -4859,7 +8727,25 @@
       "metric": "burn",
       "target": 110
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "pool",
+      "text": "前方火域，击杀强化",
+      "trait": "inferno",
+      "recast": 4,
+      "count": 1,
+      "growth": {
+        "duration": {
+          "2": 0.5,
+          "4": 0.5,
+          "7": 0.5,
+          "9": 0.5
+        },
+        "area": {
+          "6": 20
+        }
+      }
+    }
   },
   {
     "id": "archive-gros-michel",
@@ -4885,7 +8771,32 @@
       "metric": "time",
       "target": 500
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "arc",
+      "text": "弧形香蕉，六分之一概率暴击爆炸",
+      "trait": "banana",
+      "count": 2,
+      "recast": 1.2,
+      "pierce": 1,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "5": 1,
+          "9": 1
+        },
+        "speed": {
+          "3": 20,
+          "6": 20,
+          "8": 20
+        },
+        "cooldown": {
+          "5": 0.1,
+          "9": 0.1
+        }
+      }
+    }
   },
   {
     "id": "archive-fibonacci-spritz",
@@ -4911,7 +8822,28 @@
       "metric": "move",
       "target": 2800
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "spiral",
+      "text": "螺旋喷射，偶尔触发其他武器",
+      "trait": "spritz",
+      "count": 1,
+      "recast": 3.6,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "6": 1
+        },
+        "cooldown": {
+          "3": 0.3,
+          "8": 0.3
+        },
+        "area": {
+          "5": 20
+        }
+      }
+    }
   },
   {
     "id": "archive-celestial-booster",
@@ -4937,6 +8869,33 @@
       "metric": "orbitKill",
       "target": 130
     },
-    "merchantPrice": null
+    "merchantPrice": null,
+    "spec": {
+      "archetype": "orbit",
+      "text": "行星环绕，本局金币增伤",
+      "trait": "planet",
+      "count": 1,
+      "addAmount": true,
+      "growth": {
+        "amount": {
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "5": 1,
+          "6": 1,
+          "7": 1,
+          "8": 1,
+          "9": 1
+        },
+        "speed": {
+          "4": 10,
+          "8": 10
+        },
+        "area": {
+          "5": 10,
+          "7": 10
+        }
+      }
+    }
   }
 ]

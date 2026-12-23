@@ -1,5 +1,8 @@
+import { TunaChain, rod, miracle } from "./tuna";
 import {
   armIndex,
+  armGain,
+  armPeriod,
   armModes,
   arsenal,
   progress,
@@ -34,9 +37,13 @@ import db, {
   fresh,
 } from "./data";
 
+import { ArsenalCombat } from "./arsenalCombat";
 export type V = { x: number; z: number };
 
 export type Mob = V & {
+  spawnTime: number;
+  softened?: number;
+  disarmed?: number;
   id: string;
   name: string;
   ai: string;
@@ -77,6 +84,12 @@ export type Mob = V & {
 };
 
 export type Bullet = V & {
+  form?: string;
+  guided?: boolean;
+  launchAngle?: number;
+  delay?: number;
+  velocity?: number;
+  size?: number;
   a: number;
   life: number;
   total: number;
@@ -90,7 +103,10 @@ export type Bullet = V & {
   volley: Set<Mob>;
 };
 
+export type ChestTier = "bronze" | "silver" | "multi" | "gold";
 export type Drop = V & {
+  tier?: ChestTier;
+  gift?: string;
   n: number;
   // >0 xp gem (red=true for consolidated Red Mega Experience Gem)
   // -1 bloodstone (+25 HP)
@@ -107,6 +123,7 @@ export type Drop = V & {
   // -12 arcana chest (pick arcana)
   // -13 little clover (+10% run Luck)
   // -14 nduja chili (4s directional flamethrower burst)
+  // -16 equipment gift (direct pickup)
   // -15 gold finger (8s gold frenzy invuln + speed + might)
   pull: boolean;
   item: number;
@@ -226,7 +243,14 @@ export class Run {
   facingLeft = false;
   moving = false;
   shake = 0;
+  fragments: { mob: Mob; at: number }[] = [];
+  bloodSpray?: V & { at: number; dir: number };
+  private shatter(e: Mob) {
+    if (this.fragments.length >= 96) this.fragments.shift();
+    this.fragments.push({ mob: e, at: this.time });
+  }
   hurtFlash = 0;
+  hitStop = 0; // brief hit-pause on crits / heavy hits (consumed by the frame loop)
   combo = 0;
   maxCombo = 0;
   comboTimer = 0;
@@ -259,7 +283,7 @@ export class Run {
   })[] = [];
   marks: (V & { r: number; life: number; ice: boolean })[] = [];
   zones: (V & { r: number; life: number; type: string })[] = [];
-  chests: (V & { id: number; arcana?: boolean })[] = [];
+  chests: (V & { tier?: ChestTier; id: number; arcana?: boolean })[] = [];
   stageItems: StagePassive[] = [];
   coffin: StageCoffin | null = null;
   orbs: (V & { kind: string })[] = [];
@@ -335,7 +359,7 @@ export class Run {
 
   seed: number;
   rng: () => number;
-  private aimRoll: () => number;
+  aimRoll: () => number;
   private nextSide: Record<string, number> = {};
 
   hero: (typeof roles)[number];
@@ -603,6 +627,7 @@ export class Run {
 
   get armorStat(): number {
     return (
+      (this.arsenalCombat.vengeance > 0 ? 3 : 0) +
       this.n("bulwark") +
       this.n("metaglioR") +
       (this.save.bought[4] || 0) +
@@ -676,6 +701,7 @@ export class Run {
     return min(
       1.8,
       (1 +
+        this.agony +
         0.1 * this.n("area") +
         0.08 * boxLv +
         0.05 * this.n("silverRing") +
@@ -694,6 +720,7 @@ export class Run {
       (this.hero.id === "druid" ? min(0.25, floor(this.lv / 12) * 0.05) : 0);
     return (
       (1 +
+        this.agony +
         0.12 * this.n("duration") +
         0.08 * boxLv +
         0.05 * this.n("silverRing") +
@@ -714,6 +741,7 @@ export class Run {
         : 0);
     return (
       (1 +
+        this.agony +
         0.12 * this.n("haste") +
         0.08 * boxLv +
         roleSpd +
@@ -726,7 +754,12 @@ export class Run {
   get cooldownMult(): number {
     const frostCd =
       this.hero.id === "frostMage" ? min(0.15, floor(this.lv / 12) * 0.03) : 0;
-    let cd = 1 - (this.save.bought[9] || 0) * 0.04 - frostCd - this.eggs.cd;
+    let cd =
+      1 -
+      (this.arsenalCombat.vengeance > 0 ? 0.12 : 0) -
+      (this.save.bought[9] || 0) * 0.04 -
+      frostCd -
+      this.eggs.cd;
     if (this.hasArc(3) && this.moving) cd *= 0.78;
     if (this.hasArc(20)) cd *= 1 - 0.08 * this.emptyWeaponSlots;
     return max(0.48, cd / this.all);
@@ -752,6 +785,8 @@ export class Run {
     let m =
       this.all *
       (1 +
+        this.agony +
+        (this.arsenalCombat.moon ? 0.1 : 0) +
         0.1 * this.n("might") +
         0.08 * boxLv +
         (this.n("ashBox") >= 9 ? 0.25 : 0) +
@@ -789,6 +824,7 @@ export class Run {
     return (
       (this.hero.speed + this.eggs.speed) *
       (1 +
+        0.1 * this.n("archive-sonic-dash") +
         0.08 * this.n("swift") +
         (this.save.bought[2] || 0) * 0.05 +
         (this.save.legacy[2] || 0) * 0.05) *
@@ -813,6 +849,7 @@ export class Run {
 
   get naturalRecovery(): number {
     return (
+      (this.arsenalCombat.vengeance > 0 ? 2 : 0) +
       0.6 * this.n("regen") +
       0.4 * this.n("metaglioL") +
       (this.save.bought[8] || 0) * 0.3 +
@@ -1018,7 +1055,7 @@ export class Run {
   }
 
   // Multi-target hits and chain kills share a recovery window.
-  private drain(n: number) {
+  drain(n: number) {
     if (this.hp >= this.max || this.time < this.nextDrain) return;
     this.nextDrain = this.time + 0.5;
     this.heal(n);
@@ -1027,6 +1064,7 @@ export class Run {
   heal(n: number) {
     const amount = n * (this.hasArc(6) ? 2 : 1);
     const h = min(amount, this.max - this.hp);
+    if (amount > h) this.arsenalCombat.onHeal();
     this.hp += h;
     this.stats.heal += h;
     // Arcana VI Sarabande of Healing: healing damages nearby foes!
@@ -1065,7 +1103,8 @@ export class Run {
         const isEvo = this.evo.has(id);
         const sp = specialLabels[id];
         const name =
-          id === this.sidearm?.id
+          this.arsenalCombat.evolved.get(id) ??
+          (id === this.sidearm?.id
             ? this.sidearm.name
             : sp
               ? sp[0]
@@ -1073,7 +1112,7 @@ export class Run {
                 ? U[id].name
                 : isEvo && W[id]
                   ? W[id].evolveInto
-                  : skillName(id);
+                  : skillName(id));
         const icon = sp ? sp[1] : skillIconIndex(id, isEvo || isUnion);
         const activeSecs = max(1, this.time - v.acquiredAt);
         return {
@@ -1161,18 +1200,99 @@ export class Run {
     return "即时恢复生命或获取金币。";
   }
 
-  raise(id: string) {
+  selector?: Arm;
+  private pendingTools: Arm[] = [];
+  private extraArm = "";
+  private extraGifts = new Set<string>();
+  private extraPassive = "";
+  readonly tuna = new TunaChain(this);
+  private toolOptions(w: Arm) {
+    const pool = w.spec!.trait;
+    if (w.spec!.archetype === "familiar")
+      return this.arsenalCombat.petOptions();
+    if (pool === "tuna")
+      return this.tuna.current && !this.tuna.pending ? [] : this.tuna.options();
+    const eligible = (id: string) =>
+      !this.banished.has(id) && !this.save.sealed.includes(id);
+    if (pool === "passive")
+      return passives
+        .filter(
+          (p) =>
+            eligible(p.id) &&
+            p.rarity > 0 &&
+            allowed(this.save, p.id) &&
+            !this.n(p.id),
+        )
+        .map((p) => p.id);
+    const options = arsenal
+      .filter(
+        (a) =>
+          eligible(a.id) &&
+          !this.n(a.id) &&
+          a.spec?.archetype !== "tuna" &&
+          (!this.tuna.current || a.id !== rod) &&
+          !!pool &&
+          a.belongsTo.includes(pool) &&
+          (pool !== "Candybox" || this.availableArms.includes(a)),
+      )
+      .map((a) => a.id);
+    if (pool === "Candybox")
+      for (const a of weapons)
+        if (eligible(a.id) && !this.n(a.id) && allowed(this.save, a.id))
+          options.push(a.id);
+    return options;
+  }
+  private openTool() {
+    const w = this.pendingTools.shift();
+    if (!w) return false;
+    this.choices = this.toolOptions(w);
+    if (!this.choices.length) {
+      this.gold(25);
+      this.msg(w.name + " · 无可选项，获得 25 金");
+      return false;
+    }
+    this.selector = w;
+    this.state = "upgrade";
+    return true;
+  }
+  raise(id: string, grant = false) {
     const prev = this.n(id);
     const arm = armIndex.get(id);
+    if (
+      grant &&
+      prev &&
+      arm?.spec?.archetype === "familiar" &&
+      this.arsenalCombat.petOptions().length
+    ) {
+      this.pendingTools.push(arm);
+      return;
+    }
     if (prev >= (arm?.maxLevel ?? P[id]?.maxLevel ?? 8)) return;
     if (arm) {
       if (!prev) {
         if (
-          !this.availableArms.includes(arm) ||
+          (!grant && !this.availableArms.includes(arm)) ||
           this.banished.has(id) ||
-          (arm !== this.sidearm && this.owned(false, true) >= 6)
+          (!grant &&
+            arm !== this.sidearm &&
+            arm.spec?.trait !== "passive" &&
+            this.owned(false, true) >= 6)
         )
           return;
+        if (arm.spec?.archetype === "tuna") {
+          if (this.tuna.current) return;
+          this.tuna.current = arm;
+        }
+        if (
+          arm.spec?.archetype === "selector" ||
+          arm.spec?.archetype === "familiar"
+        ) {
+          this.pendingTools.push(arm);
+          this.level[id] = 1;
+          return;
+        }
+        if (grant && !this.availableArms.includes(arm))
+          this.availableArms.push(arm);
         this.activeArms.push(arm);
         this.trackWeapon(id);
       }
@@ -1223,17 +1343,23 @@ export class Run {
 
   owned(pass: boolean, total = false): number {
     if (pass) {
-      return passives.filter((p) => this.n(p.id) > 0).length;
+      return passives.filter(
+        (p) => p.id !== this.extraPassive && this.n(p.id) > 0,
+      ).length;
     }
     const activeW = weapons.filter(
       (w) =>
         this.n(w.id) > 0 &&
+        w.id !== this.extraArm &&
+        !this.extraGifts.has(w.id) &&
         !this.merged.has(w.id) &&
         (total || !this.evo.has(w.id)),
     ).length;
     return (
       activeW +
-      this.activeArms.filter((w) => w !== this.sidearm).length +
+      this.activeArms.filter(
+        (w) => w !== this.sidearm && w.id !== this.extraArm,
+      ).length +
       (total ? this.unions.size : 0)
     );
   }
@@ -1271,12 +1397,17 @@ export class Run {
     const finds: Array<{ id: string; rarity: number }> = [];
     let weight = 0;
     for (const w of this.availableArms) {
+      if (w.spec?.archetype === "tuna" && !this.n(w.id)) continue;
       if (this.banished.has(w.id)) continue;
       const lv = this.n(w.id),
         rarity = w.rarity ?? 50;
       if (lv > 0 && lv < w.maxLevel)
         pool.push({ id: w.id, rarity: max(60, rarity) * 1.4 });
-      else if (!lv && canTakeNewW) {
+      else if (
+        !lv &&
+        (canTakeNewW || w.spec?.trait === "passive") &&
+        (w.spec?.archetype !== "selector" || this.toolOptions(w).length)
+      ) {
         finds.push({ id: w.id, rarity });
         weight += rarity;
       }
@@ -1390,6 +1521,7 @@ export class Run {
   }
 
   rerollChoices(): boolean {
+    if (this.selector) return false;
     if (this.state !== "upgrade" || this.rerolls <= 0) return false;
     this.rerolls--;
     this.choices = this.candidates();
@@ -1397,6 +1529,7 @@ export class Run {
   }
 
   skipChoices(): boolean {
+    if (this.selector) return false;
     if (this.state !== "upgrade" || this.skips <= 0) return false;
     this.skips--;
     this.xp += Math.round(this.need * 0.2);
@@ -1406,6 +1539,7 @@ export class Run {
   }
 
   banishChoice(id: string): boolean {
+    if (this.selector) return false;
     if (
       this.state !== "upgrade" ||
       this.banishes <= 0 ||
@@ -1425,6 +1559,38 @@ export class Run {
 
   choose(id: string) {
     if (this.state !== "upgrade" || !this.choices.includes(id)) return;
+    if (this.selector) {
+      const tool = this.selector;
+      this.selector = undefined;
+      this.choices = [];
+      this.state = "play";
+      if (tool.spec?.archetype === "familiar") {
+        this.arsenalCombat.summon(id);
+        return;
+      }
+      if (tool.spec?.trait === "passive") this.extraPassive = id;
+      if (tool === this.sidearm || this.extraArm === tool.id)
+        this.extraArm = id;
+      if (tool.id === rod) {
+        const previous = this.tuna.current;
+        this.tuna.pending = false;
+        if (id === miracle && previous) {
+          this.tuna.final = true;
+          this.armReady[previous.id] = this.time;
+          return;
+        }
+        if (previous) {
+          if (this.extraArm === previous.id || previous === this.sidearm)
+            this.extraArm = id;
+          this.activeArms.splice(this.activeArms.indexOf(previous), 1);
+          delete this.level[previous.id];
+          delete this.armReady[previous.id];
+          this.tuna.current = undefined;
+        }
+      }
+      this.raise(id, true);
+      return;
+    }
     if (id.startsWith("lb:")) {
       const wid = id.slice(3);
       const st = (this.lbBonus[wid] ??= {
@@ -1458,7 +1624,7 @@ export class Run {
           !this.arcanas.includes(i) &&
           (i === 6 ||
             this.save.done.includes("arc" + i) ||
-            this.arcanas.length < 3),
+            this.arcanas.length < (this.cfg.inverse ? 4 : 3)),
       );
     // Prioritize actually unlocked arcanas first, fallback to pool if < 4 unlocked
     const strictlyUnlocked = unlocked.filter(
@@ -1513,26 +1679,56 @@ export class Run {
     this.state = "play";
   }
 
-  openChest() {
+  chestTier: ChestTier = "bronze";
+  chestTierAt(time: number): ChestTier {
+    return time + 1e-7 >= 600 ? "silver" : "bronze";
+  }
+  openChest(tier: ChestTier = this.chestTierAt(this.time)) {
+    this.chestTier = tier;
     this.events.chest = true;
     this.chestRewards = [];
 
     // Roll VS chest reward count: 1 (standard), 3 (lucky/Game Killer), or 5 (jackpot!)
     const roll = this.rng();
     const luckBoost = min(0.45, this.luck * 0.35);
-    const slots = this.hasArc(0)
-      ? roll < 0.25 + luckBoost
-        ? 5
-        : 3
-      : roll < 0.08 + luckBoost * 0.4
-        ? 5
-        : roll < 0.26 + luckBoost
+    const slots =
+      tier === "gold"
+        ? 1
+        : tier === "multi"
           ? 3
-          : 1;
+          : this.hasArc(0)
+            ? roll < 0.25 + luckBoost
+              ? 5
+              : 3
+            : roll < 0.08 + luckBoost * 0.4
+              ? 5
+              : roll < 0.26 + luckBoost
+                ? 3
+                : 1;
+
+    // Snapshot eligibility before awarding upgrades so one chest cannot unlock its own recipe.
+    const budget = tier === "multi" ? slots : tier === "silver" ? 1 : 0;
+    const evolving = budget > 0 && this.tuna.evolve();
+    const pairs = budget ? unions.filter((u) => this.canUnion(u.id)) : [];
+    const recipes = budget ? weapons.filter((w) => this.can(w.id)) : [];
+    const techs = budget
+      ? this.activeArms.filter((w) => this.arsenalCombat.canEvolve(w))
+      : [];
 
     for (let s = 0; s < slots; s++) {
+      if (!s && evolving) {
+        this.pendingTools.push(armIndex.get(rod)!);
+        this.chestRewards.push({
+          kind: "evo",
+          id: rod,
+          name: "金枪鱼进化 · 第" + this.tuna.completed.length + "次",
+          desc: "领取后选择新形态，保留此前的升级加成",
+          icon: 0,
+        });
+        continue;
+      }
       // 1. Check Union first (merges 2 evolved weapons -> 1 slot, frees a weapon slot!)
-      const readyUnion = unions.find((u) => this.canUnion(u.id));
+      const readyUnion = s < budget && pairs.find((u) => this.canUnion(u.id));
       if (readyUnion) {
         this.unions.add(readyUnion.id);
         this.merged.add(readyUnion.a);
@@ -1552,7 +1748,7 @@ export class Run {
       }
 
       // 2. Check Evolution next (VS rule: base weapon Lv.8 + passive Lv.1+ + Chest!)
-      const readyEvo = weapons.find((w) => this.can(w.id));
+      const readyEvo = s < budget && recipes.shift();
       if (readyEvo) {
         this.evo.add(readyEvo.id);
         this.level[readyEvo.id] = 1;
@@ -1569,8 +1765,19 @@ export class Run {
         continue;
       }
 
-      // 2.5 Gift Weapon (VS Gift mechanic: 5-item Jackpot Chest can bestow an extra weapon bypassing the 6-slot cap!)
-      if (slots === 5 && s === 4) {
+      const tech = s < budget && techs.shift();
+      if (tech) {
+        const name = this.arsenalCombat.evolve(tech);
+        this.chestRewards.push({
+          id: tech.id,
+          kind: "evo",
+          name: "闪悟进化 · " + name,
+          desc: tech.name + " · " + this.arsenalCombat.evolutionHint(tech),
+          icon: tech.icon,
+        });
+        continue;
+      }
+      if (tier === "gold") {
         const unowned = weapons.filter(
           (w) =>
             this.n(w.id) === 0 &&
@@ -1580,15 +1787,23 @@ export class Run {
         );
         if (unowned.length > 0) {
           const gift = this.pick(unowned);
-          this.raise(gift.id);
+          this.drops.push({
+            x: this.x + 2,
+            z: this.z,
+            n: -16,
+            item: gift.icon,
+            gift: gift.id,
+            pull: false,
+          });
+          this.bound(this.drops[this.drops.length - 1]);
           this.chestRewards.push({
             kind: "gift",
             id: gift.id,
             name: `奇迹赠礼 · ${gift.name}`,
-            desc: `额外获赠武器（无视 6 武器槽上限）：${gift.formula}`,
+            desc: `地面掉落，靠近拾取（额外武器）：${gift.formula}`,
             icon: gift.icon,
           });
-          this.msg(`奇迹赠礼 · 获得 ${gift.name}`);
+          this.msg(`奇迹赠礼 · 掉落 ${gift.name}`);
           continue;
         }
       }
@@ -1619,7 +1834,7 @@ export class Run {
         this.chestRewards.push({
           kind: "upgrade",
           id: pickId,
-          name: `${skillName(pickId)} Lv.${this.n(pickId)}`,
+          name: `${this.arsenalCombat.evolved.get(pickId) ?? skillName(pickId)} 等级 ${this.n(pickId)}`,
           desc: armIndex.has(pickId)
             ? this.armSummary(armIndex.get(pickId)!, this.n(pickId))
             : W[pickId]?.formula || P[pickId]?.perLevel || "强化提升",
@@ -1762,6 +1977,7 @@ export class Run {
                 ? 2
                 : 0,
       mods: m,
+      spawnTime: this.time,
       age: 0,
       cd: 1.5,
       cast: 2,
@@ -1802,8 +2018,10 @@ export class Run {
     return e;
   }
 
-  drop(p: V, n: number, item = 0) {
-    this.drops.push({ x: p.x, z: p.z, n, item, pull: false });
+  drop(p: V & { spawnTime?: number }, n: number, item = 0, tier?: ChestTier) {
+    const d: Drop = { x: p.x, z: p.z, n, item, pull: false };
+    if (n === -11) d.tier = tier ?? this.chestTierAt(p.spawnTime ?? this.time);
+    this.drops.push(d);
   }
 
   equipment(p: V) {
@@ -1861,6 +2079,7 @@ export class Run {
       return;
     }
 
+    if (e.kind === 3) this.arsenalCombat.bosses++;
     this.score++;
     this.stats.kill++;
     if (k) this.trackWeapon(k).kills++;
@@ -1886,17 +2105,18 @@ export class Run {
       });
     }
 
-    this.effect(e, "kill", e.r);
+    this.shatter(e);
 
     if (e.tag === "boss") {
       this.msg("中场首领已击败 · 坚守至 30:00");
       this.gold(220);
+      this.drop(e, -11, 0, "multi");
       return;
     }
     if (e.tag === "reaper") {
       this.reaperKills++;
       this.gold(666);
-      this.drop(e, -11);
+      this.drop(e, -11, 0, "multi");
       this.msg("🏆 弑神壮举 · 击败烬夜死神！结算获赠余烬金蛋 +1");
       return;
     }
@@ -1922,7 +2142,10 @@ export class Run {
       if (reward.includes("装备")) this.equipment(e);
       return;
     }
-    if (e.tag === "gold") this.gold(25);
+    if (e.tag === "gold") {
+      this.gold(25);
+      if (this.aimRoll() < 0.08 * (1 + this.luck)) this.drop(e, -11, 0, "gold");
+    }
     if (e.tag === "goblin" && e.age <= 20) {
       this.gold(55 + floor(this.rng() * 55));
       this.drop(e, -11);
@@ -1996,6 +2219,22 @@ export class Run {
       this.morphActive > 0
     )
       return;
+    if (e && (e.disarmed || 0) > this.time) return;
+    if (this.shieldReady) {
+      if (this.shieldCharges === this.shieldCapacity) {
+        const w = armIndex.get("archive-laurel")!;
+        this.armReady[w.id] =
+          this.time +
+          (armPeriod(w, this.n(w.id)) * this.cooldownMult) / this.attackSpeed;
+      }
+      this.shieldCharges--;
+      this.inv = this.armStats(
+        armIndex.get("archive-laurel")!,
+        this.n("archive-laurel"),
+      ).guard;
+      this.effect(this, "block", 2);
+      return;
+    }
     if (this.has(1) && this.dodge <= 0) {
       this.dodge = 5;
       return;
@@ -2010,7 +2249,12 @@ export class Run {
     this.inv = this.hasShroud ? 0.85 : 0.56;
     this.shake = 0.22;
     this.hurtFlash = 0.3;
-    this.effect(this, "wound", 1);
+    this.bloodSpray = {
+      x: this.x,
+      z: this.z,
+      at: this.time,
+      dir: e ? atan2(this.z - e.z, this.x - e.x) : this.facingAngle + PI,
+    };
     this.events.hit = true;
     if (this.hasShroud && this.shroudCd <= 0) {
       this.shroudCd = 1.2;
@@ -2075,7 +2319,8 @@ export class Run {
       k === "hammer" ||
       k === "bloodBlade" ||
       k === "unionForge";
-    const critChance =
+    const spec = armIndex.get(k)?.spec;
+    const baseCrit =
       k !== "burn"
         ? 0.06 +
           0.04 * this.n("edge") +
@@ -2084,6 +2329,9 @@ export class Run {
           (ult && k === "dagger" ? 0.2 : 0) +
           (this.hasArc(16) ? 0.18 : 0)
         : 0;
+    const critChance = spec
+      ? this.arsenalCombat.criticalChance(spec.trait, baseCrit)
+      : baseCrit;
     const crit = critChance > 0 && this.rng() < critChance;
     if (crit) {
       this.crit++;
@@ -2158,6 +2406,7 @@ export class Run {
     }
 
     if (e.ai.includes("高防") || e.id === "mammoth") dmg *= 0.78;
+    if (spec?.trait === "fixed") dmg = 10 * this.n(k);
     if (k && e.tag !== "light" && e.tag !== "relic") {
       this.trackWeapon(k).dmg += max(0, dmg);
     }
@@ -2178,6 +2427,9 @@ export class Run {
                   ? 7
                   : 0;
       if (crit || heavy) this.shake = max(this.shake, heavy ? 0.095 : 0.06);
+      // Hit-pause: one brief impact freeze per hit, skipped during an active stop.
+      if ((crit || heavy) && this.hitStop <= 0)
+        this.hitStop = heavy ? 0.06 : 0.045;
       if (k === "sword" || k === "bloodBlade")
         this.effect(e, "bladeHit", crit ? 2 : 1);
       else if (
@@ -2211,12 +2463,19 @@ export class Run {
       });
 
     if (e.hp <= 0) this.kill(e, k);
+    if (spec) this.arsenalCombat.afterHit(e, k, spec.trait, crit, v);
   }
 
-  private freezeMob(e: Mob, dur: number) {
+  freezeMob(e: Mob, dur: number) {
     const mult = this.hero.id === "frostMage" ? 1.3 : 1;
     const wasFrozen = e.frozen > 0;
-    e.frozen = max(e.frozen, dur * mult * (e.tag === "boss" ? 0.25 : 1));
+    e.frozen = max(
+      e.frozen,
+      dur *
+        mult *
+        ((e.softened || 0) > this.time ? 1.5 : 1) *
+        (e.tag === "boss" ? 0.25 : 1),
+    );
     if (!wasFrozen) {
       e.freezeStart = e.age;
       this.stats.freeze++;
@@ -2389,18 +2648,45 @@ export class Run {
   readonly sidearm: Arm | undefined;
   readonly availableArms: Arm[];
   readonly activeArms: Arm[] = [];
-  private armReady: Record<string, number> = {};
+  armReady: Record<string, number> = {};
   private armStats(w: Arm, lv: number) {
     const rank = lv - 1;
     return {
       power: Math.round(w.power * (1 + rank * 0.22)),
-      interval: Math.round((w.interval * 100) / (1 + rank * 0.075)) * 0.01,
+      interval:
+        w === this.tuna.current ? this.tuna.interval(w, lv) : armPeriod(w, lv),
       heal: 6 + rank * 2,
-      guard: (80 + rank * 6) / 100,
+      guard:
+        w.spec?.archetype === "shield"
+          ? 0.5 + 0.2 * [2, 3, 5, 6].filter((x) => lv >= x).length
+          : (80 + rank * 6) / 100,
     };
   }
   private armSummary(w: Arm, lv: number) {
     const stats = this.armStats(w, lv);
+    if (w.spec)
+      return (
+        w.spec.text +
+        ([
+          "selector",
+          "familiar",
+          "shield",
+          "buff",
+          "heal",
+          "freeze",
+          "teleport",
+          "erase",
+        ].includes(w.spec.archetype)
+          ? ""
+          : " · 基础威力 " + stats.power) +
+        (["selector", "familiar"].includes(w.spec.archetype)
+          ? ""
+          : " · 间隔 " +
+            stats.interval.toFixed(2) +
+            " 秒 · 上限 " +
+            w.maxLevel +
+            " 级")
+      );
     const effect =
       w.mode === "guard"
         ? "无敌 " + stats.guard + " 秒"
@@ -2416,12 +2702,154 @@ export class Run {
       " 级"
     );
   }
+  readonly arsenalCombat = new ArsenalCombat(this);
+  triggerArm(w: Arm) {
+    if (!w.spec || w.spec.archetype === "selector") return;
+    const { power, interval } = this.armStats(w, this.n(w.id));
+    if (w.spec.archetype === "clock")
+      this.arsenalCombat.cast(w, power, interval, true);
+    else this.castArm(w, power, interval);
+  }
+  viewX = 16;
+  viewZ = 9;
+  shieldCharges = 0;
+  get shieldReady() {
+    return this.shieldCharges > 0;
+  }
+  get shieldCapacity() {
+    const lv = this.n("archive-laurel");
+    return Number(lv > 0) + Number(lv >= 4) + Number(lv >= 7);
+  }
+
+  private clockHand = 0;
+  private get agony() {
+    return this.n("archive-dominus-agony") * 0.08;
+  }
+  visible(p: V) {
+    return (
+      Math.abs(p.x - this.x) <= this.viewX &&
+      Math.abs(p.z - this.z) <= this.viewZ
+    );
+  }
+  hostile(e: Mob) {
+    return e.hp > 0 && e.hidden <= 0 && e.tag !== "light" && e.tag !== "relic";
+  }
+  private protectedTarget(e: Mob) {
+    return (
+      e.kind === 3 ||
+      e.guard > 0 ||
+      ["guard", "coffinGuard", "sentinel", "named", "reaper"].includes(e.tag)
+    );
+  }
+  eraseMob(e: Mob, id: string, power: number) {
+    if (this.protectedTarget(e)) {
+      this.hit(e, power * 4, id);
+      return;
+    }
+    e.hp = 0;
+    this.shatter(e);
+  }
+  private castArm(w: Arm, power: number, interval: number): boolean {
+    const { id } = w,
+      lv = this.n(id),
+      spec = w.spec!;
+    switch (spec.archetype) {
+      case "selector":
+        return true;
+      case "buff":
+        this.effect(this, "ring", 2);
+        return true;
+      case "shield":
+        this.shieldCharges = min(this.shieldCapacity, this.shieldCharges + 1);
+        this.effect(this, "block", 1);
+        return true;
+      case "heal":
+        this.heal(
+          (1 + armGain(spec, "amount", lv) + this.amountBonus) *
+            (6 + this.naturalRecovery),
+        );
+        this.effect(this, "healWave", 2);
+        return true;
+      case "freeze": {
+        const a = ((this.clockHand++ % 12) * PI) / 6 - PI / 2;
+        const length = Math.ceil(Math.hypot(this.viewX, this.viewZ));
+        for (let j = 1; j <= length; j++)
+          this.effect(
+            { x: this.x + j * cos(a), z: this.z + j * sin(a) },
+            "frost",
+            0.65,
+          );
+        this.near(this, length, (e) => {
+          const x = e.x - this.x,
+            z = e.z - this.z;
+          if (
+            this.hostile(e) &&
+            x * cos(a) + z * sin(a) >= 0 &&
+            this.visible(e) &&
+            Math.abs(x * sin(a) - z * cos(a)) <= 1 + e.r
+          )
+            this.freezeMob(
+              e,
+              (2 + armGain(spec, "duration", lv)) * this.durationMult,
+            );
+        });
+        return true;
+      }
+      case "teleport": {
+        const targets = this.en.filter(
+          (e) => this.hostile(e) && this.visible(e) && !this.protectedTarget(e),
+        );
+        for (
+          let i = 0;
+          i < 1 + armGain(spec, "amount", lv) + this.amountBonus &&
+          targets.length;
+          i++
+        ) {
+          const [e] = targets.splice(floor(this.aimRoll() * targets.length), 1);
+          this.effect(e, "ring", 1.3);
+          e.hp = 0;
+        }
+        return true;
+      }
+      case "erase": {
+        const keep =
+          this.aimRoll() <
+          min(
+            1,
+            [0.1, 0.25, 0.45, 0.65][floor((lv - 1) / 2)] * (1 + this.luck),
+          );
+        for (const e of this.en.slice())
+          if (this.hostile(e) && this.visible(e)) {
+            if (keep && !this.protectedTarget(e)) {
+              e.hp = 0;
+              this.kill(e, id);
+            } else this.eraseMob(e, id, power);
+          }
+        if (!keep)
+          this.drops = this.drops.filter(
+            (d) => !this.visible(d) || [-8, -11, -12].includes(d.n),
+          );
+        this.ammo = this.ammo.filter((b) => !b.bad || !this.visible(b));
+        this.effect(this, "holyWave", this.viewX);
+        return true;
+      }
+      case "familiar":
+        return true;
+    }
+    return this.arsenalCombat.cast(w, power, interval);
+  }
   private useArm(w: Arm) {
     const { id, mode } = w;
-    if (this.time < this.armReady[id]) return;
+    if (
+      this.time < this.armReady[id] ||
+      (w.spec?.archetype === "shield" &&
+        this.shieldCharges >= this.shieldCapacity)
+    )
+      return;
     const { power, interval, heal, guard } = this.armStats(w, this.n(id));
     this.armReady[id] =
       this.time + (interval * this.cooldownMult) / this.attackSpeed;
+    if (w.spec && this.castArm(w, power, interval)) return;
     if (mode === "heal") {
       this.heal(heal);
       this.effect(this, "healWave", 2);
@@ -2903,8 +3331,19 @@ export class Run {
         b.a = atan2(this.z - b.z, this.x - b.x);
         if (dist(this, b) < 0.65) b.life = 0;
       }
+      if (b.life <= 0) continue;
+      if (b.delay && b.delay > 0) {
+        b.delay -= dt;
+        continue;
+      }
+      const arm = armIndex.get(id);
+      if (arm?.spec) this.arsenalCombat.move(b, arm.spec, dt);
       const baseSpeed = b.bad ? 5.2 : id === "axe" ? (b.back ? 24 : 14) : 22;
-      const step = dt * baseSpeed * (b.bad ? (this.cfg.siege ? 0.8 : 1) : pSpd);
+      const step =
+        dt *
+        (b.velocity ?? 1) *
+        baseSpeed *
+        (b.bad ? (this.cfg.siege ? 0.8 : 1) : arm?.spec?.noSpeed ? 1 : pSpd);
       b.x += step * cos(b.a);
       b.z += step * sin(b.a);
       b.life -= dt;
@@ -2932,7 +3371,8 @@ export class Run {
         if (
           b.life <= 0 ||
           b.left <= 0 ||
-          dist(e, b) > e.r + 0.28 * (1 + (this.lbBonus[id]?.area ?? 0))
+          dist(e, b) >
+            e.r + (b.size ?? 1) * 0.28 * (1 + (this.lbBonus[id]?.area ?? 0))
         )
           return;
         const last = b.hit.get(e);
@@ -2946,7 +3386,11 @@ export class Run {
         if (b.hit.size) this.pierce++;
         b.hit.set(e, this.time);
 
-        if (armIndex.get(id)?.mode === "blast") {
+        if (arm?.spec && this.arsenalCombat.impact(b, arm.spec, e)) {
+          b.life = 0;
+          return;
+        }
+        if (!arm?.spec && arm?.mode === "blast") {
           this.effect(b, "fireWave", 2.1);
           this.near(b, 2.1, (q) => this.hit(q, b.damage, id));
         } else if (id === "fireball") {
@@ -2973,7 +3417,7 @@ export class Run {
             id,
           );
           b.volley.add(e);
-          if (armIndex.get(id)?.mode === "frost") this.freezeMob(e, 0.75);
+          if (!arm?.spec && arm?.mode === "frost") this.freezeMob(e, 0.75);
 
           if (id === "frostStaff" || id === "unionEquinox") {
             e.slow = max(e.slow, 0.35);
@@ -3311,7 +3755,11 @@ export class Run {
       }
       this.spawn("armor", this.rng() * TAU, 12, "gold");
       if (wave % 2 === 0) {
-        const c = { ...this.point(15), id: wave };
+        const c = {
+          ...this.point(15),
+          id: wave,
+          tier: this.chestTierAt(this.time),
+        };
         this.chests.push(c);
         for (let j = 0; j < 3; j++)
           this.spawn(
@@ -3627,6 +4075,7 @@ export class Run {
     }
     this.bound(e);
 
+    if ((e.disarmed || 0) > this.time) return;
     if (e.mods.includes("灼烧光环") && d < 2.5 && this.tick % 60 === 0)
       this.hurt(6);
     if (e.id === "embermoth" && d < 1.6) this.poison = 1;
@@ -3652,8 +4101,9 @@ export class Run {
   pickups(dt: number) {
     const range = this.magnetRange;
     for (const f of this.drops) {
+      if (this.tuna.vortex > 0) continue;
       const d = dist(this, f);
-      const isChestDrop = f.n === -11 || f.n === -12;
+      const isChestDrop = f.n === -11 || f.n === -12 || f.n === -16;
       if (!isChestDrop && d < range) f.pull = true;
       if (d < (isChestDrop ? 1.15 : 0.78)) {
         const n = f.n;
@@ -3682,13 +4132,17 @@ export class Run {
           this.stats.picked += 25;
           this.msg("金币袋 +25 金");
         }
-        if (n === -4) {
+        if (n === -4 && this.tuna.completed.length) {
+          this.tuna.vortex = 10;
+          this.msg("增殖漩涡 · 10 秒后收集掉落物");
+        } else if (n === -4) {
           for (const p of this.drops)
             if (p.n > 0 || p.n === -2 || p.n === -3) p.pull = true;
           this.msg("聚魂磁铁 · 吸附全图晶石与金币");
         }
         if (n === -5) {
           this.stats.clock++;
+          this.arsenalCombat.clockPickup();
           for (const e of this.en) this.freezeMob(e, 3.5);
           this.msg("时滞之钟 · 冻结全场 3.5 秒");
         }
@@ -3727,12 +4181,23 @@ export class Run {
           }
           this.msg("净化圣物 · 圣光清屏！");
         }
+        if (n === -16 && f.gift) {
+          if (!this.n(f.gift)) {
+            this.raise(f.gift, true);
+            this.extraGifts.add(f.gift);
+          } else this.gold(25);
+        }
         if (n === -11) {
-          this.openChest();
+          this.openChest(f.tier);
           break;
         }
         if (n === -12) {
-          this.openArcanaSelection();
+          if (this.arcanas.length >= (this.cfg.inverse ? 4 : 3))
+            this.openChest("bronze");
+          else {
+            this.openArcanaSelection();
+            if (this.state === "play") this.openChest("silver");
+          }
           break;
         }
         if (n === -13) {
@@ -3753,6 +4218,10 @@ export class Run {
       }
     }
 
+    if (this.state !== "play") {
+      this.drops = this.drops.filter((f) => f.n !== 0);
+      return;
+    }
     // Guarded Character Coffin interaction (ENRICHMENT.md §4.1)
     if (this.coffin && !this.coffin.opened) {
       const dc = dist(this, this.coffin);
@@ -3815,7 +4284,7 @@ export class Run {
         si.taken = true;
         this.raise(si.id);
         this.events.pickup++;
-        this.msg(`关卡秘宝 · 获得 ${skillName(si.id)} Lv.${this.n(si.id)}`);
+        this.msg(`关卡秘宝 · 获得 ${skillName(si.id)} 等级 ${this.n(si.id)}`);
       }
     }
 
@@ -3886,7 +4355,7 @@ export class Run {
         !this.en.some((e) => e.guard === c.id && e.hp > 0)
       ) {
         this.chests.splice(this.chests.indexOf(c), 1);
-        this.openChest();
+        this.openChest(c.tier);
         return;
       }
     }
@@ -3894,6 +4363,7 @@ export class Run {
 
   step(dt: number, x: number, z: number) {
     if (this.state !== "play") return;
+    if (this.pendingTools.length && this.openTool()) return;
     this.tick++;
     this.time += dt;
     this.events = {
@@ -3985,6 +4455,8 @@ export class Run {
     this.shake = max(0, this.shake - dt);
     this.hurtFlash = max(0, this.hurtFlash - dt);
     this.impact = max(0, this.impact - dt);
+    if (this.fragments.length)
+      this.fragments = this.fragments.filter((q) => this.time - q.at < 0.42);
     this.fx = this.fx.filter((f) => (f.life -= dt) > 0);
     this.numbers = this.numbers.filter((f) => (f.life -= dt) > 0);
 
@@ -4019,6 +4491,7 @@ export class Run {
     }
 
     this.timeline();
+    this.tuna.spin(dt);
 
     for (const e of this.en) {
       this.advance(e, dt, x, z);
@@ -4044,6 +4517,10 @@ export class Run {
       return;
     }
 
+    if (this.agony)
+      this.hp = max(min(this.hp, 1), this.hp - dt * (1 + this.agony * 4));
+    if (this.activeArms.length || this.arsenalCombat.pets.length)
+      this.arsenalCombat.update(dt);
     this.cascade();
     this.weapons(dt);
     for (const w of this.activeArms) this.useArm(w);
@@ -4133,6 +4610,7 @@ export class Run {
   settle() {
     if (this.settled) return;
     this.settled = true;
+    this.save.tunaUnlocked = max(this.save.tunaUnlocked, this.tuna.unlocked);
     const locked = arsenal.filter((w) => !progress(this.save, w).open);
     const s = this.save,
       i = this.cfg.map,

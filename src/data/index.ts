@@ -1,7 +1,61 @@
-import arsenal from "./arsenal.json";
-export { arsenal };
-export type Arm = (typeof arsenal)[number];
-export const armIndex = new Map(arsenal.map((item) => [item.id, item]));
+import rawArsenal from "./arsenal.json";
+import zh from "./arsenal.zh.json";
+
+export const arsenal: Arm[] = rawArsenal.map((w) => ({
+  ...w,
+  ...zh[w.id as keyof typeof zh],
+  searchAlias: [w.name, w.sourceName, w.evolution, w.description].join(" "),
+}));
+export interface ArmSpec {
+  archetype: string;
+  text: string;
+  trait?: string;
+  count?: number;
+  tech?: boolean;
+  noDuration?: boolean;
+  noSpeed?: boolean;
+  addAmount?: boolean;
+  recast?: number;
+  growth?: Partial<
+    Record<
+      "amount" | "pierce" | "area" | "speed" | "duration" | "cooldown",
+      Record<string, number | undefined>
+    >
+  >;
+
+  speed?: number;
+  pierce?: number;
+  bounce?: number;
+}
+export type Arm = Omit<(typeof rawArsenal)[number], "spec"> & {
+  family?: string;
+  searchAlias?: string;
+  spec?: ArmSpec;
+};
+export function armGain(
+  spec: ArmSpec,
+  key: keyof NonNullable<ArmSpec["growth"]>,
+  level: number,
+) {
+  const steps = spec.growth?.[key];
+  if (!steps) return 0;
+  let value = 0;
+  for (const threshold in steps)
+    if (Number(threshold) <= level) value += steps[threshold] ?? 0;
+  return value;
+}
+export function armPeriod(w: Arm, lv: number) {
+  const s = w.spec;
+  return s?.recast
+    ? Math.max(
+        0.08,
+        Math.round(100 * (s.recast - armGain(s, "cooldown", lv))) / 100,
+      )
+    : Math.round((w.interval * 100) / (1 + (lv - 1) * 0.075)) * 0.01;
+}
+export const armIndex = new Map<string, Arm>(
+  arsenal.map((item) => [item.id, item]),
+);
 export const armModes: Record<string, string> = {
   slash: "左右交替 · 扇形斩",
   horizontal: "左右交替 · 直射",
@@ -54,7 +108,7 @@ export function progress(s: Save, w: Arm) {
     target,
     value: Math.floor(value),
     label: labels[metric],
-    open: value >= target,
+    open: testSaves.has(s) || value >= target,
   };
 }
 export function equipped(s: Save) {
@@ -160,6 +214,7 @@ export function fresh() {
     opened: [0],
     wins: [] as number[],
     done: ["initial", "arc6"],
+    tunaUnlocked: 1,
     sealed: [] as string[],
     eggs: Array(roles.length).fill(0) as number[],
     eggsOff: false,
@@ -232,6 +287,9 @@ export function readSave(): Save {
         merged.opened = Array.from(new Set([0, ...o.opened]));
         merged.wins = Array.from(new Set(o.wins));
         merged.done = Array.from(new Set(["initial", "arc6", ...o.done]));
+        merged.tunaUnlocked = Number.isInteger(o.tunaUnlocked)
+          ? Math.min(6, Math.max(1, o.tunaUnlocked))
+          : 1;
         merged.sealed = Array.isArray(o.sealed)
           ? Array.from(
               new Set<string>(
@@ -281,7 +339,32 @@ export function readSave(): Save {
   return s;
 }
 
+const testSaves = new WeakSet<Save>();
+
+export function testSave(): Save {
+  const s = fresh();
+  testSaves.add(s);
+  s.opened = maps.map((_, i) => i);
+  s.wins = [...s.opened];
+  s.coins = 1000000;
+  s.tunaUnlocked = 6;
+  s.done = [
+    ...new Set([
+      ...s.done,
+      ...roles.map((h) => h.unlock),
+      ...ach.map((a) => a.id),
+      ...arcs.map((_, i) => "arc" + i),
+      ...weapons.map((w) => "evo:" + w.id),
+      ...unions.map((u) => "union:" + u.id),
+      ...gear.map((_, i) => "gear:" + i),
+      ...passives.map((p) => "found:" + p.id),
+    ]),
+  ];
+  return s;
+}
+
 export function persist(s: Save) {
+  if (testSaves.has(s)) return true;
   try {
     const old = localStorage.pixelSave;
     if (old) {

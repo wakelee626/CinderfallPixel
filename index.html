@@ -606,6 +606,15 @@
         line-height: 1.5;
         margin: 6px 0 0;
       }
+      .kit-grid {
+        grid-template-columns: repeat(auto-fit, minmax(min(144px, 100%), 1fr));
+      }
+      .kit-grid button {
+        min-height: 44px;
+        padding: 9px;
+        justify-content: center;
+      }
+      .kit-grid .tiny-ico { vertical-align: middle; }
       .slot-head {
         display: flex;
         align-items: center;

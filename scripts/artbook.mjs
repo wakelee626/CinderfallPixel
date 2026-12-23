@@ -279,9 +279,9 @@ async function book(db, urls, coords) {
           db.signatures[i].name +
           " · 前摇 " +
           db.motions[i].wind +
-          " ms · 出手及收招 " +
+          " 毫秒 · 出手及收招 " +
           db.motions[i].recover +
-          " ms"
+          " 毫秒"
         : g === 1
           ? i < 5
             ? db.maps[i].name
