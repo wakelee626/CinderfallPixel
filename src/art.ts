@@ -96,6 +96,20 @@ const actors = actorUrls.map((src, index) => {
 });
 const impacts = new Image();
 impacts.src = contactUrl;
+// Sparse staggered sparks for short pulses. No outlines or extra simulation RNG.
+function pixelFlare(x: number, y: number, radius: number, p: number, color: string, light: string) {
+  const count = Math.min(18, 5 + floor(radius / 9));
+  ctx.globalAlpha *= Math.max(0, 1 - p);
+  for (let i = 0; i < count; i++) {
+    const angle = i * 2.4 + x * 0.01;
+    const d = radius * (0.16 + 0.84 * p) * (0.52 + (i % 5) * 0.12);
+    const px = Math.round(x + cos(angle) * d);
+    const py = Math.round(y + sin(angle) * d - 5 * p);
+    rect(px, py, 2, i % 3 ? 2 : 4, color);
+    rect(px, py, 1, 1, light);
+  }
+}
+
 function burst(
   row: number,
   x: number,
@@ -2176,10 +2190,15 @@ function fieldScene(r: Run, moving: boolean) {
     if (e.tag === "gold" || e.tag === "goblin")
       digits("0", X - 3, Y - 20, "#ffe467", 2);
     if (e.mods.includes("护盾") && e.shield <= 0) {
-      ctx.beginPath();
-      ctx.arc(X, Y, 14, 0, 2 * PI);
-      ctx.strokeStyle = "#8eceff";
-      ctx.stroke();
+      // A small shield pip leaves the enemy sprite unobscured.
+      const x = X + 10, y = Y - 9;
+      rect(x - 1, y - 1, 9, 7, "#14192d");
+      rect(x + 1, y + 6, 5, 2, "#14192d");
+      rect(x, y, 7, 5, "#75c6ff");
+      rect(x + 1, y + 5, 5, 1, "#75c6ff");
+      rect(x + 2, y + 6, 3, 1, "#75c6ff");
+      rect(x + 1, y + 1, 2, 3, "#e7ffff");
+      rect(x + 4, y + 1, 2, 4, "#3679be");
     }
   }
 
@@ -2401,11 +2420,6 @@ function fieldScene(r: Run, moving: boolean) {
     }
     if (f.type === "orbitPulse") {
       ctx.globalAlpha *= Math.max(0, 1 - p * 1.7);
-      ctx.strokeStyle = signature.light;
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.arc(X, Y, f.r * s, 0, 2 * PI);
-      ctx.stroke();
       burst(
         r.cfg.role === 15 ? 7 : r.cfg.role === 20 ? 4 : 9,
         X,
@@ -2502,16 +2516,6 @@ function fieldScene(r: Run, moving: boolean) {
               : f.type === "fireWave"
                 ? 8
                 : 15;
-      const color =
-        row === 13
-          ? "#b2c778"
-          : row === 14
-            ? "#a1ffa5"
-            : row === 8
-              ? "#ff6429"
-              : row === 15
-                ? "#d491ff"
-                : "#ffe291";
       // Project the ground element around the caster without covering the whole disk.
       if (row === 13 || row === 15) {
         for (let i = 0; i < 6; i++) {
@@ -2535,33 +2539,9 @@ function fieldScene(r: Run, moving: boolean) {
           2.25 * radius,
           row === 7 ? 0.48 : 0.85,
         );
-      ctx.globalAlpha *= 0.75 * (1 - p);
-      ctx.strokeStyle = f.primary ? signature.light : color;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(X, Y, radius, 0, 2 * PI);
-      ctx.stroke();
-    } else if (f.type === "corridor") {
-      const rad = f.r * s * (0.35 + 0.65 * p);
-      ctx.beginPath();
-      ctx.arc(X, Y, rad, 0, 2 * PI);
-      ctx.strokeStyle = "#63f5ff";
-      ctx.lineWidth = 3.5;
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(X, Y, rad * 0.78, 0, 2 * PI);
-      ctx.strokeStyle = "#ffe066";
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    } else if (f.type === "shroud") {
-      const rad = f.r * s * (0.4 + 0.6 * p);
-      ctx.beginPath();
-      ctx.arc(X, Y, rad, 0, 2 * PI);
-      ctx.fillStyle = "#dc143c38";
-      ctx.fill();
-      ctx.strokeStyle = "#ff4d6d";
-      ctx.lineWidth = 3.5;
-      ctx.stroke();
+    } else if (f.type === "corridor" || f.type === "shroud") {
+      const time = f.type === "corridor";
+      pixelFlare(X, Y, f.r * s, p, time ? "#63f5ff" : "#ff4d6d", time ? "#ffe066" : "#ffbac9");
     } else if (f.type === "slash" || f.type === "evoSlash") {
       const isEvo =
         f.type === "evoSlash" ||
@@ -2586,12 +2566,8 @@ function fieldScene(r: Run, moving: boolean) {
       ctx.lineWidth = isEvo ? 3.5 : 2.5;
       ctx.stroke();
     } else {
-      const isEvoRing = r.evo.has("aura") || r.unions.has("unionCrown");
-      ctx.beginPath();
-      ctx.arc(X, Y, f.r * s * (0.5 + 0.5 * p), 0, 2 * PI);
-      ctx.strokeStyle = isEvoRing ? "#ff6b2b" : "#ffc45f";
-      ctx.lineWidth = isEvoRing ? 3.5 : 2;
-      ctx.stroke();
+      const evolved = r.evo.has("aura") || r.unions.has("unionCrown");
+      pixelFlare(X, Y, f.r * s, p, evolved ? "#ff6b2b" : "#ffc45f", "#fff3b0");
     }
     ctx.restore();
   }
